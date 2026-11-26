@@ -1,3 +1,8 @@
+> **Freeze until 8 Dec 2026 (competition rule; breaking it can disqualify the team).** Nothing may reach
+> GitHub or the live site: no `git push` in any form, no `gh` writes, no GitHub edits, no deploys (Vercel,
+> Render, hosted Supabase). Work on local branches (`local/...`) and commit locally only, as
+> `ProttoyDip <152083828+ProttoyDip@users.noreply.github.com>`, with no co-author or AI lines. If unsure, ask Prottoy.
+
 Read AGENTS.md and DESIGN.md first. They are the source of truth.
 
 ## Commands

@@ -7,7 +7,6 @@ import {
   ArrowRight, BookOpen, CirclePlay, Keyboard, ListOrdered, MessageCircle, Phone, Route, ExternalLink, ImageOff, Languages, Plus, ShieldCheck, Stethoscope,
 } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Analytics } from "@vercel/analytics/next";
@@ -25,6 +24,7 @@ import { DriftLine } from "@/components/landing/DriftLine";
 import { CountUp } from "@/components/landing/CountUp";
 import { KeypadDemo } from "@/components/landing/KeypadDemo";
 import { Breeze } from "@/components/landing/Breeze";
+import { TeamCarousel } from "@/components/landing/TeamCarousel";
 import { stickyBar } from "@/lib/layout";
 import { demoHref, GITHUB_URL, VIDEO_URL } from "@/lib/site";
 import { TEAM } from "@/lib/team";
@@ -345,20 +345,10 @@ export default async function Landing() {
             <h2 id="team-h" className={sectionTitle}>{t("team.title")}</h2>
             <p className="max-w-[52ch] text-lg text-ink-soft">{t("team.body")}</p>
           </div>
-          <ul className="mt-12 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
-            {TEAM.map((m) => (
-              <li key={m.github} className="min-w-0">
-                <Image src={m.photo} alt={m.name} width={480} height={600} sizes="(min-width: 640px) 33vw, 100vw"
-                  className="aspect-[4/5] w-full rounded-card border border-rule object-cover" />
-                <p className="mt-4 text-xl font-semibold text-ink">{m.name}</p>
-                <p className="mt-1 text-ink-soft">{t(`team.roles.${m.role}`)}</p>
-                <a href={`https://github.com/${m.github}`} target="_blank" rel="noreferrer"
-                  className="mt-1 inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-[15px] font-medium text-neel underline-offset-4 hover:underline">
-                  github.com/{m.github} <ExternalLink aria-hidden size={13} />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-12">
+            <TeamCarousel members={TEAM.map((m) => ({ ...m, role: t(`team.roles.${m.role}`) }))}
+              labels={{ prev: t("team.prev"), next: t("team.next"), pause: t("names.pause"), play: t("names.play"), region: t("team.region"), goTo: t.raw("team.goTo") as string }} />
+          </div>
         </div>
       </section>
 

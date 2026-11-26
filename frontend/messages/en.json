@@ -427,7 +427,11 @@
         "frontend": "Frontend",
         "research": "Research and testing",
         "data": "Data and evaluation"
-      }
+      },
+      "prev": "Previous person",
+      "next": "Next person",
+      "region": "The team",
+      "goTo": "Show {name}"
     },
     "footer": {
       "disclaimer": "OushodhSathi is a pilot service, not a medical device. It does not give medical advice. Every finding is confirmed by a registered pharmacist or doctor. The demo household is invented.",

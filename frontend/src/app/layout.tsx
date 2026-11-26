@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Bangla, Hind_Siliguri, Instrument_Sans, Schibsted_Grotesk } from "next/font/google";
+import { Anek_Bangla, Hind_Siliguri, Instrument_Sans, Poppins, Schibsted_Grotesk } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { MotionProvider } from "@/components/Motion";
@@ -28,6 +28,13 @@ const instrumentSans = Instrument_Sans({
   variable: "--font-instrument-sans",
   display: "swap",
   preload: false, // body text; only the display faces (the h1) are preloaded
+});
+// the logotype only: "OushodhSathi" is Poppins Medium, upright (docs/brand)
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["500"],
+  variable: "--font-poppins",
+  display: "swap",
 });
 const schibsted = Schibsted_Grotesk({
   subsets: ["latin"],
@@ -79,7 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${hind.variable} ${anek.variable} ${instrumentSans.variable} ${schibsted.variable}`}
+      className={`${hind.variable} ${anek.variable} ${instrumentSans.variable} ${schibsted.variable} ${poppins.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

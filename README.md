@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg">
-  <img alt="OushodhSathi (ওষুধসাথী): a pharmacist for every elderly home in Bangladesh" src="docs/brand/banner-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/readme/banner-dark.svg">
+  <img alt="OushodhSathi (ওষুধসাথী): a pharmacist for every elderly home in Bangladesh" src="docs/brand/readme/banner-light.svg" width="100%">
 </picture>
 
 <p align="center"><b lang="bn">প্রতিটি বয়স্ক মানুষের ঘরে একজন ফার্মাসিস্ট</b><br><sub>"A pharmacist in every elderly person's home"</sub></p>

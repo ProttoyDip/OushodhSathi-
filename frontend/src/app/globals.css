@@ -688,3 +688,12 @@ html.motion-ok .key-glow { animation: key-glow 1.2s ease-in-out infinite; }
 @keyframes key-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 35%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 0%, transparent); } }
 html.motion-ok .call-ring { animation: call-ring 1.4s ease-in-out infinite; transform-origin: 50% 50%; }
 @keyframes call-ring { 0%, 70%, 100% { transform: rotate(0); } 75%, 85% { transform: rotate(-12deg); } 80%, 90% { transform: rotate(12deg); } }
+
+/* the wordmark (BrandMark.tsx): "OushodhSathi" in Poppins 500 and ওষুধসাথী in Anek Bangla 600, never italic.
+   Only the brand name uses these; body and headings keep their own faces. */
+.font-brand { font-family: var(--font-poppins), var(--font-instrument-sans), system-ui, sans-serif; font-weight: 500; font-style: normal; }
+.font-brand-bn { font-family: var(--font-anek-bangla), "Noto Sans Bengali", sans-serif; font-weight: 600; font-style: normal; }
+/* the footer lockup follows the landing's theme: light unless the dark theme is chosen */
+.brand-on-dark { display: none; }
+:root[data-theme="dark"] .brand-on-dark { display: block; }
+:root[data-theme="dark"] .brand-on-light { display: none; }

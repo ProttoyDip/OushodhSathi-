@@ -43,6 +43,24 @@ Materials:
 - Family app body text minimum **18px**, line-height 1.6 for Bangla (Bangla needs room).
 - Numbers (strengths, BP readings) use tabular figures.
 
+## Brand (v2)
+
+The full guide is [docs/brand/BRAND.md](docs/brand/BRAND.md).
+
+- **The mark:** two cupped hands in a kantha running stitch, holding a tilted capsule (indigo top, white bottom). The blister-strip mark is retired.
+- **The wordmark:** "OushodhSathi" in Poppins 500 and ওষুধসাথী in Anek Bangla 600, on one baseline, and never italic. These two faces are for the brand name only (`.font-brand`, `.font-brand-bn`).
+- **Colours:**
+  - Neel `#2A3B91` and ink `#0E1530` on paper `#F3F5F9`;
+  - on dark, `#98A8F6` and `#F3F5F9` on `#0A0E1C`;
+  - the app icon is fixed: Neel background with paper stitches.
+- **Clear space:** the height of the capsule's indigo half on every side.
+- **Minimum sizes:**
+  - icon 16 px (28 px in the header)
+  - symbol 24 px, or 28 px when printed in black and white
+  - horizontal lockup 120 px wide
+  - stacked logo 140 px wide
+- **Where it appears:** `BrandMark`/`Wordmark` in headers, the horizontal lockup in the landing footer, the black-and-white symbol on the printed Medicine Passport, plus the favicon, the home-screen icons (any + maskable), link previews and the README banners.
+
 ## Rules for the family app (elder-friendly)
 - Bangla first, English toggle. Every string in a locale file so a native speaker can fix it.
 - One primary action per screen. Touch targets ≥ 48px. Body contrast ≥ 7:1 where possible.

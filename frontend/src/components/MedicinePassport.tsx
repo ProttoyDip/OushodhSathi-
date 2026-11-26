@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Moon, Pill, Stethoscope, Sun, Sunrise } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import Image from "next/image";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { cx, date, genericName, num } from "@/lib/format";
@@ -49,8 +50,10 @@ export function MedicinePassport({ passport, url, wide = false }: { passport: Pa
       <header className="flex flex-col gap-3 border-b-2 border-ink px-6 pb-4 pt-6 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-ink-soft">
-            <BrandMark size={22} />
-            <span lang="bn" className="font-bn-display text-[17px]">ওষুধসাথী</span>
+            <BrandMark size={22} className="print:hidden" />
+            {/* black-and-white printers: the one-colour symbol (docs/brand/symbol) */}
+            <Image src="/brand/oushodhsathi-symbol-mono.svg" alt="" width={30} height={29} unoptimized className="hidden print:block" />
+            <span lang="bn" className="font-brand-bn text-[17px]">ওষুধসাথী</span>
           </div>
           <h1 lang="bn" className="mt-2 font-bn-display text-[34px] leading-[1.15]">ওষুধের পাসপোর্ট</h1>
           <p lang="en" className="font-display text-[22px] italic leading-tight text-ink-soft">Medicine passport</p>

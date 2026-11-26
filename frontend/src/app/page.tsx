@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Analytics } from "@vercel/analytics/next";
+import Image from "next/image";
 import { Wordmark } from "@/components/BrandMark";
 import { LangToggle, ThemeToggle } from "@/components/Chrome";
 import { MotionToggle } from "@/components/MotionToggle";
@@ -370,7 +371,9 @@ export default async function Landing() {
       <footer className="border-t border-rule bg-paper-raised">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-10 px-5 py-14 sm:px-8 md:grid-cols-4 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
           <div className="col-span-2 max-w-[46ch] md:col-span-4 lg:col-span-1">
-            <Wordmark />
+            {/* the horizontal lockup, switched by theme (docs/brand/logo) */}
+            <Image src="/brand/oushodhsathi-logo-horizontal-light.svg" alt="OushodhSathi · ওষুধসাথী" width={220} height={51} unoptimized className="brand-on-light h-auto w-[220px]" />
+            <Image src="/brand/oushodhsathi-logo-horizontal-dark.svg" alt="OushodhSathi · ওষুধসাথী" width={220} height={51} unoptimized className="brand-on-dark h-auto w-[220px]" />
             <p className="mt-4 text-[15px] text-ink-soft">{t("footer.disclaimer")}</p>
             <p className="mt-3 text-[15px] text-ink-faint">{t("footer.built")}</p>
           </div>

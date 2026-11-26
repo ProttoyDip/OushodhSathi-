@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { reveal } from "@/lib/reveal";
 import { BPTrend } from "@/components/BPTrend";
@@ -38,6 +39,33 @@ export default function Styleguide() {
         </div>
         <div className="flex items-center gap-2"><ThemeToggle /><LangToggle /></div>
       </header>
+
+      <Section title="Brand" note="docs/brand/BRAND.md: two stitched hands holding a capsule. Poppins 500 + Anek Bangla 600, never italic.">
+        <div className="grid gap-8">
+          <div className="flex flex-wrap items-end gap-6">
+            {[16, 28, 48, 96].map((n) => (
+              <figure key={n} className="grid justify-items-center gap-2"><BrandMark size={n} /><figcaption className="text-[13px] text-ink-faint">{n}px</figcaption></figure>
+            ))}
+            <Wordmark />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid place-items-center rounded-card border border-rule bg-[#F3F5F9] p-6"><Image src="/brand/oushodhsathi-logo-horizontal-light.svg" alt="Horizontal lockup, light" width={300} height={70} unoptimized /></div>
+            <div className="grid place-items-center rounded-card border border-rule bg-[#0A0E1C] p-6"><Image src="/brand/oushodhsathi-logo-horizontal-dark.svg" alt="Horizontal lockup, dark" width={300} height={70} unoptimized /></div>
+            <div className="grid place-items-center rounded-card border border-rule bg-[#F3F5F9] p-6"><Image src="/brand/oushodhsathi-symbol.svg" alt="Symbol" width={120} height={115} unoptimized /></div>
+            <div className="grid place-items-center rounded-card border border-rule bg-white p-6"><Image src="/brand/oushodhsathi-symbol-mono.svg" alt="Symbol, black and white for print" width={120} height={115} unoptimized /></div>
+          </div>
+          <div className="grid gap-4 text-[16px] md:grid-cols-2">
+            <ul className="grid gap-1.5"><li className="font-semibold text-green">Do</li>
+              <li>Use the files in docs/brand as they are.</li>
+              <li>Dark versions on dark backgrounds; the black-and-white symbol for print.</li>
+              <li>Keep the capsule&apos;s indigo half as clear space around the mark.</li></ul>
+            <ul className="grid gap-1.5"><li className="font-semibold text-red">Don&apos;t</li>
+              <li>Italicise, stretch, outline or recolour the names, or use another font.</li>
+              <li>Add shadows, gradients or glows to the mark.</li>
+              <li>Use it smaller than 16px (icon), 24px (symbol) or 120px wide (lockup).</li></ul>
+          </div>
+        </div>
+      </Section>
 
       <Section title="Colour tokens" note="Every colour is a CSS variable with a light and a dark value. Toggle the theme to check both.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

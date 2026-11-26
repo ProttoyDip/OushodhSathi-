@@ -22,6 +22,8 @@ import { HowStory } from "@/components/landing/HowStory";
 import { storyVisuals } from "@/components/landing/StoryVisuals";
 import { ProductFrames, ReviewScreenshot } from "@/components/landing/ProductFrames";
 import { DriftLine } from "@/components/landing/DriftLine";
+import { CountUp } from "@/components/landing/CountUp";
+import { KeypadDemo } from "@/components/landing/KeypadDemo";
 import { stickyBar } from "@/lib/layout";
 import { demoHref, GITHUB_URL, VIDEO_URL } from "@/lib/site";
 import { TEAM } from "@/lib/team";
@@ -50,7 +52,13 @@ const STEPS = [
 const WA_MESSAGE = "আসসালামু আলাইকুম, ওষুধসাথী থেকে বলছি। আজকের ওষুধগুলো কি খাওয়া হয়েছে?";
 const WA_BUTTONS = ["সব খেয়েছি", "কিছু বাদ গেছে", "জরুরি সমস্যা"] as const;
 const CALL_PROMPT = "সকালের ওষুধ খেয়ে থাকলে ১ চাপুন, না খেলে ২ চাপুন।";
-const KEYPAD = ["১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"] as const;
+// the call, step by step, in the exact Bangla backend/app/voice_calls/script.py speaks
+const CALL_STEPS = [
+  { prompt: CALL_PROMPT, key: "১", answer: "সকাল · খেয়েছি" },
+  { prompt: "দুপুরের ওষুধ খেয়ে থাকলে ১ চাপুন, না খেলে ২ চাপুন।", key: "২", answer: "দুপুর · খাইনি" },
+  { prompt: "রাতের ওষুধ খেয়ে থাকলে ১ চাপুন, না খেলে ২ চাপুন।", key: "১", answer: "রাত · খেয়েছি" },
+  { prompt: "বুকে ব্যথা, শ্বাসকষ্ট বা অজ্ঞান হওয়ার মতো সমস্যা হলে ৯ চাপুন।", key: "৯", answer: "৯ চাপলে: এখনই ৯৯৯-এ ফোন করুন বা কাছের হাসপাতালে যান।" },
+];
 
 const sectionTitle = "font-display text-[clamp(34px,4.2vw,54px)] leading-[1.06] text-ink [overflow-wrap:anywhere]";
 const navLink = "hidden h-11 items-center whitespace-nowrap rounded-chip px-3 text-[15px] font-medium text-ink-soft hover:text-ink";
@@ -232,13 +240,7 @@ export default async function Landing() {
             </figure>
             <figure className="min-w-0 rounded-[20px] border border-rule-strong bg-paper-raised p-5 shadow-soft">
               <figcaption className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink-soft"><Phone aria-hidden size={17} /> {t("follow.call")}</figcaption>
-              <p lang="bn" className="mt-4 text-[17px] leading-[1.7] text-ink">{CALL_PROMPT}</p>
-              <div aria-hidden className="mt-4 grid max-w-[240px] grid-cols-3 gap-2">
-                {KEYPAD.map((d) => (
-                  <span key={d} className={`grid h-12 place-items-center rounded-full border text-[19px] font-semibold ${
-                    d === "১" || d === "২" ? "border-neel text-neel" : d === "৯" ? "border-red text-red" : "border-rule text-ink-faint"}`}>{d}</span>
-                ))}
-              </div>
+              <KeypadDemo steps={CALL_STEPS} pauseLabel={t("names.pause")} playLabel={t("names.play")} />
               <p lang="bn" className="mt-4 text-[16px] font-semibold text-ink-soft">{t("follow.keys")}</p>
             </figure>
           </div>
@@ -253,17 +255,17 @@ export default async function Landing() {
           <p lang={accentLang} className={`mt-3 text-[22px] text-neel ${accent}`}>{t("measured.accent")}</p>
           <div className="mt-12 grid gap-12 md:grid-cols-3 md:gap-10">
             <figure className="min-w-0 border-t-2 border-neel pt-6">
-              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t("measured.photosFigure", { pct: ev.realBrand.pct })}</p>
+              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t("measured.photosFigure", { pct: ev.realBrand.pct })}</CountUp></p>
               <p className="mt-5 text-lg leading-snug text-ink">{t("measured.photosClaim", ev.realBrand)}</p>
               <p className="mt-3 text-[16px] text-ink-soft">{t("measured.strength", { ...ev.realStrength, ck: ev.realClear.k, cn: ev.realClear.n })}</p>
               <p className="mt-3 text-[16px] font-semibold text-amber">{t("measured.weak", ev.realBangla)}</p>
             </figure>
             <figure className="min-w-0 border-t-2 border-neel pt-6">
-              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t("measured.sathiFigure", ev.sathiMedical)}</p>
+              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t("measured.sathiFigure", ev.sathiMedical)}</CountUp></p>
               <p className="mt-5 text-lg leading-snug text-ink">{t("measured.sathiClaim", { ek: ev.sathiEmergency.k, en: ev.sathiEmergency.n })}</p>
             </figure>
             <figure className="min-w-0 border-t-2 border-neel pt-6">
-              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t("measured.retrFigure", ev.retrieval)}</p>
+              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t("measured.retrFigure", ev.retrieval)}</CountUp></p>
               <p className="mt-5 text-lg leading-snug text-ink">{t("measured.retrClaim", ev.retrieval)}</p>
             </figure>
           </div>
@@ -284,7 +286,7 @@ export default async function Landing() {
             {EVIDENCE.map((e) => (
               <figure key={e.key} className="min-w-0 border-t-2 border-neel pt-6">
                 <p className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t(`evidence.${e.key}.figure`)}</span>
+                  <span className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t(`evidence.${e.key}.figure`)}</CountUp></span>
                   {t(`evidence.${e.key}.unit`) && <span className="text-lg font-semibold text-ink">{t(`evidence.${e.key}.unit`)}</span>}
                 </p>
                 <p className="mt-5 text-lg leading-snug text-ink">{t(`evidence.${e.key}.claim`)}</p>

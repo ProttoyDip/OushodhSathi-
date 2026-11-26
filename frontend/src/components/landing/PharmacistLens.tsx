@@ -4,7 +4,7 @@ import { Eye } from "lucide-react";
 import { animate, motion, useMotionTemplate, useMotionValue, useSpring, useTransform, type MotionStyle, type MotionValue } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
 import { cx } from "@/lib/format";
-import { useFinePointerMotion } from "@/lib/usePointerDepth";
+import { usePauseMotion } from "@/lib/motionPref";
 
 const RADIUS = 120;
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -23,7 +23,8 @@ export function PharmacistLens({ base, twin, label, active, tilt }: {
   /** the card's tilt multiplier: a third while the lens is open, so reading inside it stays steady */
   tilt: MotionValue<number>;
 }) {
-  const gate = useFinePointerMotion();
+  const { paused } = usePauseMotion();
+  const gate = !paused; // any pointer and width; on touch it is a press-and-hold magnifier
   const [all, setAll] = useState(false);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -64,7 +65,7 @@ export function PharmacistLens({ base, twin, label, active, tilt }: {
 
   return (
     <div>
-      <motion.div className={cx("lens relative", all && "lens-all")} style={style} onPointerMove={onMove} onPointerLeave={close}>
+      <motion.div className={cx("lens relative", all && "lens-all")} style={style} onPointerMove={onMove} onPointerDown={onMove} onPointerUp={(e) => { if (e.pointerType !== "mouse") close(); }} onPointerLeave={close}>
         <div className="lens-base">{base}</div>
         <div aria-hidden className="lens-twin pointer-events-none absolute inset-0">{twin}</div>
         {!all && (

@@ -680,4 +680,12 @@ html.motion-ok .sathi-orb.sathi-blink-now .sathi-eye { animation: sathi-blink-on
 .lens-ring { border: 1.5px dashed var(--stitch); }
 
 /* the stage's breeze of light shows through the picture panels; inline (phones, no motion) they keep paper */
-.story-stage .story-frame { background: transparent; }
+:root:not([data-theme="dark"]) .story-stage .story-frame { background: transparent; }
+/* explicit dark theme: the panels keep their dark paper (light text on a pale breeze was unreadable), no breeze */
+:root[data-theme="dark"] .story-stage canvas { display: none; }
+
+/* the played check-in call (KeypadDemo.tsx): the key to press glows, the phone rings; both only with motion */
+html.motion-ok .key-glow { animation: key-glow 1.2s ease-in-out infinite; }
+@keyframes key-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 35%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in oklab, currentColor 0%, transparent); } }
+html.motion-ok .call-ring { animation: call-ring 1.4s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes call-ring { 0%, 70%, 100% { transform: rotate(0); } 75%, 85% { transform: rotate(-12deg); } 80%, 90% { transform: rotate(12deg); } }

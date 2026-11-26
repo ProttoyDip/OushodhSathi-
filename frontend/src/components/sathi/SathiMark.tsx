@@ -1,14 +1,51 @@
-import { cx } from "@/lib/format";
+"use client";
 
-/** Sathi's monogram: the Bangla letters "সা" on indigo. No robot, no sparkles. */
+import { useEffect, useRef } from "react";
+import { cx } from "@/lib/format";
+import { usePauseMotion } from "@/lib/motionPref";
+
+/**
+ * Sathi's face: a plain lapis orb with two eyes that turn toward the pointer and blink now and then.
+ * A calm companion, not a robot: no glow, no gradient, no sparkles. With reduced motion or the
+ * "Pause motion" switch the eyes stay still and look ahead. Decorative: the parent owns the name.
+ */
 export function SathiMark({ size = 28, className }: { size?: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { paused } = usePauseMotion();
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty("--ex", "0px");
+    el.style.setProperty("--ey", "0px");
+    if (paused) return;
+    let raf = 0;
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        const dist = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(1, dist / 240) * size * 0.1; // the eyes travel at most a tenth of the orb
+        el.style.setProperty("--ex", `${(dx / dist) * reach}px`);
+        el.style.setProperty("--ey", `${(dy / dist) * reach}px`);
+      });
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf);
+    };
+  }, [paused, size]);
+
   return (
-    <span
-      aria-hidden
-      className={cx("inline-flex shrink-0 items-center justify-center rounded-full bg-neel font-bn-display font-semibold leading-none text-on-neel", className)}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.5), paddingTop: Math.round(size * 0.06) }}
-    >
-      সা
+    <span ref={ref} aria-hidden className={cx("sathi-orb relative inline-block shrink-0 rounded-full bg-neel", className)}
+      style={{ width: size, height: size }}>
+      <span className="sathi-eyes absolute inset-0">
+        <span className="sathi-eye" style={{ left: "31%" }} />
+        <span className="sathi-eye" style={{ left: "56%" }} />
+      </span>
     </span>
   );
 }

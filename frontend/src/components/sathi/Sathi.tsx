@@ -13,6 +13,60 @@ import { useSpeechInput, useVoice } from "./speech";
 import { startWavRecording, type Recording } from "@/lib/wavRecorder";
 
 const VOICE_NOTICE = "oushodh:voice-notice-seen";
+const FAB_POS = "oushodh:sathi-pos";
+const FAB = 56;
+
+type Pos = { x: number; y: number };
+const clampPos = (p: Pos): Pos => ({
+  x: Math.min(Math.max(8, p.x), window.innerWidth - FAB - 8),
+  y: Math.min(Math.max(8, p.y), window.innerHeight - FAB - 8),
+});
+
+/** Drag the launcher anywhere; a press that moves less than 6px is still a tap. The spot is remembered. */
+function useDraggable() {
+  const [pos, setPos] = useState<Pos | null>(null);
+  const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
+  const justDragged = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(FAB_POS);
+      if (saved) setPos(clampPos(JSON.parse(saved) as Pos));
+    } catch {}
+    const onResize = () => setPos((p) => (p ? clampPos(p) : p));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const handlers = {
+    onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+      const r = e.currentTarget.getBoundingClientRect();
+      drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+      const d = drag.current;
+      if (!d) return;
+      if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
+      d.moved = true;
+      setPos(clampPos({ x: e.clientX - d.dx, y: e.clientY - d.dy }));
+    },
+    onPointerUp() {
+      const d = drag.current;
+      drag.current = null;
+      if (!d?.moved) return;
+      justDragged.current = true; // the click that follows a drag must not open the chat
+      setPos((p) => {
+        try { if (p) localStorage.setItem(FAB_POS, JSON.stringify(p)); } catch {}
+        return p;
+      });
+    },
+  };
+  const consumeDrag = () => {
+    const was = justDragged.current;
+    justDragged.current = false;
+    return was;
+  };
+  return { pos, handlers, consumeDrag };
+}
 
 type Message = { id: number; role: "user"; text: string } | { id: number; role: "sathi"; reply: SathiReply } | { id: number; role: "error" };
 
@@ -43,6 +97,7 @@ function SathiHelper({ pid }: { pid: number }) {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<StepCode>();
   const fabRef = useRef<HTMLButtonElement>(null);
+  const fab = useDraggable();
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -147,11 +202,12 @@ function SathiHelper({ pid }: { pid: number }) {
       <button
         ref={fabRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { if (!fab.consumeDrag()) setOpen(true); }}
+        {...fab.handlers}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={cx("no-print press fixed right-4 z-30 h-14 w-14 items-center justify-center rounded-full shadow-soft ring-4 ring-paper", open ? "hidden" : "flex")}
-        style={{ bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom))" }}
+        className={cx("no-print press fixed z-30 h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full shadow-soft ring-4 ring-paper active:cursor-grabbing", !fab.pos && "right-4", open ? "hidden" : "flex")}
+        style={fab.pos ? { left: fab.pos.x, top: fab.pos.y } : { bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom))" }}
       >
         <SathiMark size={56} />
         <span className="sr-only">{t("open")}</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Check, Loader2, Mic, Phone, Send, ShieldQuestion, Volume2, X } from "lucide-react";
+import { BookOpen, Check, Hand, Loader2, Mic, Phone, Send, ShieldQuestion, Volume2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,6 +14,7 @@ import { startWavRecording, type Recording } from "@/lib/wavRecorder";
 
 const VOICE_NOTICE = "oushodh:voice-notice-seen";
 const FAB_POS = "oushodh:sathi-pos";
+const GREETED = "oushodh:sathi-greeted";
 const FAB = 56;
 
 type Pos = { x: number; y: number };
@@ -98,6 +99,18 @@ function SathiHelper({ pid }: { pid: number }) {
   const [code, setCode] = useState<StepCode>();
   const fabRef = useRef<HTMLButtonElement>(null);
   const fab = useDraggable();
+  // once per visit: a short hello next to the button, gone after 10 s or when the chat opens
+  const [greet, setGreet] = useState(false);
+  useEffect(() => {
+    try { if (sessionStorage.getItem(GREETED)) return; } catch {}
+    const show = setTimeout(() => {
+      setGreet(true);
+      try { sessionStorage.setItem(GREETED, "1"); } catch {}
+    }, 1800);
+    const hide = setTimeout(() => setGreet(false), 1800 + 10_000);
+    return () => { clearTimeout(show); clearTimeout(hide); };
+  }, []);
+  useEffect(() => { if (open) setGreet(false); }, [open]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -210,8 +223,23 @@ function SathiHelper({ pid }: { pid: number }) {
         style={fab.pos ? { left: fab.pos.x, top: fab.pos.y } : { bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom))" }}
       >
         <SathiMark size={56} />
+        {greet && <Hand aria-hidden size={22} className="sathi-wave absolute -left-3 -top-2 rounded-full bg-paper-raised p-0.5 text-neel shadow-soft" />}
         <span className="sr-only">{t("open")}</span>
       </button>
+
+      {greet && !open && (
+        <div role="status" className="no-print fixed z-30 flex max-w-[280px] items-start gap-1 rounded-card border border-rule-strong bg-paper-raised py-1 pl-1 shadow-lift"
+          style={fab.pos
+            ? { left: Math.max(8, Math.min(fab.pos.x + FAB - 280, window.innerWidth - 288)), ...(fab.pos.y > 130 ? { top: fab.pos.y - 92 } : { top: fab.pos.y + FAB + 12 }) }
+            : { right: 16, bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom) + 72px)" }}>
+          <button type="button" onClick={() => setOpen(true)} className="min-h-11 flex-1 rounded-card px-3 py-2 text-left text-[16px] font-medium leading-snug text-ink hover:bg-paper-sunk">
+            {t("greet")}
+          </button>
+          <button type="button" onClick={() => setGreet(false)} aria-label={t("greetDismiss")} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-soft hover:text-ink">
+            <X aria-hidden size={18} />
+          </button>
+        </div>
+      )}
 
       {open && (
         <div className="no-print fixed inset-0 z-40 flex items-end justify-end sm:p-4" onKeyDown={onKeyDown}>

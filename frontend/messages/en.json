@@ -1228,7 +1228,9 @@
     "voiceFallback": "Voice could not be turned into text here. Press the mic again to use your phone's own speech recognition, or type.",
     "voiceNoticeTitle": "About voice",
     "voiceNotice": "To turn your words into text, your voice goes to NVIDIA's server. We do not keep the recording. Read and correct the text before you send it.",
-    "voiceNoticeOk": "OK, I understand"
+    "voiceNoticeOk": "OK, I understand",
+    "greet": "Hi!! Do you need any help? I can help you.",
+    "greetDismiss": "Close this message"
   },
   "questions": {
     "title": "Questions to the pharmacist",

@@ -650,3 +650,8 @@ html.motion-ok .marquee[data-paused] .marquee-track { animation-play-state: paus
 .sathi-eye { position: absolute; top: 34%; width: 13%; height: 28%; border-radius: 999px; background: var(--on-neel); transform-origin: 50% 50%; }
 html.motion-ok .sathi-eye { animation: sathi-blink 5.4s ease-in-out infinite; }
 @keyframes sathi-blink { 0%, 94%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.12); } }
+
+/* the launcher's hello: the hand waves a few times, only when motion is allowed */
+.sathi-wave { transform-origin: 70% 80%; }
+html.motion-ok .sathi-wave { animation: sathi-wave 1.6s ease-in-out 3; }
+@keyframes sathi-wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-18deg); } 20%, 40% { transform: rotate(14deg); } }

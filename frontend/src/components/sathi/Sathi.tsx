@@ -324,6 +324,9 @@ function SathiHelper({ pid }: { pid: number | null }) {
             className="relative flex h-dvh w-full flex-col overflow-hidden bg-paper text-[18px] sm:h-[min(680px,calc(100dvh-2rem))] sm:w-[440px] sm:rounded-card sm:border sm:border-rule sm:shadow-soft"
             onPointerMove={(e) => { const d = dialogRef.current?.getBoundingClientRect(); if (d) world.current?.pointer(e.clientX - d.left, e.clientY - d.top); }}
             onPointerLeave={() => world.current?.pointerOut()}
+            // phones: a swipe becomes a scroll and cancels the pointer, so the finger steers the body through touch
+            onTouchMove={(e) => { const t = e.touches[0], d = dialogRef.current?.getBoundingClientRect(); if (t && d) world.current?.pointer(t.clientX - d.left, t.clientY - d.top); }}
+            onTouchEnd={() => world.current?.pointerOut()}
             style={{ animation: "assemble 220ms var(--ease-out-quint) both" }}
           >
             <SathiWorld onWorld={(w) => { world.current = w; if (w) { w.setState(entity); layoutBand(); w.setRunning(!motionPaused); } }} />
@@ -338,7 +341,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
             </header>
 
             <div ref={bandRef} aria-hidden className="relative z-10 shrink-0 transition-[height] duration-200" style={{ height: 180 }} />
-            <div ref={scrollRef} onScroll={layoutBand} className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+            <div ref={scrollRef} onScroll={() => { layoutBand(); world.current?.impulse("key"); }} className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
               <div className="rounded-card border border-rule bg-paper-raised p-4">
                 <p className="text-ink">{t("greeting")}</p>
               </div>

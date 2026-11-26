@@ -64,6 +64,15 @@ export function SathiMark({ size = 28, className, gaze = null, blinkKey = 0 }: {
     const onPointer = (e: PointerEvent) => lookAt(e.clientX, e.clientY);
     // phones have no hover: follow the finger, and look around now and then when nothing moves
     const onTouch = (e: TouchEvent) => { const t = e.touches[0]; if (t) lookAt(t.clientX, t.clientY); };
+    // a fling sends no touch events: the eyes follow the scroll itself, down the page or back up
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const dy = window.scrollY - lastY;
+      lastY = window.scrollY;
+      if (!dy) return;
+      const r = el.getBoundingClientRect();
+      lookAt(r.left + r.width / 2, r.top + r.height / 2 + Math.sign(dy) * 240);
+    };
     const glance = window.setInterval(() => {
       if (gazeRef.current || Date.now() - last < 3000) return;
       const k = size * 0.08;
@@ -75,7 +84,9 @@ export function SathiMark({ size = 28, className, gaze = null, blinkKey = 0 }: {
     window.addEventListener("pointerdown", onPointer, { passive: true });
     window.addEventListener("touchstart", onTouch, { passive: true });
     window.addEventListener("touchmove", onTouch, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("touchstart", onTouch);

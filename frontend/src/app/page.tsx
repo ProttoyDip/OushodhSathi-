@@ -150,7 +150,7 @@ export default async function Landing() {
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
             <div className="min-w-0">
-              <h2 id="safe-h" className="font-display text-[clamp(34px,4.2vw,54px)] leading-[1.06] text-[#f3f5f9] [overflow-wrap:anywhere]">{t("rules.title")}</h2>
+              <h2 id="safe-h" className="font-display text-[clamp(34px,4.2vw,54px)] leading-[1.06] text-[#f2f4f8] [overflow-wrap:anywhere]">{t("rules.title")}</h2>
               <p lang={accentLang} className={`mt-3 text-[22px] text-[#c9d0f0] ${accent}`}>{t("rules.accent")}</p>
             </div>
             <p className="max-w-[52ch] text-lg leading-relaxed text-[#dfe3f5]">{t("rules.body")}</p>
@@ -158,24 +158,24 @@ export default async function Landing() {
           <ul className="mt-12 grid gap-px overflow-hidden rounded-card border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-3">
             {RULE_ITEMS.map((k) => (
               <li key={k} className="min-w-0 bg-[var(--dye-deep)] p-5">
-                <h3 className="text-[19px] font-semibold leading-snug text-[#f3f5f9]">{t(`rules.items.${k}.name`)}</h3>
+                <h3 className="text-[19px] font-semibold leading-snug text-[#f2f4f8]">{t(`rules.items.${k}.name`)}</h3>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-[#c9d0f0]">
                   <span className="sr-only">{t("rules.sourceLabel")}: </span>{t(`rules.items.${k}.source`)}
                 </p>
               </li>
             ))}
             <li className="min-w-0 bg-[var(--dye-deep)]">
-              <Link href="/docs" className="flex h-full min-h-24 flex-col justify-center gap-1.5 p-5 text-[#f3f5f9] transition-colors hover:bg-white/5">
+              <Link href="/docs" className="flex h-full min-h-24 flex-col justify-center gap-1.5 p-5 text-[#f2f4f8] transition-colors hover:bg-white/5">
                 <span className="inline-flex items-center gap-2 text-[19px] font-semibold"><BookOpen aria-hidden size={19} /> {t("safe.docsTitle")} <ArrowRight aria-hidden size={18} /></span>
                 <span className="text-[15px] leading-relaxed text-[#c9d0f0]">{t("safe.docsBody")}</span>
               </Link>
             </li>
           </ul>
-          <h3 className="mt-14 text-[21px] font-semibold text-[#f3f5f9]">{t("rules.promises")}</h3>
+          <h3 className="mt-14 text-[21px] font-semibold text-[#f2f4f8]">{t("rules.promises")}</h3>
           <ul className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
             {PROMISES.map((k) => (
               <li key={k} className="min-w-0 border-t border-white/20 pt-4">
-                <p className="text-[18px] font-semibold leading-snug text-[#f3f5f9]">{t(`safe.${k}.title`)}</p>
+                <p className="text-[18px] font-semibold leading-snug text-[#f2f4f8]">{t(`safe.${k}.title`)}</p>
                 <p className="mt-1.5 max-w-[56ch] text-[16px] leading-relaxed text-[#dfe3f5]">{t(`safe.${k}.body`)}</p>
               </li>
             ))}

@@ -9,6 +9,7 @@ import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/format";
 import type { SathiReply, StepCode } from "@/lib/types";
 import { SathiMark } from "./SathiMark";
+import { gazeFor, sathiState } from "@/lib/sathiGaze";
 import { useSpeechInput, useVoice } from "./speech";
 import { startWavRecording, type Recording } from "@/lib/wavRecorder";
 
@@ -102,6 +103,10 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [code, setCode] = useState<StepCode>();
   const fabRef = useRef<HTMLButtonElement>(null);
   const fab = useDraggable();
+  // where Sathi's eyes look comes from what the chat is doing (lib/sathiGaze.ts)
+  const [typing, setTyping] = useState(false);
+  const [fabAttentive, setFabAttentive] = useState(false);
+  const [blinks, setBlinks] = useState(0);
   // a short hello next to the button: soon after arriving, then every 2 minutes while the chat stays
   // closed; each shows for 10 s. Opening the chat stops it; closing it starts the 2-minute wait again.
   const [greet, setGreet] = useState(false);
@@ -198,6 +203,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
     try {
       const reply = await api.askSathi(pid, q, locale);
       setMessages((m) => [...m, { id: nextId.current++, role: "sathi", reply }]);
+      setBlinks((b) => b + 1);
     } catch {
       setMessages((m) => [...m, { id: nextId.current++, role: "error" }]);
     } finally {
@@ -226,12 +232,16 @@ function SathiHelper({ pid }: { pid: number | null }) {
         type="button"
         onClick={() => { if (!fab.consumeDrag()) setOpen(true); }}
         {...fab.handlers}
+        onMouseEnter={() => { setFabAttentive(true); setBlinks((b) => b + 1); }}
+        onMouseLeave={() => setFabAttentive(false)}
+        onFocus={() => { setFabAttentive(true); setBlinks((b) => b + 1); }}
+        onBlur={() => setFabAttentive(false)}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cx("no-print press fixed z-30 h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full shadow-soft ring-4 ring-paper active:cursor-grabbing", !fab.pos && "right-4", open ? "hidden" : "flex")}
         style={fab.pos ? { left: fab.pos.x, top: fab.pos.y } : { bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom))" }}
       >
-        <SathiMark size={56} />
+        <SathiMark size={56} gaze={fabAttentive ? gazeFor("attentive") : null} blinkKey={blinks} />
         {greet && <Hand aria-hidden size={22} className="sathi-wave absolute -left-3 -top-2 rounded-full bg-paper-raised p-0.5 text-neel shadow-soft" />}
         <span className="sr-only">{t("open")}</span>
       </button>
@@ -262,7 +272,11 @@ function SathiHelper({ pid }: { pid: number | null }) {
             style={{ animation: "assemble 220ms var(--ease-out-quint) both" }}
           >
             <header className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-3">
-              <SathiMark size={36} />
+              <SathiMark size={40} blinkKey={blinks} gaze={gazeFor(sathiState({
+                recording, busy, transcribing, typing,
+                error: messages[messages.length - 1]?.role === "error",
+                attentive: true,
+              }))} />
               <div className="min-w-0 flex-1">
                 <h2 id="sathi-title" className="font-bn-display text-[22px] leading-tight text-ink">{t("name")}</h2>
                 <p className="text-[14px] text-ink-soft">{t("role")}</p>
@@ -329,6 +343,8 @@ function SathiHelper({ pid }: { pid: number | null }) {
                   value={input}
                   maxLength={500}
                   onChange={(e) => setInput(e.target.value)}
+                  onFocus={() => setTyping(true)}
+                  onBlur={() => setTyping(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
                   placeholder={t("placeholder")}
                   className="block max-h-32 min-h-12 flex-1 resize-none rounded-card border border-rule-strong bg-paper px-3 py-2.5 text-[18px] text-ink"

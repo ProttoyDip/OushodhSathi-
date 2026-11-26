@@ -3,15 +3,41 @@
 import { useEffect, useRef } from "react";
 import { cx } from "@/lib/format";
 import { usePauseMotion } from "@/lib/motionPref";
+import type { Gaze } from "@/lib/sathiGaze";
 
 /**
  * Sathi's face: a plain lapis orb with two eyes that turn toward the pointer and blink now and then.
  * A calm companion, not a robot: no glow, no gradient, no sparkles. With reduced motion or the
  * "Pause motion" switch the eyes stay still and look ahead. Decorative: the parent owns the name.
  */
-export function SathiMark({ size = 28, className }: { size?: number; className?: string }) {
+export function SathiMark({ size = 28, className, gaze = null, blinkKey = 0 }: {
+  size?: number; className?: string;
+  /** set: the eyes ease to this point (screen directions, -1..1) instead of following the pointer */
+  gaze?: Gaze;
+  /** each change blinks once (skipped when motion is paused) */
+  blinkKey?: number;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const { paused } = usePauseMotion();
+  const gazeRef = useRef<Gaze>(gaze);
+  gazeRef.current = gaze;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !gaze || paused) return;
+    el.style.setProperty("--ex", `${gaze.x * size * 0.1}px`);
+    el.style.setProperty("--ey", `${gaze.y * size * 0.1}px`);
+  }, [gaze, paused, size]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !blinkKey || paused) return;
+    el.classList.remove("sathi-blink-now");
+    void el.offsetWidth; // restart the animation
+    el.classList.add("sathi-blink-now");
+    const t = window.setTimeout(() => el.classList.remove("sathi-blink-now"), 260);
+    return () => window.clearTimeout(t);
+  }, [blinkKey, paused]);
 
   useEffect(() => {
     const el = ref.current;
@@ -23,6 +49,7 @@ export function SathiMark({ size = 28, className }: { size?: number; className?:
     let last = 0;
     const lookAt = (x: number, y: number) => {
       last = Date.now();
+      if (gazeRef.current) return; // a state is steering the eyes
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect();
@@ -38,7 +65,7 @@ export function SathiMark({ size = 28, className }: { size?: number; className?:
     // phones have no hover: follow the finger, and look around now and then when nothing moves
     const onTouch = (e: TouchEvent) => { const t = e.touches[0]; if (t) lookAt(t.clientX, t.clientY); };
     const glance = window.setInterval(() => {
-      if (Date.now() - last < 3000) return;
+      if (gazeRef.current || Date.now() - last < 3000) return;
       const k = size * 0.08;
       const away = Math.random() < 0.3;
       el.style.setProperty("--ex", `${away ? 0 : (Math.random() * 2 - 1) * k}px`);

@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A pharmacist for every elderly home in Bangladesh.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f3f5f9",
-    theme_color: "#2a3b91",
+    background_color: "#f2f4f8",
+    theme_color: "#23408e",
     lang: "bn",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },

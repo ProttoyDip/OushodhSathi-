@@ -8,10 +8,10 @@
 
 :root {
   color-scheme: light;
-  --paper: #f3f5f9;
+  --paper: #f2f4f8;
   --paper-raised: #ffffff;
   --paper-sunk: #e7ebf3;
-  --ink: #0e1530;
+  --ink: #0d1530;
   --ink-soft: #3a4466;
   --ink-faint: #5b6584;
   --rule: #dfe3ec;
@@ -22,13 +22,14 @@
   --foil-lo: #9ea6b4;
   --foil-ink: #586274;
 
-  --neel: #2a3b91;
-  --neel-hover: #1f2d78;
-  --neel-tint: #e4e9f8;
+  --neel: #23408e;
+  --neel-hover: #1c3577;
+  --neel-tint: #e3eaf8;
   --on-neel: #ffffff;
   --stitch: #8f9bd6;
-  --dye: #1f2c6e;
-  --dye-deep: #172259;
+  --dye: #182c66;
+  --dye-deep: #132353;
+  --turmeric: #b7791f; /* the one warm accent: highlights only, never warnings; borders/icons, not small text */
   --dye-stitch: rgb(255 255 255 / 0.38);
 
   --red: #b42318;
@@ -50,10 +51,10 @@
 /* The landing page is light unless the reader explicitly chose dark (system dark keeps it light). */
 :root:not([data-theme="dark"]) .landing-light {
   color-scheme: light;
-  --paper: #f3f5f9;
+  --paper: #f2f4f8;
   --paper-raised: #ffffff;
   --paper-sunk: #e7ebf3;
-  --ink: #0e1530;
+  --ink: #0d1530;
   --ink-soft: #3a4466;
   --ink-faint: #5b6584;
   --rule: #dfe3ec;
@@ -64,13 +65,14 @@
   --foil-lo: #9ea6b4;
   --foil-ink: #586274;
 
-  --neel: #2a3b91;
-  --neel-hover: #1f2d78;
-  --neel-tint: #e4e9f8;
+  --neel: #23408e;
+  --neel-hover: #1c3577;
+  --neel-tint: #e3eaf8;
   --on-neel: #ffffff;
   --stitch: #8f9bd6;
-  --dye: #1f2c6e;
-  --dye-deep: #172259;
+  --dye: #182c66;
+  --dye-deep: #132353;
+  --turmeric: #b7791f; /* the one warm accent: highlights only, never warnings; borders/icons, not small text */
   --dye-stitch: rgb(255 255 255 / 0.38);
 
   --red: #b42318;
@@ -111,6 +113,7 @@
     --stitch: #46529a;
     --dye: #182255;
     --dye-deep: #111940;
+    --turmeric: #e0a54a;
     --dye-stitch: rgb(255 255 255 / 0.28);
     --red: #f2877c;
     --red-tint: #3a1715;
@@ -147,6 +150,7 @@
     --stitch: #46529a;
     --dye: #182255;
     --dye-deep: #111940;
+    --turmeric: #e0a54a;
     --dye-stitch: rgb(255 255 255 / 0.28);
     --red: #f2877c;
     --red-tint: #3a1715;
@@ -175,6 +179,7 @@
   --color-foil-lo: var(--foil-lo);
   --color-foil-ink: var(--foil-ink);
   --color-neel: var(--neel);
+  --color-turmeric: var(--turmeric);
   --color-neel-hover: var(--neel-hover);
   --color-neel-tint: var(--neel-tint);
   --color-on-neel: var(--on-neel);
@@ -503,8 +508,8 @@ html.reveal-armed:not(.reveal-live) [data-reveal]:not([data-shown]) {
     --foil-hi: #f1f3f7;
     --foil-lo: #9ea6b4;
     --foil-ink: #586274;
-    --neel: #2a3b91;
-    --neel-tint: #e4e9f8;
+    --neel: #23408e;
+    --neel-tint: #e3eaf8;
     --on-neel: #ffffff;
     --red: #b42318;
     --red-tint: #fce9e7;
@@ -562,7 +567,7 @@ html.reveal-armed:not(.reveal-live) [data-reveal]:not([data-shown]) {
 .dyed-band {
   position: relative;
   background-color: var(--dye-deep);
-  color: #f3f5f9;
+  color: #f2f4f8;
 }
 .dyed-band::before, .dyed-band::after {
   content: "";
@@ -655,3 +660,5 @@ html.motion-ok .sathi-eye { animation: sathi-blink 5.4s ease-in-out infinite; }
 .sathi-wave { transform-origin: 70% 80%; }
 html.motion-ok .sathi-wave { animation: sathi-wave 1.6s ease-in-out 3; }
 @keyframes sathi-wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-18deg); } 20%, 40% { transform: rotate(14deg); } }
+html.motion-ok .sathi-orb.sathi-blink-now .sathi-eye { animation: sathi-blink-once 220ms ease-in-out; }
+@keyframes sathi-blink-once { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.12); } }

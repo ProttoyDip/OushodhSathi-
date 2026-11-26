@@ -22,12 +22,12 @@ export function BrandSuggestions({ brand, onPick }: { brand: string; onPick: (br
 
   if (list.length === 0) return null;
   return (
-    <div className="rounded-card border border-rule bg-paper p-3">
+    <div className="rounded-card border border-rule border-l-4 border-l-turmeric bg-paper p-3">
       <p className="text-[15px] font-semibold text-ink">{t("title")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {list.map((s) => (
           <button key={s.brand} type="button" onClick={() => onPick(s.brand)}
-            className="press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-chip border border-rule-strong px-4 text-[15px] font-semibold text-ink hover:border-neel hover:text-neel">
+            className="press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-chip border border-rule-strong px-4 text-[15px] font-semibold text-ink hover:border-turmeric">
             {s.brand}
             <span className="font-normal text-ink-faint">· {genericName(s.generic, locale)}</span>
           </button>

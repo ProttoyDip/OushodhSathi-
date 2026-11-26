@@ -1,7 +1,8 @@
 # OushodhSathi — DESIGN.md
 
 > Source of truth for every UI change. Started from the DESIGN BRIEF in BUILD_PLAN.md;
-> the visual identity was revised to "Neel" (indigo) in October 2026.
+> the visual identity was revised to "Neel" (indigo) in October 2026, and moved to lapis with one turmeric
+> accent in v4 (26 November 2026).
 
 
 ## The idea behind the look
@@ -15,8 +16,14 @@ competes with the red / amber / green severity colours. Warm beige paper and edi
 are deliberately avoided.
 
 Materials:
-- Canvas: cool porcelain `#F3F5F9` (light) / indigo night `#0A0E1C` (dark). Cards are white / `#11172C`.
-- Ink: deep indigo-black `#0E1530`. Primary action: indigo dye `#2A3B91` (dark: `#98A8F6`).
+- Canvas: cool porcelain `#F2F4F8` (light; stays cool, never cream) / indigo night `#0A0E1C` (dark). Cards are white / `#11172C`.
+- Ink: deep indigo-black `#0D1530`. Primary action: **lapis** `#23408E` (dark: `#98A8F6`); deep lapis `#182C66` for the dyed
+  band; lapis tint `#E3EAF8`. Token names stay `--neel*` / `--dye*`, so every component picked up the change.
+- **Turmeric** `#B7791F` (dark `#E0A54A`): the one warm accent, from Bangladeshi kitchens. Highlights only (the
+  "Is it one of these?" suggestions), never warnings. It reaches 3.3:1 on porcelain, so it marks borders and icons,
+  never small text. Red, amber and green keep their meaning in the safety flags.
+- Contrast (WCAG AA, measured): ink on porcelain 16.3:1, lapis text on porcelain 8.7:1, white on lapis 9.6:1,
+  porcelain on deep lapis 12.0:1; dark mode: ink 16.2:1, neel 8.5:1.
 - Foil accent: cool silver `#C8CDD6` for strip cards and the flow strip (subtle, never shiny).
 - **Kantha stitch** (`--stitch`): the dashed running stitch of Bengali quilts. Used sparingly:
   section underlines, the scan frame, completed progress, the stitched hem of the one
@@ -100,3 +107,14 @@ Motion explains, it never decorates. One spring for the product (`SPRING` in
 3. Review the screenshots against this brief and the anti-slop checklist. List problems.
 4. Fix and re-screenshot until a demanding product designer would ship it.
 5. Save final screenshots to /docs/screens/.
+
+## Sathi's face (v4)
+Sathi is a calm companion with eyes, not a robot and not a mascot: a plain lapis orb (`SathiMark`) with two
+capsule eyes, no glow, no gradient, no sparkles. The eyes ease toward the pointer or a touch, glance around
+when nothing moves, and blink now and then. While the chat works they look where it matters
+(`lib/sathiGaze.ts`: down at the text box while typing, up and aside while thinking, toward the mic while
+listening, slightly down on an error, at the person when the launcher is hovered or focused); the words on
+screen are always the real signal. Reduced motion or Pause motion: the eyes stay still and look ahead.
+The launcher can be dragged anywhere and says hello ("Do you need any help?") soon after arrival and every two
+minutes while unused. It is on every page; without a household it answers from the app guide only.
+

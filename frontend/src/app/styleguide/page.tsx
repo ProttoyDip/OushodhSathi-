@@ -11,6 +11,8 @@ import { MedicinePassport } from "@/components/MedicinePassport";
 import { ReviewRow } from "@/components/ReviewRow";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StripCard } from "@/components/StripCard";
+import { SathiMark } from "@/components/sathi/SathiMark";
+import { gazeFor, type SathiState } from "@/lib/sathiGaze";
 import { DEMO_BP, DEMO_FLAG, DEMO_ITEMS, DEMO_PASSPORT, DEMO_PENDING_FLAGS } from "@/lib/demoData";
 
 const DEMO_NOW = Date.parse("2026-10-26T09:00:00+00:00");
@@ -63,6 +65,17 @@ export default function Styleguide() {
             <p className="mt-2 text-[18px]">AI for perception, rules and humans for judgement.</p>
             <p className="tabular mt-3 font-display text-[34px]">168/98 → 142/88</p>
           </div>
+        </div>
+      </Section>
+
+      <Section title="Sathi orb" note="Sathi's face: a plain lapis orb whose eyes follow the pointer or a touch, glance around when idle, and look where the chat needs them. Still under reduced motion or Pause motion.">
+        <div className="flex flex-wrap gap-8">
+          {(["idle", "attentive", "typing", "thinking", "listening", "error"] as SathiState[]).map((s) => (
+            <figure key={s} className="grid justify-items-center gap-2">
+              <SathiMark size={56} gaze={gazeFor(s)} />
+              <figcaption className="text-[15px] text-ink-soft">{s === "idle" ? "idle (follows you)" : s}</figcaption>
+            </figure>
+          ))}
         </div>
       </Section>
 

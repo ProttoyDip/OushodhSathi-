@@ -36,8 +36,18 @@ export function SathiWorld({ onWorld }: { onWorld: (w: World | null) => void }) 
  * with a fine pointer at 1024px+ and motion allowed, started when the browser is idle (the h1 stays the LCP),
  * and running only while on screen and the tab is visible. Everyone else keeps the CSS cloth.
  */
-export function ClothWorld({ config = CLOTH_CONFIG, className = "rounded-[28px]" }: { config?: WorldConfig; className?: string }) {
+export function ClothWorld({ config = CLOTH_CONFIG, darkConfig, className = "rounded-[28px]" }: { config?: WorldConfig; darkConfig?: WorldConfig; className?: string }) {
   const gate = useFinePointerMotion();
+  // an explicit dark theme swaps to darkConfig (when given), rebuilding the light on the fly
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const sync = () => setDark(document.documentElement.dataset.theme === "dark");
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
+  const active = dark && darkConfig ? darkConfig : config;
   const ref = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -49,7 +59,7 @@ export function ClothWorld({ config = CLOTH_CONFIG, className = "rounded-[28px]"
     const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; sync(); });
     const onMove = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); w?.pointer(e.clientX - r.left, e.clientY - r.top); };
     const start = () => {
-      w = createWorld(canvas, config, false);
+      w = createWorld(canvas, active, false);
       if (!w) return;
       setOn(true);
       io.observe(canvas);
@@ -69,7 +79,7 @@ export function ClothWorld({ config = CLOTH_CONFIG, className = "rounded-[28px]"
       window.removeEventListener("pointermove", onMove);
       w?.destroy();
     };
-  }, [gate, config]);
+  }, [gate, active]);
   if (!gate) return null;
   return <canvas ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-700 ${className}`} style={{ opacity: on ? 1 : 0 }} />;
 }

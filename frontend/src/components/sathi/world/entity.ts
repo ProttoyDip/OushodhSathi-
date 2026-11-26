@@ -23,6 +23,12 @@ export const BREEZE_CONFIG = {
   speed: 0.12, contrast: 1.6, motes: 0.02, glow: 0.12, vignette: 0.03,
 };
 
+/** The same breeze for the dark theme: deep indigo tints, so light text stays readable on it. */
+export const BREEZE_DARK_CONFIG = {
+  ...BREEZE_CONFIG,
+  bgColor: "#0D1430", colorA: "#121A3A", colorB: "#1B2756", colorC: "#26356E", colorD: "#33447F",
+};
+
 export type WorldConfig = typeof WORLD_CONFIG;
 
 /** Storm recoloured to live in this world: red, crimson and magenta are kept for danger flags. */

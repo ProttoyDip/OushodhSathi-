@@ -29,6 +29,18 @@ export const BREEZE_DARK_CONFIG = {
   bgColor: "#0D1430", colorA: "#121A3A", colorB: "#1B2756", colorC: "#26356E", colorD: "#33447F",
 };
 
+/** The warm turn of the breeze, for alternate landing sections: dawn light on the paper, turmeric only as a hint. */
+export const DAWN_CONFIG = {
+  ...BREEZE_CONFIG,
+  bgColor: "#F5F2EE", colorA: "#F1EAE1", colorB: "#EDE2D2", colorC: "#E8E9F4", colorD: "#F2F4F8",
+};
+
+/** Dawn for the dark theme: night ink warmed toward turmeric, so light text stays readable on it. */
+export const DAWN_DARK_CONFIG = {
+  ...BREEZE_CONFIG,
+  bgColor: "#0D0F1E", colorA: "#15152A", colorB: "#241D2E", colorC: "#2E2534", colorD: "#1B2140",
+};
+
 /**
  * Sathi's chat world: the owner's light in deeper teals, slower and quieter. The verbatim values sweep bright cyan
  * across a full-screen phone chat and drown the bubbles; this keeps the motion and lets the words lead.

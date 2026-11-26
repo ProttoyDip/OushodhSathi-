@@ -24,8 +24,7 @@ import { ProductFrames, ReviewScreenshot } from "@/components/landing/ProductFra
 import { DriftLine } from "@/components/landing/DriftLine";
 import { CountUp } from "@/components/landing/CountUp";
 import { KeypadDemo } from "@/components/landing/KeypadDemo";
-import { ClothWorld } from "@/components/sathi/world/SathiWorld";
-import { BREEZE_CONFIG, BREEZE_DARK_CONFIG } from "@/components/sathi/world/entity";
+import { Breeze } from "@/components/landing/Breeze";
 import { stickyBar } from "@/lib/layout";
 import { demoHref, GITHUB_URL, VIDEO_URL } from "@/lib/site";
 import { TEAM } from "@/lib/team";
@@ -100,7 +99,9 @@ export default async function Landing() {
       </div>
 
       {/* hero: the claim on one side, the product proving it on the other */}
-      <header className="mx-auto max-w-[1200px] px-5 pb-14 pt-10 sm:px-8 lg:pb-20 lg:pt-16">
+      <header className="relative isolate">
+        <Breeze />
+        <div className="mx-auto max-w-[1200px] px-5 pb-14 pt-10 sm:px-8 lg:pb-20 lg:pt-16">
         {/* phones: claim, then the product, then the rest; desktop: claim and rest left, product right */}
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-0">
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
@@ -134,13 +135,15 @@ export default async function Landing() {
             </ul>
           </div>
         </div>
+        </div>
       </header>
 
       <BrandMarquee locale={locale} title={t("names.title")} sr={t("names.sr")} pause={t("names.pause")} play={t("names.play")}
         caption={t("names.caption", { brands: facts.seedBrands, generics: facts.seedGenerics, shared: facts.seedSharedGenerics, dataset: facts.datasetBrands })} />
 
       {/* how it works: six steps, each shown with the real product; a sticky stage on desktop when motion is on */}
-      <section id="how" aria-labelledby="how-h" className="scroll-mt-20 border-y border-rule bg-paper py-[var(--section-y)]">
+      <section id="how" aria-labelledby="how-h" className="relative isolate scroll-mt-20 border-y border-rule bg-paper py-[var(--section-y)]">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="max-w-[60ch]">
             <h2 id="how-h" className={sectionTitle}>{t("how.title")}</h2>
@@ -157,7 +160,8 @@ export default async function Landing() {
       </section>
 
       {/* the one deep-indigo band: every rule that runs, with its source, then the promises that bound the AI */}
-      <section id="safe" aria-labelledby="safe-h" className="dyed-band scroll-mt-20 py-[var(--section-y)]">
+      <section id="safe" aria-labelledby="safe-h" className="relative isolate dyed-band scroll-mt-20 py-[var(--section-y)]">
+        <Breeze tone="dye" />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
             <div className="min-w-0">
@@ -195,7 +199,8 @@ export default async function Landing() {
       </section>
 
       {/* for pharmacists: the real reviewer screen and three things it does */}
-      <section id="pharmacists" aria-labelledby="pharm-h" className="scroll-mt-20 bg-paper-raised py-[var(--section-y)]">
+      <section id="pharmacists" aria-labelledby="pharm-h" className="relative isolate scroll-mt-20 bg-paper-raised py-[var(--section-y)]">
+        <Breeze />
         <div className="mx-auto grid max-w-[1200px] gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-center lg:gap-16">
           <div className="order-2 min-w-0 lg:order-1">
             <ReviewScreenshot label={t("hero.frameReview")} />
@@ -221,9 +226,9 @@ export default async function Landing() {
       </section>
 
       {/* daily follow-up: the WhatsApp message and the keypad call, as the family receives them (Bangla) */}
-      <section aria-labelledby="follow-h" className="relative overflow-hidden border-t border-rule bg-paper py-[var(--section-y)]">
-        <ClothWorld config={BREEZE_CONFIG} darkConfig={BREEZE_DARK_CONFIG} className="" />
-        <div className="relative mx-auto max-w-[1200px] px-5 sm:px-8">
+      <section aria-labelledby="follow-h" className="relative isolate border-t border-rule bg-paper py-[var(--section-y)]">
+        <Breeze tone="dawn" />
+        <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="max-w-[60ch]">
             <h2 id="follow-h" className={sectionTitle}>{t("follow.title")}</h2>
             <p lang={accentLang} className={`mt-3 text-[22px] text-neel ${accent}`}>{t("follow.accent")}</p>
@@ -252,7 +257,8 @@ export default async function Landing() {
       </section>
 
       {/* measured results: real photos first, from the results files in eval/ (frontend/src/data/evidence.json) */}
-      <section aria-labelledby="measured-h" className="border-t border-rule bg-paper-raised py-[var(--section-y)]">
+      <section aria-labelledby="measured-h" className="relative isolate border-t border-rule bg-paper-raised py-[var(--section-y)]">
+        <Breeze />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <h2 id="measured-h" className={sectionTitle}>{t("measured.title")}</h2>
           <p lang={accentLang} className={`mt-3 text-[22px] text-neel ${accent}`}>{t("measured.accent")}</p>
@@ -280,7 +286,8 @@ export default async function Landing() {
       </section>
 
       {/* evidence: the one full-width break in the diptych rhythm. Public numbers, each with its source */}
-      <section aria-labelledby="ev-h" className="border-y border-rule bg-paper-raised">
+      <section aria-labelledby="ev-h" className="relative isolate border-y border-rule bg-paper-raised">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
           <h2 id="ev-h" className="max-w-[22ch] font-display text-[clamp(32px,3.8vw,48px)] leading-[1.08] text-ink [overflow-wrap:anywhere]">
             {t("evidence.title")}
@@ -306,7 +313,9 @@ export default async function Landing() {
       </section>
 
       {/* questions families ask */}
-      <section id="faq" aria-labelledby="faq-h" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-20 sm:px-8 lg:py-24">
+      <section id="faq" aria-labelledby="faq-h" className="relative isolate scroll-mt-20 border-t border-rule">
+        <Breeze />
+        <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <div className="min-w-0">
             <h2 id="faq-h" className={sectionTitle}>{t("faq.title")}</h2>
@@ -325,10 +334,12 @@ export default async function Landing() {
             ))}
           </div>
         </div>
+        </div>
       </section>
 
       {/* the people who built it */}
-      <section id="team" aria-labelledby="team-h" className="scroll-mt-20 border-t border-rule bg-paper-raised">
+      <section id="team" aria-labelledby="team-h" className="relative isolate scroll-mt-20 border-t border-rule bg-paper-raised">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
             <h2 id="team-h" className={sectionTitle}>{t("team.title")}</h2>
@@ -352,7 +363,8 @@ export default async function Landing() {
       </section>
 
       {/* one closing call to action */}
-      <section aria-labelledby="cta-h" className="border-t border-rule">
+      <section aria-labelledby="cta-h" className="relative isolate border-t border-rule">
+        <Breeze />
         <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-center lg:py-24">
           <div className="min-w-0">
             <h2 id="cta-h" className={sectionTitle}>{t("cta.title")}</h2>

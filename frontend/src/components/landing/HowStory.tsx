@@ -2,8 +2,6 @@
 
 import { ListChecks, ScanText, Stethoscope, Users } from "lucide-react";
 import { useMotionValueEvent, useScroll } from "motion/react";
-import { ClothWorld } from "@/components/sathi/world/SathiWorld";
-import { BREEZE_CONFIG, BREEZE_DARK_CONFIG } from "@/components/sathi/world/entity";
 import { useRef, useState, type ReactNode } from "react";
 
 type Actor = "family" | "ai" | "rules" | "human";
@@ -29,7 +27,6 @@ export function HowStory({ steps, visuals, num }: { steps: StoryStep[]; visuals:
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
       <div aria-hidden className="story-stage relative min-w-0 lg:sticky lg:top-28 lg:h-[480px] lg:self-start"
         data-active={active ?? undefined}>
-        <ClothWorld config={BREEZE_CONFIG} darkConfig={BREEZE_DARK_CONFIG} className="rounded-[20px]" />
         {visuals.map((v, i) => (
           <div key={i} className="story-layer" data-i={i} data-on={active === i ? "" : undefined}>{v}</div>
         ))}

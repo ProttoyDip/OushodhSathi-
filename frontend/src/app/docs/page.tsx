@@ -1,3 +1,4 @@
+import { HeadBreeze } from "@/components/landing/Breeze";
 import { Analytics } from "@vercel/analytics/next";
 import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
@@ -41,7 +42,8 @@ export default async function Docs() {
   const accentLang = locale === "bn" ? "en" : "bn";
 
   return (
-    <div className="min-h-dvh">
+    <div className="relative isolate min-h-dvh">
+      <HeadBreeze />
       <Analytics />
       <div className={stickyBar}>
         <nav className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-5 py-3 sm:px-8">

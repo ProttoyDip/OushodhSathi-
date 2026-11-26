@@ -24,6 +24,8 @@ import { ProductFrames, ReviewScreenshot } from "@/components/landing/ProductFra
 import { DriftLine } from "@/components/landing/DriftLine";
 import { CountUp } from "@/components/landing/CountUp";
 import { KeypadDemo } from "@/components/landing/KeypadDemo";
+import { ClothWorld } from "@/components/sathi/world/SathiWorld";
+import { BREEZE_CONFIG, BREEZE_DARK_CONFIG } from "@/components/sathi/world/entity";
 import { stickyBar } from "@/lib/layout";
 import { demoHref, GITHUB_URL, VIDEO_URL } from "@/lib/site";
 import { TEAM } from "@/lib/team";
@@ -219,8 +221,9 @@ export default async function Landing() {
       </section>
 
       {/* daily follow-up: the WhatsApp message and the keypad call, as the family receives them (Bangla) */}
-      <section aria-labelledby="follow-h" className="border-t border-rule bg-paper py-[var(--section-y)]">
-        <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+      <section aria-labelledby="follow-h" className="relative overflow-hidden border-t border-rule bg-paper py-[var(--section-y)]">
+        <ClothWorld config={BREEZE_CONFIG} darkConfig={BREEZE_DARK_CONFIG} className="" />
+        <div className="relative mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="max-w-[60ch]">
             <h2 id="follow-h" className={sectionTitle}>{t("follow.title")}</h2>
             <p lang={accentLang} className={`mt-3 text-[22px] text-neel ${accent}`}>{t("follow.accent")}</p>

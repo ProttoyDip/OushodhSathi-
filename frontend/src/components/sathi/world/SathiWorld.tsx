@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createWorld, type World } from "./engine";
-import { CLOTH_CONFIG, WORLD_CONFIG, type WorldConfig } from "./entity";
+import { CHAT_CONFIG, CLOTH_CONFIG, WORLD_CONFIG, type WorldConfig } from "./entity";
 import { motionAllowed, usePauseMotion } from "@/lib/motionPref";
 
 /**
@@ -17,7 +17,7 @@ export function SathiWorld({ onWorld }: { onWorld: (w: World | null) => void }) 
     let w: World | null = null;
     const id = requestAnimationFrame(() => {
       if (!ref.current) return;
-      w = createWorld(ref.current, WORLD_CONFIG, true);
+      w = createWorld(ref.current, CHAT_CONFIG, true);
       if (!w) setGl2(false);
       onWorld(w);
     });
@@ -82,5 +82,6 @@ export function ClothWorld({ config = CLOTH_CONFIG, darkConfig, className = "rou
     };
   }, [gate, active]);
   if (!gate) return null;
-  return <canvas ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-700 ${className}`} style={{ opacity: on ? 1 : 0 }} />;
+  // a fresh canvas per theme: the old one's WebGL context was lost on destroy and cannot be reused
+  return <canvas key={active === config ? "l" : "d"} ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-700 ${className}`} style={{ opacity: on ? 1 : 0 }} />;
 }

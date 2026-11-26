@@ -29,6 +29,16 @@ export const BREEZE_DARK_CONFIG = {
   bgColor: "#0D1430", colorA: "#121A3A", colorB: "#1B2756", colorC: "#26356E", colorD: "#33447F",
 };
 
+/**
+ * Sathi's chat world: the owner's light in deeper teals, slower and quieter. The verbatim values sweep bright cyan
+ * across a full-screen phone chat and drown the bubbles; this keeps the motion and lets the words lead.
+ */
+export const CHAT_CONFIG = {
+  ...WORLD_CONFIG,
+  colorA: "#0B3A5C", colorB: "#12557A", colorC: "#1B6E8C", colorD: "#2A8A9A",
+  contrast: 1.8, glow: 0.14, motes: 0.04, speed: 0.22,
+};
+
 export type WorldConfig = typeof WORLD_CONFIG;
 
 /** Storm recoloured to live in this world: red, crimson and magenta are kept for danger flags. */

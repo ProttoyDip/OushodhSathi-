@@ -678,3 +678,6 @@ html.motion-ok .sathi-orb.sathi-blink-now .sathi-eye { animation: sathi-blink-on
 .lens-all .lens-base { visibility: hidden; }
 .lens-all .lens-twin { -webkit-mask-image: none; mask-image: none; }
 .lens-ring { border: 1.5px dashed var(--stitch); }
+
+/* the stage's breeze of light shows through the picture panels; inline (phones, no motion) they keep paper */
+.story-stage .story-frame { background: transparent; }

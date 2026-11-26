@@ -260,7 +260,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
     const band = bandRef.current, dialog = dialogRef.current;
     if (!band || !dialog) return;
     const base = window.innerWidth >= 640 ? 220 : 180;
-    const h = keyboard ? 64 : Math.max(72, base - (scrollRef.current?.scrollTop ?? 0));
+    const h = keyboard ? 64 : Math.max(112, base - (scrollRef.current?.scrollTop ?? 0));
     band.style.height = `${h}px`;
     const b = band.getBoundingClientRect(), d = dialog.getBoundingClientRect();
     world.current?.setBand({ x: b.left - d.left, y: b.top - d.top, w: b.width, h: b.height });
@@ -344,7 +344,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
               </div>
               <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("suggestions")}>
                 {chips.map((c) => (
-                  <button key={c} type="button" disabled={busy} onClick={() => send(c)} className="press min-h-12 rounded-chip border border-neel/50 bg-neel-tint px-4 py-2 text-left text-base font-medium text-ink hover:border-neel disabled:opacity-60">
+                  <button key={c} type="button" disabled={busy} onClick={() => send(c)} className="press min-h-12 rounded-chip border border-neel/50 bg-neel-tint px-4 py-2 text-left text-base font-medium text-ink hover:border-neel disabled:text-ink-faint">
                     {c}
                   </button>
                 ))}

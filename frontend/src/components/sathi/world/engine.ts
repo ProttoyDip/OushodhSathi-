@@ -181,20 +181,22 @@ export function createWorld(canvas: HTMLCanvasElement, config: WorldConfig, part
       gl.bindVertexArray(bVao);
       const aspect = band.w / band.h;
       gl.uniformMatrix4fv(bU.uProj, false, perspective(FOV, aspect, 0.1, 80));
-      gl.uniformMatrix4fv(bU.uView, false, lookAt([mouse.x * 0.7, mouse.y * 0.7, cur.camZ], [0, 0, 0], [0, 1, 0]));
+      // the body sits well inside the band: further back than the brief's camZ, which filled a short band edge to edge
+      gl.uniformMatrix4fv(bU.uView, false, lookAt([mouse.x * 0.7, mouse.y * 0.7, cur.camZ * 1.7], [0, 0, 0], [0, 1, 0]));
+      gl.uniform1f(bU.uSize, 80 * Math.min(1, Math.max(0.45, band.h / 300)));
       gl.uniformMatrix4fv(bU.uModel, false, rotYX(rotY, rotX));
       gl.uniform1f(bU.uTime, clock / 1000);
       gl.uniform1f(bU.uPulse, cur.pulse + pulseImp + level);
       gl.uniform1f(bU.uSwirl, swirl);
       gl.uniform1f(bU.uGather, cur.gather + gatherImp);
       gl.uniform1f(bU.uDpr, 1);
-      const reach = Math.tan(FOV / 2) * cur.camZ;
+      const reach = Math.tan(FOV / 2) * cur.camZ * 1.7;
       const target3 = attractor ? [attractor.x * reach * aspect, attractor.y * reach, 0] : [cursor.x * reach * aspect, cursor.y * reach, 0];
       gl.uniform3f(bU.uCursor, target3[0], target3[1], target3[2]);
       gl.uniform1f(bU.uRepelStrength, attractor ? -1.5 : 4); // typing pulls the body toward the box
       gl.uniform1f(bU.uActivity, target.frozen ? 0 : attractor ? 0.6 : cursor.activity);
       gl.uniform1f(bU.uOpacity, cur.opacity);
-      gl.uniform1f(bU.uBrightness, cur.brightness + brightImp);
+      gl.uniform1f(bU.uBrightness, (cur.brightness + brightImp) * 0.42); // additive points add up: keep the body luminous, not white
       gl.drawArrays(gl.POINTS, 0, count);
     }
     gl.bindVertexArray(null);

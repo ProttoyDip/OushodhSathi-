@@ -16,6 +16,13 @@ export const CLOTH_CONFIG = {
   speed: 0.15, contrast: 2.2, motes: 0.03,
 };
 
+/** A light, slow breeze in Neel tints for the landing's how-it-works panel: cards and text stay readable on it. */
+export const BREEZE_CONFIG = {
+  ...WORLD_CONFIG,
+  bgColor: "#E3EAF8", colorA: "#D3DDF3", colorB: "#BFCDEE", colorC: "#DCE4F6", colorD: "#F2F4F8",
+  speed: 0.12, contrast: 1.6, motes: 0.02, glow: 0.12, vignette: 0.03,
+};
+
 export type WorldConfig = typeof WORLD_CONFIG;
 
 /** Storm recoloured to live in this world: red, crimson and magenta are kept for danger flags. */

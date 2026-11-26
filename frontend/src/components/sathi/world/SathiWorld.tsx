@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createWorld, type World } from "./engine";
-import { CLOTH_CONFIG, WORLD_CONFIG } from "./entity";
+import { CLOTH_CONFIG, WORLD_CONFIG, type WorldConfig } from "./entity";
 import { motionAllowed } from "@/lib/motionPref";
 import { useFinePointerMotion } from "@/lib/usePointerDepth";
 
@@ -36,7 +36,7 @@ export function SathiWorld({ onWorld }: { onWorld: (w: World | null) => void }) 
  * with a fine pointer at 1024px+ and motion allowed, started when the browser is idle (the h1 stays the LCP),
  * and running only while on screen and the tab is visible. Everyone else keeps the CSS cloth.
  */
-export function ClothWorld() {
+export function ClothWorld({ config = CLOTH_CONFIG, className = "rounded-[28px]" }: { config?: WorldConfig; className?: string }) {
   const gate = useFinePointerMotion();
   const ref = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
@@ -49,7 +49,7 @@ export function ClothWorld() {
     const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; sync(); });
     const onMove = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); w?.pointer(e.clientX - r.left, e.clientY - r.top); };
     const start = () => {
-      w = createWorld(canvas, CLOTH_CONFIG, false);
+      w = createWorld(canvas, config, false);
       if (!w) return;
       setOn(true);
       io.observe(canvas);
@@ -69,7 +69,7 @@ export function ClothWorld() {
       window.removeEventListener("pointermove", onMove);
       w?.destroy();
     };
-  }, [gate]);
+  }, [gate, config]);
   if (!gate) return null;
-  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full rounded-[28px] transition-opacity duration-700" style={{ opacity: on ? 1 : 0 }} />;
+  return <canvas ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-700 ${className}`} style={{ opacity: on ? 1 : 0 }} />;
 }

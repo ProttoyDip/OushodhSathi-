@@ -9,7 +9,7 @@ import { usePauseMotion } from "@/lib/motionPref";
 
 export type Member = { name: string; role: string; photo: string; github: string };
 
-const EVERY_MS = 5000;
+const EVERY_MS = 3000;
 const SWIPE_PX = 60;
 
 /**

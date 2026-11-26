@@ -9,7 +9,11 @@ import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/format";
 import type { SathiReply, StepCode } from "@/lib/types";
 import { SathiMark } from "./SathiMark";
-import { gazeFor, sathiState } from "@/lib/sathiGaze";
+import { gazeFor } from "@/lib/sathiGaze";
+import { SathiWorld } from "./world/SathiWorld";
+import type { World } from "./world/engine";
+import type { EntityState } from "./world/entity";
+import { usePauseMotion } from "@/lib/motionPref";
 import { useSpeechInput, useVoice } from "./speech";
 import { startWavRecording, type Recording } from "@/lib/wavRecorder";
 
@@ -107,6 +111,12 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [typing, setTyping] = useState(false);
   const [fabAttentive, setFabAttentive] = useState(false);
   const [blinks, setBlinks] = useState(0);
+  // Sathi's world inside the open chat (Prompt 18): the engine lives outside React state
+  const world = useRef<World | null>(null);
+  const bandRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const { paused: motionPaused } = usePauseMotion();
+  const [keyboard, setKeyboard] = useState(false);
   // a short hello next to the button: soon after arriving, then every 2 minutes while the chat stays
   // closed; each shows for 10 s. Opening the chat stops it; closing it starts the 2-minute wait again.
   const [greet, setGreet] = useState(false);
@@ -148,7 +158,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
     if (!seen) { setShowNotice(true); return; }
     setVoiceNote(null);
     try {
-      rec.current = await startWavRecording(() => { void stopTalk(); });
+      rec.current = await startWavRecording(() => { void stopTalk(); }, (r) => world.current?.setLevel(r));
       setRecording(true);
     } catch {
       setVoiceNote("micBlocked");
@@ -199,11 +209,13 @@ function SathiHelper({ pid }: { pid: number | null }) {
     if (!q || busy) return;
     setInput("");
     setMessages((m) => [...m, { id: nextId.current++, role: "user", text: q }]);
+    world.current?.impulse("send");
     setBusy(true);
     try {
       const reply = await api.askSathi(pid, q, locale);
       setMessages((m) => [...m, { id: nextId.current++, role: "sathi", reply }]);
       setBlinks((b) => b + 1);
+      world.current?.impulse("reply");
     } catch {
       setMessages((m) => [...m, { id: nextId.current++, role: "error" }]);
     } finally {
@@ -223,6 +235,47 @@ function SathiHelper({ pid }: { pid: number | null }) {
   }
 
   const chips = t.raw(`chips.${chipSet(code)}`) as string[];
+
+  // Sathi's body follows what the chat is doing; emergency is absolute (nothing moves)
+  const lastReply = [...messages].reverse().find((m) => m.role !== "user");
+  const entity: EntityState =
+    (lastReply?.role === "sathi" && lastReply.reply.kind === "emergency") || code === "EMERGENCY_ACTIVE" ? "emergency"
+    : motionPaused ? "still"
+    : recording ? "listening"
+    : busy || transcribing ? "thinking"
+    : lastReply?.role === "error" ? "error"
+    : lastReply?.role === "sathi" && lastReply.reply.kind === "medical_redirect" ? "medical"
+    : typing ? "typing" : "idle";
+  useEffect(() => { world.current?.setState(entity); }, [entity]);
+  useEffect(() => { world.current?.setAttractor(entity === "typing" ? { x: 0, y: -0.9 } : null); }, [entity]);
+  // the loop runs only while the chat is open, the tab is visible and motion is allowed
+  useEffect(() => {
+    const sync = () => world.current?.setRunning(open && document.visibilityState === "visible" && !motionPaused);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [open, motionPaused]);
+  // the presence band: 180/220 px, receding to 72 px as the conversation scrolls, 64 px with the keyboard open
+  const layoutBand = useCallback(() => {
+    const band = bandRef.current, dialog = dialogRef.current;
+    if (!band || !dialog) return;
+    const base = window.innerWidth >= 640 ? 220 : 180;
+    const h = keyboard ? 64 : Math.max(72, base - (scrollRef.current?.scrollTop ?? 0));
+    band.style.height = `${h}px`;
+    const b = band.getBoundingClientRect(), d = dialog.getBoundingClientRect();
+    world.current?.setBand({ x: b.left - d.left, y: b.top - d.top, w: b.width, h: b.height });
+  }, [keyboard]);
+  useEffect(() => {
+    if (!open) return;
+    layoutBand();
+    const vv = window.visualViewport;
+    const onVV = () => setKeyboard(!!vv && vv.height < window.innerHeight * 0.75);
+    vv?.addEventListener("resize", onVV);
+    window.addEventListener("resize", layoutBand);
+    const onWord = () => world.current?.impulse("word");
+    window.addEventListener("sathi:word", onWord);
+    return () => { vv?.removeEventListener("resize", onVV); window.removeEventListener("resize", layoutBand); window.removeEventListener("sathi:word", onWord); };
+  }, [open, layoutBand]);
 
   return (
     <>
@@ -268,15 +321,13 @@ function SathiHelper({ pid }: { pid: number | null }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="sathi-title"
-            className="relative flex h-dvh w-full flex-col bg-paper text-[18px] sm:h-[min(680px,calc(100dvh-2rem))] sm:w-[440px] sm:rounded-card sm:border sm:border-rule sm:shadow-soft"
+            className="relative flex h-dvh w-full flex-col overflow-hidden bg-paper text-[18px] sm:h-[min(680px,calc(100dvh-2rem))] sm:w-[440px] sm:rounded-card sm:border sm:border-rule sm:shadow-soft"
+            onPointerMove={(e) => { const d = dialogRef.current?.getBoundingClientRect(); if (d) world.current?.pointer(e.clientX - d.left, e.clientY - d.top); }}
+            onPointerLeave={() => world.current?.pointerOut()}
             style={{ animation: "assemble 220ms var(--ease-out-quint) both" }}
           >
-            <header className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-3">
-              <SathiMark size={40} blinkKey={blinks} gaze={gazeFor(sathiState({
-                recording, busy, transcribing, typing,
-                error: messages[messages.length - 1]?.role === "error",
-                attentive: true,
-              }))} />
+            <SathiWorld onWorld={(w) => { world.current = w; if (w) { w.setState(entity); layoutBand(); w.setRunning(!motionPaused); } }} />
+            <header className="relative z-10 flex shrink-0 items-center gap-3 border-b border-rule bg-paper-raised px-4 py-3">
               <div className="min-w-0 flex-1">
                 <h2 id="sathi-title" className="font-bn-display text-[22px] leading-tight text-ink">{t("name")}</h2>
                 <p className="text-[14px] text-ink-soft">{t("role")}</p>
@@ -286,7 +337,8 @@ function SathiHelper({ pid }: { pid: number | null }) {
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+            <div ref={bandRef} aria-hidden className="relative z-10 shrink-0 transition-[height] duration-200" style={{ height: 180 }} />
+            <div ref={scrollRef} onScroll={layoutBand} className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
               <div className="rounded-card border border-rule bg-paper-raised p-4">
                 <p className="text-ink">{t("greeting")}</p>
               </div>
@@ -311,7 +363,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
                   </li>
                 ))}
                 {busy && (
-                  <li className="flex items-center gap-2 text-base text-ink-soft">
+                  <li className="flex w-fit items-center gap-2 rounded-chip border border-rule bg-paper-raised px-3 py-1.5 text-base text-ink-soft">
                     <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" /> {t("thinking")}
                   </li>
                 )}
@@ -320,7 +372,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
             </div>
 
             <form
-              className="shrink-0 border-t border-rule bg-paper-raised px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+              className="relative z-10 shrink-0 border-t border-rule bg-paper-raised px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
               onSubmit={(e) => { e.preventDefault(); send(input); }}
             >
               {speech.note && <p className="mb-2 px-1 text-[15px] text-ink-soft" role="status">{t(speech.note)}</p>}
@@ -342,7 +394,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
                   rows={1}
                   value={input}
                   maxLength={500}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => { setInput(e.target.value); world.current?.impulse("key"); }}
                   onFocus={() => setTyping(true)}
                   onBlur={() => setTyping(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
@@ -441,7 +493,7 @@ function MedicalRedirect({ reply, pid }: { reply: SathiReply; pid: number | null
   if (pid === null) {
     // no household yet: a pharmacist can only answer once the family has started its list
     return (
-      <div className="max-w-[92%] rounded-card border border-amber-line bg-amber-tint/60 p-4">
+      <div className="max-w-[92%] rounded-card border border-amber-line bg-amber-tint p-4">
         <p className="flex items-start gap-2 text-ink">
           <ShieldQuestion aria-hidden size={20} className="mt-1 shrink-0 text-amber" />
           <span>{reply.text}</span>
@@ -455,7 +507,7 @@ function MedicalRedirect({ reply, pid }: { reply: SathiReply; pid: number | null
     );
   }
   return (
-    <div className="max-w-[92%] rounded-card border border-amber-line bg-amber-tint/60 p-4">
+    <div className="max-w-[92%] rounded-card border border-amber-line bg-amber-tint p-4">
       <p className="flex items-start gap-2 text-ink">
         <ShieldQuestion aria-hidden size={20} className="mt-1 shrink-0 text-amber" />
         <span>{reply.text}</span>
@@ -513,6 +565,7 @@ export function ListenButton({ text, className }: { text: string; className?: st
         u.lang = voice.lang;
         u.rate = 0.9;
         u.onend = u.onerror = () => setSpeaking(false);
+        u.onboundary = () => window.dispatchEvent(new Event("sathi:word"));
         synth.cancel();
         synth.speak(u);
         setSpeaking(true);

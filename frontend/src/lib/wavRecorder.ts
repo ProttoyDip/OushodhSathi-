@@ -6,7 +6,7 @@ export const MAX_SECONDS = 30;
 
 export type Recording = { stop: () => Promise<Blob>; cancel: () => void };
 
-export async function startWavRecording(onLimit?: () => void): Promise<Recording> {
+export async function startWavRecording(onLimit?: () => void, onLevel?: (rms: number) => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctx();
@@ -20,6 +20,7 @@ export async function startWavRecording(onLimit?: () => void): Promise<Recording
     if (samples >= limit) return;
     const data = new Float32Array(e.inputBuffer.getChannelData(0));
     chunks.push(data);
+    if (onLevel) { let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i] * data[i]; onLevel(Math.sqrt(sum / (data.length || 1))); }
     samples += data.length;
     if (samples >= limit) onLimit?.();
   };

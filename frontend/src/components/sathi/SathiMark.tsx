@@ -20,21 +20,40 @@ export function SathiMark({ size = 28, className }: { size?: number; className?:
     el.style.setProperty("--ey", "0px");
     if (paused) return;
     let raf = 0;
-    const onMove = (e: PointerEvent) => {
+    let last = 0;
+    const lookAt = (x: number, y: number) => {
+      last = Date.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect();
-        const dx = e.clientX - (r.left + r.width / 2);
-        const dy = e.clientY - (r.top + r.height / 2);
+        const dx = x - (r.left + r.width / 2);
+        const dy = y - (r.top + r.height / 2);
         const dist = Math.hypot(dx, dy) || 1;
         const reach = Math.min(1, dist / 240) * size * 0.1; // the eyes travel at most a tenth of the orb
         el.style.setProperty("--ex", `${(dx / dist) * reach}px`);
         el.style.setProperty("--ey", `${(dy / dist) * reach}px`);
       });
     };
-    window.addEventListener("pointermove", onMove, { passive: true });
+    const onPointer = (e: PointerEvent) => lookAt(e.clientX, e.clientY);
+    // phones have no hover: follow the finger, and look around now and then when nothing moves
+    const onTouch = (e: TouchEvent) => { const t = e.touches[0]; if (t) lookAt(t.clientX, t.clientY); };
+    const glance = window.setInterval(() => {
+      if (Date.now() - last < 3000) return;
+      const k = size * 0.08;
+      const away = Math.random() < 0.3;
+      el.style.setProperty("--ex", `${away ? 0 : (Math.random() * 2 - 1) * k}px`);
+      el.style.setProperty("--ey", `${away ? 0 : (Math.random() * 2 - 1) * k * 0.6}px`);
+    }, 2600);
+    window.addEventListener("pointermove", onPointer, { passive: true });
+    window.addEventListener("pointerdown", onPointer, { passive: true });
+    window.addEventListener("touchstart", onTouch, { passive: true });
+    window.addEventListener("touchmove", onTouch, { passive: true });
     return () => {
-      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.clearInterval(glance);
       cancelAnimationFrame(raf);
     };
   }, [paused, size]);

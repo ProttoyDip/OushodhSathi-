@@ -14,7 +14,9 @@ import { startWavRecording, type Recording } from "@/lib/wavRecorder";
 
 const VOICE_NOTICE = "oushodh:voice-notice-seen";
 const FAB_POS = "oushodh:sathi-pos";
-const GREETED = "oushodh:sathi-greeted";
+const GREET_FIRST_MS = 1800;
+const GREET_EVERY_MS = 120_000; // again every 2 minutes while Sathi is not being used
+const GREET_SHOW_MS = 10_000;
 const FAB = 56;
 
 type Pos = { x: number; y: number };
@@ -100,18 +102,24 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [code, setCode] = useState<StepCode>();
   const fabRef = useRef<HTMLButtonElement>(null);
   const fab = useDraggable();
-  // once per visit: a short hello next to the button, gone after 10 s or when the chat opens
+  // a short hello next to the button: soon after arriving, then every 2 minutes while the chat stays
+  // closed; each shows for 10 s. Opening the chat stops it; closing it starts the 2-minute wait again.
   const [greet, setGreet] = useState(false);
+  const greetedOnce = useRef(false);
   useEffect(() => {
-    try { if (sessionStorage.getItem(GREETED)) return; } catch {}
-    const show = setTimeout(() => {
-      setGreet(true);
-      try { sessionStorage.setItem(GREETED, "1"); } catch {}
-    }, 1800);
-    const hide = setTimeout(() => setGreet(false), 1800 + 10_000);
-    return () => { clearTimeout(show); clearTimeout(hide); };
-  }, []);
-  useEffect(() => { if (open) setGreet(false); }, [open]);
+    if (open) { setGreet(false); return; }
+    const timers: number[] = [];
+    const cycle = (wait: number) => {
+      timers.push(window.setTimeout(() => {
+        setGreet(true);
+        greetedOnce.current = true;
+        timers.push(window.setTimeout(() => setGreet(false), GREET_SHOW_MS));
+        cycle(GREET_EVERY_MS);
+      }, wait));
+    };
+    cycle(greetedOnce.current ? GREET_EVERY_MS : GREET_FIRST_MS);
+    return () => timers.forEach(clearTimeout);
+  }, [open]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);

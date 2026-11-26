@@ -1,7 +1,10 @@
 "use client";
 
 import { Check, RotateCcw } from "lucide-react";
+import { motion, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { PharmacistLens } from "@/components/landing/PharmacistLens";
+import { usePointerDepth } from "@/lib/usePointerDepth";
 import { DemoTag } from "@/components/Chrome";
 import { DuplicateConnector } from "@/components/DuplicateConnector";
 import { StripCard } from "@/components/StripCard";
@@ -21,7 +24,7 @@ const SEEN = "heroSeen";
  * Real components, invented household. Its Bangla strings come from ProductFrames (server), which passes
  * only the two namespaces the cards use instead of the whole messages file.
  */
-export function HeroDemo({ replayLabel }: { replayLabel: string }) {
+export function HeroDemo({ replayLabel, lensLabel }: { replayLabel: string; lensLabel: string }) {
   // Rendered as step 0, but the start state only exists under html.motion-ok (set before paint) and not
   // html.hero-seen; everyone else sees the finished frame from the first paint.
   const [step, setStep] = useState(0);
@@ -46,10 +49,28 @@ export function HeroDemo({ replayLabel }: { replayLabel: string }) {
     return clear;
   }, [replay]);
 
+  // the shelf, plain or as the lens's twin (same structure, so the two line up to the pixel)
+  const shelf = (reveal: boolean) => (
+    <div className="grid gap-3 text-[18px]">
+      <DuplicateConnector label="দুটোই প্যারাসিটামল" animate={false} className="hero-pair">
+        <StripCard item={DEMO_ITEMS.napa} density="compact" titleAs="p" highlight="red" reveal={reveal} />
+        <div className="hero-ace"><StripCard item={DEMO_ITEMS.ace} density="compact" titleAs="p" highlight="red" reveal={reveal} /></div>
+      </DuplicateConnector>
+      <StripCard item={DEMO_ITEMS.camlodin} density="compact" titleAs="p" reveal={reveal} />
+    </div>
+  );
+  // depth: the card drifts sideways and turns toward the cursor; a third of the tilt while the lens is open
+  const depth = usePointerDepth();
+  const tiltK = useMotionValue(1);
+  const driftX = useTransform(depth.x, (v) => -v * 12);
+  const rotateY = useTransform(() => depth.x.get() * 6 * tiltK.get());
+  const rotateX = useTransform(() => -depth.y.get() * 3 * tiltK.get());
+
   return (
     <div lang="bn" className="hero-demo relative mx-auto w-full min-w-0 max-w-[440px]" data-step={step}
       data-replay={replay > 0 ? "" : undefined}>
-      <div className="rounded-[20px] border border-rule-strong bg-paper p-4 shadow-lift sm:p-5">
+      <motion.div className="rounded-[20px] border border-rule-strong bg-paper p-4 shadow-lift sm:p-5"
+        style={{ x: driftX, rotateY, rotateX, transformPerspective: 1200 }}>
         <div className="mb-4 flex items-center justify-between gap-2">
           <p className="font-bn-display text-[22px] leading-none text-ink">রহিমা বেগমের তাক</p>
           <button
@@ -62,13 +83,7 @@ export function HeroDemo({ replayLabel }: { replayLabel: string }) {
             <RotateCcw aria-hidden size={17} />
           </button>
         </div>
-        <div className="grid gap-3 text-[18px]">
-          <DuplicateConnector label="দুটোই প্যারাসিটামল" animate={false} className="hero-pair">
-            <StripCard item={DEMO_ITEMS.napa} density="compact" titleAs="p" highlight="red" />
-            <div className="hero-ace"><StripCard item={DEMO_ITEMS.ace} density="compact" titleAs="p" highlight="red" /></div>
-          </DuplicateConnector>
-          <StripCard item={DEMO_ITEMS.camlodin} density="compact" titleAs="p" />
-        </div>
+        <PharmacistLens active={step === 4} tilt={tiltK} label={lensLabel} base={shelf(false)} twin={shelf(true)} />
         <p className="hero-status mt-4 flex min-h-8 items-center text-[16px] font-semibold">
           <span className="hero-done inline-flex items-center gap-2 text-green">
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-green text-paper-raised">
@@ -80,7 +95,7 @@ export function HeroDemo({ replayLabel }: { replayLabel: string }) {
             <span className="h-2.5 w-2.5 rounded-full bg-amber" /> ফার্মাসিস্টের অপেক্ষায়
           </span>
         </p>
-      </div>
+      </motion.div>
       <DemoTag className="mt-4 border-solid border-paper bg-paper text-ink" />
     </div>
   );

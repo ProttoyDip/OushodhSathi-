@@ -9,7 +9,7 @@ import type { MedicineItem } from "@/lib/types";
 type StripItem = Pick<
   MedicineItem,
   "brand" | "strength" | "expiry" | "prescriber" | "confidence" | "generic" | "match_method" | "match_source"
-> & { second_read?: MedicineItem["second_read"]; thumbnail?: string | null; needs_review?: boolean; confirmed?: boolean; aware_group?: MedicineItem["aware_group"] };
+> & { second_read?: MedicineItem["second_read"]; thumbnail?: string | null; needs_review?: boolean; confirmed?: boolean; aware_group?: MedicineItem["aware_group"]; drug_class?: string | null };
 
 const LOW = 0.75;
 
@@ -25,6 +25,7 @@ export function StripCard({
   style,
   highlight,
   titleAs: Title = "h3",
+  reveal = false,
 }: {
   item: StripItem;
   children?: ReactNode;
@@ -34,6 +35,8 @@ export function StripCard({
   highlight?: "red" | "amber";
   /** The brand line is an h3 in the app; illustrations (the landing page) pass "p" to keep the outline clean. */
   titleAs?: "h2" | "h3" | "p";
+  /** the pharmacist's lens (landing hero): the same card showing what is inside: generic as the title, class in the chip */
+  reveal?: boolean;
 }) {
   const t = useTranslations("strip");
   const locale = useLocale();
@@ -88,7 +91,7 @@ export function StripCard({
           )}
           <div className="min-w-0">
             <Title className={cx("flex flex-wrap items-baseline gap-x-2 font-semibold leading-tight", compact ? "text-lg" : "text-[22px]")}>
-              <span className="break-words">{item.brand}</span>
+              <span className="break-words">{reveal && item.generic ? genericName(item.generic, locale) : item.brand}</span>
               {item.strength && (
                 <span className={cx("tabular font-medium text-ink-soft", compact ? "text-[15px]" : "text-lg")}>{item.strength}</span>
               )}
@@ -99,14 +102,16 @@ export function StripCard({
                   className={cx(
                     "inline-flex max-w-full items-center rounded-2xl border px-3 py-1 font-medium leading-snug",
                     compact ? "min-h-7 text-sm" : "min-h-8 text-[15px]",
-                    highlight === "red"
+                    reveal
+                      ? "border-stitch bg-neel-tint text-neel"
+                      : highlight === "red"
                       ? "border-red-line bg-red-tint text-red"
                       : highlight === "amber"
                         ? "border-amber-line bg-amber-tint text-amber"
                         : "border-rule bg-neel-tint text-ink",
                   )}
                 >
-                  {genericName(item.generic, locale)}
+                  {reveal ? (item.drug_class ?? genericName(item.generic, locale)) : genericName(item.generic, locale)}
                 </span>
               ) : (
                 <span className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-2xl border border-rule px-3 py-1 text-[15px] leading-snug text-ink-soft">

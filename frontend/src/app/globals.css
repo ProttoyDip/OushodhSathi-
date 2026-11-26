@@ -662,3 +662,19 @@ html.motion-ok .sathi-wave { animation: sathi-wave 1.6s ease-in-out 3; }
 @keyframes sathi-wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-18deg); } 20%, 40% { transform: rotate(14deg); } }
 html.motion-ok .sathi-orb.sathi-blink-now .sathi-eye { animation: sathi-blink-once 220ms ease-in-out; }
 @keyframes sathi-blink-once { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.12); } }
+
+/* The pharmacist's lens (PharmacistLens.tsx): the base shows outside the circle, its twin inside; at radius 0 only
+   the base shows. The twin reaches 1px past the edge so no seam appears. */
+.lens-base {
+  --lens: radial-gradient(circle var(--lens-r, 0px) at var(--lens-x, 0px) var(--lens-y, 0px),
+    transparent calc(var(--lens-r, 0px) - 1px), #000 calc(var(--lens-r, 0px) + 1px));
+  -webkit-mask-image: var(--lens); mask-image: var(--lens);
+}
+.lens-twin {
+  --lens: radial-gradient(circle var(--lens-r, 0px) at var(--lens-x, 0px) var(--lens-y, 0px),
+    #000 calc(var(--lens-r, 0px) + 1px), transparent calc(var(--lens-r, 0px) + 2px));
+  -webkit-mask-image: var(--lens); mask-image: var(--lens);
+}
+.lens-all .lens-base { visibility: hidden; }
+.lens-all .lens-twin { -webkit-mask-image: none; mask-image: none; }
+.lens-ring { border: 1.5px dashed var(--stitch); }

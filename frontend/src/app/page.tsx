@@ -21,6 +21,7 @@ import ev from "@/data/evidence.json";
 import { HowStory } from "@/components/landing/HowStory";
 import { storyVisuals } from "@/components/landing/StoryVisuals";
 import { ProductFrames, ReviewScreenshot } from "@/components/landing/ProductFrames";
+import { DriftLine } from "@/components/landing/DriftLine";
 import { stickyBar } from "@/lib/layout";
 import { demoHref, GITHUB_URL, VIDEO_URL } from "@/lib/site";
 import { TEAM } from "@/lib/team";
@@ -94,15 +95,15 @@ export default async function Landing() {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-0">
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             <h1 className="font-display text-[clamp(42px,5.6vw,76px)] leading-[1.05] text-ink [overflow-wrap:anywhere]">
-              <span>{t("hero.title1")}</span> <br className="hidden sm:block" />
-              <span>{t("hero.title2")}</span>
+              <DriftLine dx={6} dy={2}>{t("hero.title1")}</DriftLine> <br className="hidden sm:block" />
+              <DriftLine dx={9} dy={3}>{t("hero.title2")}</DriftLine>
             </h1>
             <p lang={accentLang} className={`mt-4 text-[clamp(20px,2.1vw,26px)] leading-snug text-neel ${accent}`}>
               {t("hero.accent")}
             </p>
           </div>
           <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
-            <ProductFrames replayLabel={t("hero.replay")} phoneLabel={t("hero.framePhone")} />
+            <ProductFrames replayLabel={t("hero.replay")} phoneLabel={t("hero.framePhone")} lensLabel={t("hero.lens")} />
           </div>
           <div className="min-w-0 lg:col-start-1 lg:row-start-2">
             <span aria-hidden className="stitch-x mt-7 block w-24 max-lg:hidden" />

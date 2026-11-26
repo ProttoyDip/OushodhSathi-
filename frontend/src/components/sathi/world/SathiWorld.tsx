@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createWorld, type World } from "./engine";
 import { CLOTH_CONFIG, WORLD_CONFIG, type WorldConfig } from "./entity";
-import { motionAllowed } from "@/lib/motionPref";
-import { useFinePointerMotion } from "@/lib/usePointerDepth";
+import { motionAllowed, usePauseMotion } from "@/lib/motionPref";
 
 /**
  * Sathi's world behind the open chat: the gradient fills the dialog, the particle body lives in the presence
@@ -32,12 +31,14 @@ export function SathiWorld({ onWorld }: { onWorld: (w: World | null) => void }) 
 }
 
 /**
- * The landing hero's dyed cloth: the same light in Neel colours, slow and quiet, behind the product card. Only
- * with a fine pointer at 1024px+ and motion allowed, started when the browser is idle (the h1 stays the LCP),
+ * The landing hero's dyed cloth: the same light in Neel colours, slow and quiet, behind the product card. On any
+ * screen with motion allowed, started when the browser is idle (the h1 stays the LCP),
  * and running only while on screen and the tab is visible. Everyone else keeps the CSS cloth.
  */
 export function ClothWorld({ config = CLOTH_CONFIG, darkConfig, className = "rounded-[28px]" }: { config?: WorldConfig; darkConfig?: WorldConfig; className?: string }) {
-  const gate = useFinePointerMotion();
+  // any screen size and pointer: only motion must be allowed (one cheap shader pass, no particles)
+  const { paused } = usePauseMotion();
+  const gate = !paused;
   // an explicit dark theme swaps to darkConfig (when given), rebuilding the light on the fly
   const [dark, setDark] = useState(false);
   useEffect(() => {

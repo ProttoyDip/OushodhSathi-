@@ -5,6 +5,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { MotionProvider } from "@/components/Motion";
 import { RevealController } from "@/components/Reveal";
 import { ServerWaking } from "@/components/ServerWaking";
+import { Sathi } from "@/components/sathi/Sathi";
 import { motionArmScript } from "@/lib/motionPref";
 import { revealArmScript } from "@/lib/reveal";
 import { SITE_URL } from "@/lib/site";
@@ -90,6 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MotionProvider>{children}</MotionProvider>
           <RevealController />
           <ServerWaking />
+          <Sathi />
         </NextIntlClientProvider>
       </body>
     </html>

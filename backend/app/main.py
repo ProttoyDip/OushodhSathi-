@@ -963,7 +963,7 @@ def get_next_step(pid: int, lang: Literal["bn", "en"] = "bn", phrase: bool = Fal
 
 
 class AskIn(BaseModel):
-    patient_id: int
+    patient_id: int | None = None  # None: a visitor on a public page (landing, docs), no household yet
     question: str = Field(min_length=1, max_length=500)
     lang: Literal["bn", "en"] = "bn"
 
@@ -986,6 +986,14 @@ def _notify_emergency(pid: int, event: str = "sathi_emergency") -> None:
 @app.post("/assistant/ask", dependencies=[Depends(limit_sathi)])
 def assistant_ask(body: AskIn, x_family_key: str | None = Header(default=None),
                   x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
+    if body.patient_id is None:
+        # Same guard and guide, no household state; links into a household go to /start instead.
+        reply, ms = sathi.timed(sathi.ask, body.question, body.lang, 0, Router(store=store))
+        for a in reply.actions:
+            if a.route and a.route.startswith("/p/0"):
+                a.route = "/start"
+        store.log_sathi_event(None, reply.kind, body.lang, reply.guide_ids, ms)
+        return reply.model_dump()
     family_access(body.patient_id, x_family_key, x_reviewer_token, store)
     patient = _patient_or_404(store, body.patient_id)
     state = next_step(step_context(store, body.patient_id), body.patient_id).code

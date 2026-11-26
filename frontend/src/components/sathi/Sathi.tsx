@@ -83,12 +83,13 @@ const chipSet = (code?: StepCode) => Object.entries(CHIPS).find(([, codes]) => c
 /** Sathi: a floating button that opens the helper. Only on a household's pages. */
 export function Sathi() {
   const { id } = useParams<{ id?: string }>();
-  const pid = Number(id);
-  if (!id || !Number.isFinite(pid)) return null;
+  // On every page: inside a household it knows the family's step; elsewhere (landing, docs) it answers
+  // from the app guide only, and anything needing a household leads to /start.
+  const pid = id && Number.isFinite(Number(id)) ? Number(id) : null;
   return <SathiHelper pid={pid} />;
 }
 
-function SathiHelper({ pid }: { pid: number }) {
+function SathiHelper({ pid }: { pid: number | null }) {
   const t = useTranslations("sathi");
   const locale = useLocale();
   const pathname = usePathname();
@@ -166,7 +167,7 @@ function SathiHelper({ pid }: { pid: number }) {
 
   useEffect(() => {
     if (!open) return;
-    api.nextStep(pid, locale).then((s) => setCode(s.code)).catch(() => {});
+    if (pid !== null) api.nextStep(pid, locale).then((s) => setCode(s.code)).catch(() => {});
     inputRef.current?.focus();
     const fab = fabRef.current;
     const prevOverflow = document.body.style.overflow;
@@ -369,7 +370,7 @@ function SathiHelper({ pid }: { pid: number }) {
   );
 }
 
-function ReplyCard({ reply, pid }: { reply: SathiReply; pid: number }) {
+function ReplyCard({ reply, pid }: { reply: SathiReply; pid: number | null }) {
   const t = useTranslations("sathi");
   if (reply.kind === "emergency") {
     const call = reply.actions.find((a) => a.tel);
@@ -408,11 +409,27 @@ function ReplyCard({ reply, pid }: { reply: SathiReply; pid: number }) {
   );
 }
 
-function MedicalRedirect({ reply, pid }: { reply: SathiReply; pid: number }) {
+function MedicalRedirect({ reply, pid }: { reply: SathiReply; pid: number | null }) {
   const t = useTranslations("sathi");
   const action = reply.actions[0];
   const [draft, setDraft] = useState(action?.question_draft ?? "");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  if (pid === null) {
+    // no household yet: a pharmacist can only answer once the family has started its list
+    return (
+      <div className="max-w-[92%] rounded-card border border-amber-line bg-amber-tint/60 p-4">
+        <p className="flex items-start gap-2 text-ink">
+          <ShieldQuestion aria-hidden size={20} className="mt-1 shrink-0 text-amber" />
+          <span>{reply.text}</span>
+        </p>
+        <ListenButton text={reply.text} />
+        <p className="mt-3 text-[15px] text-ink-soft">{t("startToAsk")}</p>
+        <Link href="/start" className="press mt-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-card bg-neel px-5 font-semibold text-on-neel">
+          {t("startList")}
+        </Link>
+      </div>
+    );
+  }
   return (
     <div className="max-w-[92%] rounded-card border border-amber-line bg-amber-tint/60 p-4">
       <p className="flex items-start gap-2 text-ink">

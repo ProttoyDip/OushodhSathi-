@@ -1230,7 +1230,9 @@
     "voiceNotice": "To turn your words into text, your voice goes to NVIDIA's server. We do not keep the recording. Read and correct the text before you send it.",
     "voiceNoticeOk": "OK, I understand",
     "greet": "Hi!! Do you need any help? I can help you.",
-    "greetDismiss": "Close this message"
+    "greetDismiss": "Close this message",
+    "startToAsk": "To send this to a pharmacist, first start your family's medicine list. It takes a minute.",
+    "startList": "Start your family's list"
   },
   "questions": {
     "title": "Questions to the pharmacist",

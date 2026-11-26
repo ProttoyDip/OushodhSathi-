@@ -161,15 +161,16 @@ export const api = {
   nextStep: (id: number, lang: string, phrase = false) =>
     request<NextStep>(`/patients/${id}/next-step?lang=${lang}&phrase=${phrase}`, { pid: id }),
   // speech to text for Sathi's text box; 503 = use the browser's own recognition
-  transcribe: (id: number, audio: Blob, lang: string) => {
+  // id null: a visitor on a public page, no household
+  transcribe: (id: number | null, audio: Blob, lang: string) => {
     const fd = new FormData();
     fd.append("audio", audio, "speech.wav");
     fd.append("lang", lang === "bn" ? "bn" : "en");
-    fd.append("patient_id", String(id));
-    return request<{ text: string }>("/sathi/transcribe", { method: "POST", body: fd, pid: id });
+    if (id !== null) fd.append("patient_id", String(id));
+    return request<{ text: string }>("/sathi/transcribe", { method: "POST", body: fd, pid: id ?? undefined });
   },
-  askSathi: (id: number, question: string, lang: string) =>
-    request<SathiReply>("/assistant/ask", { method: "POST", body: json({ patient_id: id, question, lang }), pid: id }),
+  askSathi: (id: number | null, question: string, lang: string) =>
+    request<SathiReply>("/assistant/ask", { method: "POST", body: json({ patient_id: id, question, lang }), pid: id ?? undefined }),
   questions: (id: number) => request<Question[]>(`/patients/${id}/questions`, { pid: id }),
   askPharmacist: (id: number, text: string) =>
     request<Question>(`/patients/${id}/questions`, { method: "POST", body: json({ text }), pid: id }),

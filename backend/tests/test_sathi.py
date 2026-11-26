@@ -295,3 +295,15 @@ def test_sathi_eval_has_no_leaks():
     r = subprocess.run([sys.executable, str(root / "eval" / "run_sathi_eval.py")], capture_output=True, text=True,
                        encoding="utf-8", env={"PYTHONIOENCODING": "utf-8", "PATH": ""})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_a_visitor_without_a_household_gets_the_same_guard(client):
+    # the landing page has no household: the guide still answers, medical questions and emergencies are
+    # still redirected, and links into a household point to /start instead
+    r = client.post("/assistant/ask", json={"question": "my father has chest pain", "lang": "en"})
+    assert r.status_code == 200 and r.json()["kind"] == "emergency"
+    r = client.post("/assistant/ask", json={"question": "can I take two napa", "lang": "en"})
+    body = r.json()
+    assert body["kind"] == "medical_redirect"
+    assert all(not (a.get("route") or "").startswith("/p/") for a in body["actions"])
+    assert any(a.get("route") == "/start" for a in body["actions"])

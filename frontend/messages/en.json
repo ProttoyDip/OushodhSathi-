@@ -1234,7 +1234,9 @@
     "voiceNoticeTitle": "About voice",
     "voiceNotice": "To turn your words into text, your voice goes to NVIDIA's server. We do not keep the recording. Read and correct the text before you send it.",
     "voiceNoticeOk": "OK, I understand",
-    "greet": "Hi!! Do you need any help? I can help you.",
+    "greet1": "Hi!",
+    "greet2": "Do you need any help?",
+    "greet3": "I can help you.",
     "greetDismiss": "Close this message",
     "startToAsk": "To send this to a pharmacist, first start your family's medicine list. It takes a minute.",
     "startList": "Start your family's list"

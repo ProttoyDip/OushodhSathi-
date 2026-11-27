@@ -697,3 +697,6 @@ html.motion-ok .call-ring { animation: call-ring 1.4s ease-in-out infinite; tran
 .brand-on-dark { display: none; }
 :root[data-theme="dark"] .brand-on-dark { display: block; }
 :root[data-theme="dark"] .brand-on-light { display: none; }
+/* Sathi's greeting (Sathi.tsx): the three lines arrive one after another; still when motion is off */
+html.motion-ok .greet-line { animation: greet-in 480ms var(--ease-out-quint, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+@keyframes greet-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

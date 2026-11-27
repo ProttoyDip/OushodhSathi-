@@ -22,12 +22,13 @@ const FAB_POS = "oushodh:sathi-pos";
 const GREET_FIRST_MS = 1800;
 const GREET_EVERY_MS = 120_000; // again every 2 minutes while Sathi is not being used
 const GREET_SHOW_MS = 10_000;
-const FAB = 56;
+// the launcher: 56px on phones, 72px on a computer screen (lg), where 56 read as small
+const fabPx = () => (window.innerWidth >= 1024 ? 72 : 56);
 
 type Pos = { x: number; y: number };
 const clampPos = (p: Pos): Pos => ({
-  x: Math.min(Math.max(8, p.x), window.innerWidth - FAB - 8),
-  y: Math.min(Math.max(8, p.y), window.innerHeight - FAB - 8),
+  x: Math.min(Math.max(8, p.x), window.innerWidth - fabPx() - 8),
+  y: Math.min(Math.max(8, p.y), window.innerHeight - fabPx() - 8),
 });
 
 /** Drag the launcher anywhere; a press that moves less than 6px is still a tap. The spot is remembered. */
@@ -119,6 +120,13 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [keyboard, setKeyboard] = useState(false);
   // a short hello next to the button: soon after arriving, then every 2 minutes while the chat stays
   // closed; each shows for 10 s. Opening the chat stops it; closing it starts the 2-minute wait again.
+  const [fabSize, setFabSize] = useState(56);
+  useEffect(() => {
+    const sync = () => setFabSize(fabPx());
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
   const [greet, setGreet] = useState(false);
   const greetedOnce = useRef(false);
   useEffect(() => {
@@ -291,21 +299,24 @@ function SathiHelper({ pid }: { pid: number | null }) {
         onBlur={() => setFabAttentive(false)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={cx("no-print press fixed z-30 h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full shadow-soft ring-4 ring-paper active:cursor-grabbing", !fab.pos && "right-4", open ? "hidden" : "flex")}
+        className={cx("no-print press fixed z-30 h-14 w-14 cursor-grab lg:h-[72px] lg:w-[72px] touch-none items-center justify-center rounded-full shadow-soft ring-4 ring-paper active:cursor-grabbing", !fab.pos && "right-4", open ? "hidden" : "flex")}
         style={fab.pos ? { left: fab.pos.x, top: fab.pos.y } : { bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom))" }}
       >
-        <SathiMark size={56} gaze={fabAttentive ? gazeFor("attentive") : null} blinkKey={blinks} />
+        <SathiMark size={fabSize} gaze={fabAttentive ? gazeFor("attentive") : null} blinkKey={blinks} />
         {greet && <Hand aria-hidden size={22} className="sathi-wave absolute -left-3 -top-2 rounded-full bg-paper-raised p-0.5 text-neel shadow-soft" />}
         <span className="sr-only">{t("open")}</span>
       </button>
 
       {greet && !open && (
-        <div role="status" className="no-print fixed z-30 flex max-w-[280px] items-start gap-1 rounded-card border border-rule-strong bg-paper-raised py-1 pl-1 shadow-lift"
+        <div role="status" className="no-print fixed z-30 flex w-[272px] items-start gap-1 rounded-card border border-rule-strong bg-paper-raised py-1 pl-1 shadow-lift"
           style={fab.pos
-            ? { left: Math.max(8, Math.min(fab.pos.x + FAB - 280, window.innerWidth - 288)), ...(fab.pos.y > 130 ? { top: fab.pos.y - 92 } : { top: fab.pos.y + FAB + 12 }) }
-            : { right: 16, bottom: "calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom) + 72px)" }}>
-          <button type="button" onClick={() => setOpen(true)} className="min-h-11 flex-1 rounded-card px-3 py-2 text-left text-[16px] font-medium leading-snug text-ink hover:bg-paper-sunk">
-            {t("greet")}
+            ? { left: Math.max(8, Math.min(fab.pos.x + fabSize - 272, window.innerWidth - 280)), ...(fab.pos.y > 180 ? { bottom: window.innerHeight - fab.pos.y + 12 } : { top: fab.pos.y + fabSize + 12 }) }
+            : { right: 16, bottom: `calc(var(--sathi-offset, 20px) + env(safe-area-inset-bottom) + ${fabSize + 16}px)` }}>
+          {/* three short lines, one after another: a big hello, the question, the offer */}
+          <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 flex-1 flex-col items-start gap-0.5 rounded-card px-3 py-2.5 text-left font-display hover:bg-paper-sunk">
+            <span className="greet-line text-[28px] font-semibold leading-none text-neel" style={{ animationDelay: "0ms" }}>{t("greet1")}</span>
+            <span className="greet-line mt-1 text-[19px] font-semibold leading-snug text-ink" style={{ animationDelay: "550ms" }}>{t("greet2")}</span>
+            <span className="greet-line text-[17px] leading-snug text-ink-soft" style={{ animationDelay: "1100ms" }}>{t("greet3")}</span>
           </button>
           <button type="button" onClick={() => setGreet(false)} aria-label={t("greetDismiss")} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-soft hover:text-ink">
             <X aria-hidden size={18} />

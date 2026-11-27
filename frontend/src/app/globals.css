@@ -700,3 +700,7 @@ html.motion-ok .call-ring { animation: call-ring 1.4s ease-in-out infinite; tran
 /* Sathi's greeting (Sathi.tsx): the three lines arrive one after another; still when motion is off */
 html.motion-ok .greet-line { animation: greet-in 480ms var(--ease-out-quint, cubic-bezier(0.22, 1, 0.36, 1)) both; }
 @keyframes greet-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* smooth scrolling: anchor jumps glide (phones too); Lenis (SmoothScroll.tsx) smooths the wheel and takes over
+   anchors while it runs. Both only with motion allowed. */
+html.motion-ok { scroll-behavior: smooth; }
+html.lenis.lenis-smooth { scroll-behavior: auto; }

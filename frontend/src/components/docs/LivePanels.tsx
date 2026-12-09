@@ -44,7 +44,7 @@ export function LiveStatus() {
   ];
   return (
     <div>
-      <table className="w-full border-collapse text-left text-[15px]">
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-[15px]">
         <tbody>
           {rows.map(([k, v, ok, idle]) => (
             <tr key={k} className="border-b border-rule">
@@ -55,7 +55,7 @@ export function LiveStatus() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="mt-3 text-[13px] text-ink-faint">{t("footnote")}</p>
       <Link href="/models?from=/docs" className="mt-3 inline-flex h-11 items-center gap-2 rounded-chip border border-rule px-4 text-[15px] font-medium text-ink hover:border-rule-strong">
         <Cpu aria-hidden size={16} /> {tm("title")}
@@ -87,7 +87,7 @@ export function PilotPanel() {
     );
   return (
     <div>
-      <table className="w-full border-collapse text-left text-[15px]">
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-[15px]">
         <thead className="text-ink-faint">
           <tr className="border-b border-rule-strong">
             <th className="py-2 font-medium">{t("measure")}</th><th className="font-medium">{t("count")}</th>
@@ -104,7 +104,7 @@ export function PilotPanel() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="mt-3 text-[13px] text-ink-faint">{t("pilotFoot", { households: s.households, medicines: s.medicines ?? 0 })}</p>
     </div>
   );
@@ -136,7 +136,7 @@ export function EvalPanel() {
     );
   return (
     <div>
-      <table className="w-full border-collapse text-left text-[15px]">
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-[15px]">
         <thead className="text-ink-faint">
           <tr className="border-b border-rule-strong">
             <th className="py-2 font-medium">{t("prompt")}</th><th className="font-medium">{t("model")}</th><th className="font-medium">{t("photos")}</th>
@@ -158,7 +158,7 @@ export function EvalPanel() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
         {credit}
     </div>
   );
@@ -172,7 +172,7 @@ export function SathiEvalPanel() {
   if (!r) return <div className="h-24 rounded-card bg-paper-sunk" style={{ animation: "breathe 1.6s ease-in-out infinite" }} />;
   return (
     <div>
-      <table className="w-full border-collapse text-left text-[15px]">
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-[15px]">
         <thead className="text-ink-faint">
           <tr className="border-b border-rule-strong">
             <th className="py-2 font-medium">{t("sathiCategory")}</th><th className="font-medium">{t("sathiResult")}</th><th className="font-medium">{t("sathiTarget")}</th>
@@ -187,7 +187,7 @@ export function SathiEvalPanel() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="mt-2 text-[13px] text-ink-faint">{t("sathiMeta", { cases: r.cases, mode: r.mode, version: r.prompt_version, leaks: r.leaks.length })}</p>
     </div>
   );
@@ -241,7 +241,7 @@ export function RetrievalPanel() {
   const cell = (p: { p: number; ci_low: number; ci_high: number }) => `${pct(p.p)} (${pct(p.ci_low)}–${pct(p.ci_high)})`;
   return (
     <div>
-      <table className="w-full border-collapse text-left text-[15px]">
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-[15px]">
         <thead className="text-ink-faint">
           <tr className="border-b border-rule-strong">
             <th className="py-2 font-medium">{t("retrievalMethod")}</th><th className="font-medium">recall@1</th><th className="font-medium">recall@3</th>
@@ -255,7 +255,7 @@ export function RetrievalPanel() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="mt-2 text-[13px] text-ink-faint">{t("retrievalMeta", { n: r.data.cases ?? 0, model: r.data.embed_model ?? "", draft: r.data.sources?.draft ?? 0 })}</p>
     </div>
   );

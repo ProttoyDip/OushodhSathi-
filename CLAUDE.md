@@ -1,3 +1,6 @@
+> Commit as `ProttoyDip <152083828+ProttoyDip@users.noreply.github.com>`, with no co-author or AI lines.
+> Merging to `main` deploys the live site (Vercel, Render): leave merges and deploys to Prottoy.
+
 Read AGENTS.md and DESIGN.md first. They are the source of truth.
 
 ## Commands

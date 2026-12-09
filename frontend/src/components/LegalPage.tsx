@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Wordmark } from "@/components/BrandMark";
 import { LangToggle, ThemeToggle } from "@/components/Chrome";
 import { stickyBar } from "@/lib/layout";
+import { HeadBreeze } from "@/components/landing/Breeze";
 import { Analytics } from "@vercel/analytics/next";
 
 type Section = { h: string; p: string[] };
@@ -18,7 +19,8 @@ export async function LegalPage({ page, children }: {
   const sections = t.has(`${page}.sections`) ? (t.raw(`${page}.sections`) as Section[]) : [];
 
   return (
-    <div className="min-h-dvh">
+    <div className="relative isolate min-h-dvh">
+      <HeadBreeze tone="dawn" />
       <Analytics />
       <div className={stickyBar}>
         <nav aria-label="Main" className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-5 py-3 sm:px-8">

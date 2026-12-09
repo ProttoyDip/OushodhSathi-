@@ -7,10 +7,10 @@ import {
   ArrowRight, BookOpen, CirclePlay, Keyboard, ListOrdered, MessageCircle, Phone, Route, ExternalLink, ImageOff, Languages, Plus, ShieldCheck, Stethoscope,
 } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Analytics } from "@vercel/analytics/next";
+import Image from "next/image";
 import { Wordmark } from "@/components/BrandMark";
 import { LangToggle, ThemeToggle } from "@/components/Chrome";
 import { MotionToggle } from "@/components/MotionToggle";
@@ -21,6 +21,11 @@ import ev from "@/data/evidence.json";
 import { HowStory } from "@/components/landing/HowStory";
 import { storyVisuals } from "@/components/landing/StoryVisuals";
 import { ProductFrames, ReviewScreenshot } from "@/components/landing/ProductFrames";
+import { DriftLine } from "@/components/landing/DriftLine";
+import { CountUp } from "@/components/landing/CountUp";
+import { KeypadDemo } from "@/components/landing/KeypadDemo";
+import { Breeze } from "@/components/landing/Breeze";
+import { TeamCarousel } from "@/components/landing/TeamCarousel";
 import { stickyBar } from "@/lib/layout";
 import { demoHref, GITHUB_URL, VIDEO_URL } from "@/lib/site";
 import { TEAM } from "@/lib/team";
@@ -49,7 +54,13 @@ const STEPS = [
 const WA_MESSAGE = "আসসালামু আলাইকুম, ওষুধসাথী থেকে বলছি। আজকের ওষুধগুলো কি খাওয়া হয়েছে?";
 const WA_BUTTONS = ["সব খেয়েছি", "কিছু বাদ গেছে", "জরুরি সমস্যা"] as const;
 const CALL_PROMPT = "সকালের ওষুধ খেয়ে থাকলে ১ চাপুন, না খেলে ২ চাপুন।";
-const KEYPAD = ["১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"] as const;
+// the call, step by step, in the exact Bangla backend/app/voice_calls/script.py speaks
+const CALL_STEPS = [
+  { prompt: CALL_PROMPT, key: "১", answer: "সকাল · খেয়েছি" },
+  { prompt: "দুপুরের ওষুধ খেয়ে থাকলে ১ চাপুন, না খেলে ২ চাপুন।", key: "২", answer: "দুপুর · খাইনি" },
+  { prompt: "রাতের ওষুধ খেয়ে থাকলে ১ চাপুন, না খেলে ২ চাপুন।", key: "১", answer: "রাত · খেয়েছি" },
+  { prompt: "বুকে ব্যথা, শ্বাসকষ্ট বা অজ্ঞান হওয়ার মতো সমস্যা হলে ৯ চাপুন।", key: "৯", answer: "৯ চাপলে: এখনই ৯৯৯-এ ফোন করুন বা কাছের হাসপাতালে যান।" },
+];
 
 const sectionTitle = "font-display text-[clamp(34px,4.2vw,54px)] leading-[1.06] text-ink [overflow-wrap:anywhere]";
 const navLink = "hidden h-11 items-center whitespace-nowrap rounded-chip px-3 text-[15px] font-medium text-ink-soft hover:text-ink";
@@ -89,20 +100,22 @@ export default async function Landing() {
       </div>
 
       {/* hero: the claim on one side, the product proving it on the other */}
-      <header className="mx-auto max-w-[1200px] px-5 pb-14 pt-10 sm:px-8 lg:pb-20 lg:pt-16">
+      <header className="relative isolate">
+        <Breeze />
+        <div className="mx-auto max-w-[1200px] px-5 pb-14 pt-10 sm:px-8 lg:pb-20 lg:pt-16">
         {/* phones: claim, then the product, then the rest; desktop: claim and rest left, product right */}
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-0">
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             <h1 className="font-display text-[clamp(42px,5.6vw,76px)] leading-[1.05] text-ink [overflow-wrap:anywhere]">
-              <span>{t("hero.title1")}</span> <br className="hidden sm:block" />
-              <span>{t("hero.title2")}</span>
+              <DriftLine dx={6} dy={2}>{t("hero.title1")}</DriftLine> <br className="hidden sm:block" />
+              <DriftLine dx={9} dy={3}>{t("hero.title2")}</DriftLine>
             </h1>
             <p lang={accentLang} className={`mt-4 text-[clamp(20px,2.1vw,26px)] leading-snug text-neel ${accent}`}>
               {t("hero.accent")}
             </p>
           </div>
           <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
-            <ProductFrames replayLabel={t("hero.replay")} phoneLabel={t("hero.framePhone")} />
+            <ProductFrames replayLabel={t("hero.replay")} phoneLabel={t("hero.framePhone")} lensLabel={t("hero.lens")} />
           </div>
           <div className="min-w-0 lg:col-start-1 lg:row-start-2">
             <span aria-hidden className="stitch-x mt-7 block w-24 max-lg:hidden" />
@@ -123,13 +136,15 @@ export default async function Landing() {
             </ul>
           </div>
         </div>
+        </div>
       </header>
 
       <BrandMarquee locale={locale} title={t("names.title")} sr={t("names.sr")} pause={t("names.pause")} play={t("names.play")}
         caption={t("names.caption", { brands: facts.seedBrands, generics: facts.seedGenerics, shared: facts.seedSharedGenerics, dataset: facts.datasetBrands })} />
 
       {/* how it works: six steps, each shown with the real product; a sticky stage on desktop when motion is on */}
-      <section id="how" aria-labelledby="how-h" className="scroll-mt-20 border-y border-rule bg-paper py-[var(--section-y)]">
+      <section id="how" aria-labelledby="how-h" className="relative isolate scroll-mt-20 border-y border-rule bg-paper py-[var(--section-y)]">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="max-w-[60ch]">
             <h2 id="how-h" className={sectionTitle}>{t("how.title")}</h2>
@@ -146,11 +161,12 @@ export default async function Landing() {
       </section>
 
       {/* the one deep-indigo band: every rule that runs, with its source, then the promises that bound the AI */}
-      <section id="safe" aria-labelledby="safe-h" className="dyed-band scroll-mt-20 py-[var(--section-y)]">
+      <section id="safe" aria-labelledby="safe-h" className="relative isolate dyed-band scroll-mt-20 py-[var(--section-y)]">
+        <Breeze tone="dye" />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
             <div className="min-w-0">
-              <h2 id="safe-h" className="font-display text-[clamp(34px,4.2vw,54px)] leading-[1.06] text-[#f3f5f9] [overflow-wrap:anywhere]">{t("rules.title")}</h2>
+              <h2 id="safe-h" className="font-display text-[clamp(34px,4.2vw,54px)] leading-[1.06] text-[#f2f4f8] [overflow-wrap:anywhere]">{t("rules.title")}</h2>
               <p lang={accentLang} className={`mt-3 text-[22px] text-[#c9d0f0] ${accent}`}>{t("rules.accent")}</p>
             </div>
             <p className="max-w-[52ch] text-lg leading-relaxed text-[#dfe3f5]">{t("rules.body")}</p>
@@ -158,24 +174,24 @@ export default async function Landing() {
           <ul className="mt-12 grid gap-px overflow-hidden rounded-card border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-3">
             {RULE_ITEMS.map((k) => (
               <li key={k} className="min-w-0 bg-[var(--dye-deep)] p-5">
-                <h3 className="text-[19px] font-semibold leading-snug text-[#f3f5f9]">{t(`rules.items.${k}.name`)}</h3>
+                <h3 className="text-[19px] font-semibold leading-snug text-[#f2f4f8]">{t(`rules.items.${k}.name`)}</h3>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-[#c9d0f0]">
                   <span className="sr-only">{t("rules.sourceLabel")}: </span>{t(`rules.items.${k}.source`)}
                 </p>
               </li>
             ))}
             <li className="min-w-0 bg-[var(--dye-deep)]">
-              <Link href="/docs" className="flex h-full min-h-24 flex-col justify-center gap-1.5 p-5 text-[#f3f5f9] transition-colors hover:bg-white/5">
+              <Link href="/docs" className="flex h-full min-h-24 flex-col justify-center gap-1.5 p-5 text-[#f2f4f8] transition-colors hover:bg-white/5">
                 <span className="inline-flex items-center gap-2 text-[19px] font-semibold"><BookOpen aria-hidden size={19} /> {t("safe.docsTitle")} <ArrowRight aria-hidden size={18} /></span>
                 <span className="text-[15px] leading-relaxed text-[#c9d0f0]">{t("safe.docsBody")}</span>
               </Link>
             </li>
           </ul>
-          <h3 className="mt-14 text-[21px] font-semibold text-[#f3f5f9]">{t("rules.promises")}</h3>
+          <h3 className="mt-14 text-[21px] font-semibold text-[#f2f4f8]">{t("rules.promises")}</h3>
           <ul className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
             {PROMISES.map((k) => (
               <li key={k} className="min-w-0 border-t border-white/20 pt-4">
-                <p className="text-[18px] font-semibold leading-snug text-[#f3f5f9]">{t(`safe.${k}.title`)}</p>
+                <p className="text-[18px] font-semibold leading-snug text-[#f2f4f8]">{t(`safe.${k}.title`)}</p>
                 <p className="mt-1.5 max-w-[56ch] text-[16px] leading-relaxed text-[#dfe3f5]">{t(`safe.${k}.body`)}</p>
               </li>
             ))}
@@ -184,7 +200,8 @@ export default async function Landing() {
       </section>
 
       {/* for pharmacists: the real reviewer screen and three things it does */}
-      <section id="pharmacists" aria-labelledby="pharm-h" className="scroll-mt-20 bg-paper-raised py-[var(--section-y)]">
+      <section id="pharmacists" aria-labelledby="pharm-h" className="relative isolate scroll-mt-20 bg-paper-raised py-[var(--section-y)]">
+        <Breeze />
         <div className="mx-auto grid max-w-[1200px] gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-center lg:gap-16">
           <div className="order-2 min-w-0 lg:order-1">
             <ReviewScreenshot label={t("hero.frameReview")} />
@@ -210,7 +227,8 @@ export default async function Landing() {
       </section>
 
       {/* daily follow-up: the WhatsApp message and the keypad call, as the family receives them (Bangla) */}
-      <section aria-labelledby="follow-h" className="border-t border-rule bg-paper py-[var(--section-y)]">
+      <section aria-labelledby="follow-h" className="relative isolate border-t border-rule bg-paper py-[var(--section-y)]">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="max-w-[60ch]">
             <h2 id="follow-h" className={sectionTitle}>{t("follow.title")}</h2>
@@ -231,13 +249,7 @@ export default async function Landing() {
             </figure>
             <figure className="min-w-0 rounded-[20px] border border-rule-strong bg-paper-raised p-5 shadow-soft">
               <figcaption className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink-soft"><Phone aria-hidden size={17} /> {t("follow.call")}</figcaption>
-              <p lang="bn" className="mt-4 text-[17px] leading-[1.7] text-ink">{CALL_PROMPT}</p>
-              <div aria-hidden className="mt-4 grid max-w-[240px] grid-cols-3 gap-2">
-                {KEYPAD.map((d) => (
-                  <span key={d} className={`grid h-12 place-items-center rounded-full border text-[19px] font-semibold ${
-                    d === "১" || d === "২" ? "border-neel text-neel" : d === "৯" ? "border-red text-red" : "border-rule text-ink-faint"}`}>{d}</span>
-                ))}
-              </div>
+              <KeypadDemo steps={CALL_STEPS} pauseLabel={t("names.pause")} playLabel={t("names.play")} />
               <p lang="bn" className="mt-4 text-[16px] font-semibold text-ink-soft">{t("follow.keys")}</p>
             </figure>
           </div>
@@ -246,23 +258,24 @@ export default async function Landing() {
       </section>
 
       {/* measured results: real photos first, from the results files in eval/ (frontend/src/data/evidence.json) */}
-      <section aria-labelledby="measured-h" className="border-t border-rule bg-paper-raised py-[var(--section-y)]">
+      <section aria-labelledby="measured-h" className="relative isolate border-t border-rule bg-paper-raised py-[var(--section-y)]">
+        <Breeze />
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <h2 id="measured-h" className={sectionTitle}>{t("measured.title")}</h2>
           <p lang={accentLang} className={`mt-3 text-[22px] text-neel ${accent}`}>{t("measured.accent")}</p>
           <div className="mt-12 grid gap-12 md:grid-cols-3 md:gap-10">
             <figure className="min-w-0 border-t-2 border-neel pt-6">
-              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t("measured.photosFigure", { pct: ev.realBrand.pct })}</p>
+              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t("measured.photosFigure", { pct: ev.realBrand.pct })}</CountUp></p>
               <p className="mt-5 text-lg leading-snug text-ink">{t("measured.photosClaim", ev.realBrand)}</p>
               <p className="mt-3 text-[16px] text-ink-soft">{t("measured.strength", { ...ev.realStrength, ck: ev.realClear.k, cn: ev.realClear.n })}</p>
               <p className="mt-3 text-[16px] font-semibold text-amber">{t("measured.weak", ev.realBangla)}</p>
             </figure>
             <figure className="min-w-0 border-t-2 border-neel pt-6">
-              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t("measured.sathiFigure", ev.sathiMedical)}</p>
+              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t("measured.sathiFigure", ev.sathiMedical)}</CountUp></p>
               <p className="mt-5 text-lg leading-snug text-ink">{t("measured.sathiClaim", { ek: ev.sathiEmergency.k, en: ev.sathiEmergency.n })}</p>
             </figure>
             <figure className="min-w-0 border-t-2 border-neel pt-6">
-              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t("measured.retrFigure", ev.retrieval)}</p>
+              <p className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t("measured.retrFigure", ev.retrieval)}</CountUp></p>
               <p className="mt-5 text-lg leading-snug text-ink">{t("measured.retrClaim", ev.retrieval)}</p>
             </figure>
           </div>
@@ -274,7 +287,8 @@ export default async function Landing() {
       </section>
 
       {/* evidence: the one full-width break in the diptych rhythm. Public numbers, each with its source */}
-      <section aria-labelledby="ev-h" className="border-y border-rule bg-paper-raised">
+      <section aria-labelledby="ev-h" className="relative isolate border-y border-rule bg-paper-raised">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
           <h2 id="ev-h" className="max-w-[22ch] font-display text-[clamp(32px,3.8vw,48px)] leading-[1.08] text-ink [overflow-wrap:anywhere]">
             {t("evidence.title")}
@@ -283,7 +297,7 @@ export default async function Landing() {
             {EVIDENCE.map((e) => (
               <figure key={e.key} className="min-w-0 border-t-2 border-neel pt-6">
                 <p className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel">{t(`evidence.${e.key}.figure`)}</span>
+                  <span className="tabular font-display text-[clamp(56px,5.4vw,80px)] leading-none text-neel"><CountUp>{t(`evidence.${e.key}.figure`)}</CountUp></span>
                   {t(`evidence.${e.key}.unit`) && <span className="text-lg font-semibold text-ink">{t(`evidence.${e.key}.unit`)}</span>}
                 </p>
                 <p className="mt-5 text-lg leading-snug text-ink">{t(`evidence.${e.key}.claim`)}</p>
@@ -300,7 +314,9 @@ export default async function Landing() {
       </section>
 
       {/* questions families ask */}
-      <section id="faq" aria-labelledby="faq-h" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-20 sm:px-8 lg:py-24">
+      <section id="faq" aria-labelledby="faq-h" className="relative isolate scroll-mt-20 border-t border-rule">
+        <Breeze />
+        <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <div className="min-w-0">
             <h2 id="faq-h" className={sectionTitle}>{t("faq.title")}</h2>
@@ -319,34 +335,27 @@ export default async function Landing() {
             ))}
           </div>
         </div>
+        </div>
       </section>
 
       {/* the people who built it */}
-      <section id="team" aria-labelledby="team-h" className="scroll-mt-20 border-t border-rule bg-paper-raised">
+      <section id="team" aria-labelledby="team-h" className="relative isolate scroll-mt-20 border-t border-rule bg-paper-raised">
+        <Breeze tone="dawn" />
         <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
             <h2 id="team-h" className={sectionTitle}>{t("team.title")}</h2>
             <p className="max-w-[52ch] text-lg text-ink-soft">{t("team.body")}</p>
           </div>
-          <ul className="mt-12 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
-            {TEAM.map((m) => (
-              <li key={m.github} className="min-w-0">
-                <Image src={m.photo} alt={m.name} width={480} height={600} sizes="(min-width: 640px) 33vw, 100vw"
-                  className="aspect-[4/5] w-full rounded-card border border-rule object-cover" />
-                <p className="mt-4 text-xl font-semibold text-ink">{m.name}</p>
-                <p className="mt-1 text-ink-soft">{t(`team.roles.${m.role}`)}</p>
-                <a href={`https://github.com/${m.github}`} target="_blank" rel="noreferrer"
-                  className="mt-1 inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-[15px] font-medium text-neel underline-offset-4 hover:underline">
-                  github.com/{m.github} <ExternalLink aria-hidden size={13} />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-12">
+            <TeamCarousel members={TEAM.map((m) => ({ ...m, role: t(`team.roles.${m.role}`) }))}
+              labels={{ prev: t("team.prev"), next: t("team.next"), pause: t("names.pause"), play: t("names.play"), region: t("team.region"), goTo: t.raw("team.goTo") as string }} />
+          </div>
         </div>
       </section>
 
       {/* one closing call to action */}
-      <section aria-labelledby="cta-h" className="border-t border-rule">
+      <section aria-labelledby="cta-h" className="relative isolate border-t border-rule">
+        <Breeze />
         <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-center lg:py-24">
           <div className="min-w-0">
             <h2 id="cta-h" className={sectionTitle}>{t("cta.title")}</h2>
@@ -362,7 +371,9 @@ export default async function Landing() {
       <footer className="border-t border-rule bg-paper-raised">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-10 px-5 py-14 sm:px-8 md:grid-cols-4 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
           <div className="col-span-2 max-w-[46ch] md:col-span-4 lg:col-span-1">
-            <Wordmark />
+            {/* the horizontal lockup, switched by theme (docs/brand/logo) */}
+            <Image src="/brand/oushodhsathi-logo-horizontal-light.svg" alt="OushodhSathi · ওষুধসাথী" width={220} height={51} unoptimized className="brand-on-light h-auto w-[220px]" />
+            <Image src="/brand/oushodhsathi-logo-horizontal-dark.svg" alt="OushodhSathi · ওষুধসাথী" width={220} height={51} unoptimized className="brand-on-dark h-auto w-[220px]" />
             <p className="mt-4 text-[15px] text-ink-soft">{t("footer.disclaimer")}</p>
             <p className="mt-3 text-[15px] text-ink-faint">{t("footer.built")}</p>
           </div>

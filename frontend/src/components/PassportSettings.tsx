@@ -49,7 +49,7 @@ export function PassportSettings({ pid, passport, patient, token, onToken, onCha
   }
 
   return (
-    <section aria-labelledby="safety-h" className="no-print mt-6 grid gap-6 rounded-card border border-rule bg-paper-raised p-5">
+    <section aria-labelledby="safety-h" className="no-print mt-6 grid gap-6 rounded-card border border-rule bg-paper-raised p-5 [&>*]:min-w-0">
       <div>
         <h2 id="safety-h" className="font-bn-display text-[24px] leading-tight">{t("safetyTitle")}</h2>
         <p className="mt-1 text-base text-ink-soft">{t("safetyIntro")}</p>

@@ -1,7 +1,8 @@
 # OushodhSathi — DESIGN.md
 
 > Source of truth for every UI change. Started from the DESIGN BRIEF in BUILD_PLAN.md;
-> the visual identity was revised to "Neel" (indigo) in October 2026.
+> the visual identity was revised to "Neel" (indigo) in October 2026, and moved to lapis with one turmeric
+> accent in v4 (26 November 2026).
 
 
 ## The idea behind the look
@@ -15,8 +16,14 @@ competes with the red / amber / green severity colours. Warm beige paper and edi
 are deliberately avoided.
 
 Materials:
-- Canvas: cool porcelain `#F3F5F9` (light) / indigo night `#0A0E1C` (dark). Cards are white / `#11172C`.
-- Ink: deep indigo-black `#0E1530`. Primary action: indigo dye `#2A3B91` (dark: `#98A8F6`).
+- Canvas: cool porcelain `#F2F4F8` (light; stays cool, never cream) / indigo night `#0A0E1C` (dark). Cards are white / `#11172C`.
+- Ink: deep indigo-black `#0D1530`. Primary action: **lapis** `#23408E` (dark: `#98A8F6`); deep lapis `#182C66` for the dyed
+  band; lapis tint `#E3EAF8`. Token names stay `--neel*` / `--dye*`, so every component picked up the change.
+- **Turmeric** `#B7791F` (dark `#E0A54A`): the one warm accent, from Bangladeshi kitchens. Highlights only (the
+  "Is it one of these?" suggestions), never warnings. It reaches 3.3:1 on porcelain, so it marks borders and icons,
+  never small text. Red, amber and green keep their meaning in the safety flags.
+- Contrast (WCAG AA, measured): ink on porcelain 16.3:1, lapis text on porcelain 8.7:1, white on lapis 9.6:1,
+  porcelain on deep lapis 12.0:1; dark mode: ink 16.2:1, neel 8.5:1.
 - Foil accent: cool silver `#C8CDD6` for strip cards and the flow strip (subtle, never shiny).
 - **Kantha stitch** (`--stitch`): the dashed running stitch of Bengali quilts. Used sparingly:
   section underlines, the scan frame, completed progress, the stitched hem of the one
@@ -35,6 +42,24 @@ Materials:
   tracking −0.035em) — a sturdy newspaper grotesk, set tight but never shouting.
 - Family app body text minimum **18px**, line-height 1.6 for Bangla (Bangla needs room).
 - Numbers (strengths, BP readings) use tabular figures.
+
+## Brand (v2)
+
+The full guide is [docs/brand/BRAND.md](docs/brand/BRAND.md).
+
+- **The mark:** two cupped hands in a kantha running stitch, holding a tilted capsule (indigo top, white bottom). The blister-strip mark is retired.
+- **The wordmark:** "OushodhSathi" in Poppins 500 and ওষুধসাথী in Anek Bangla 600, on one baseline, and never italic. These two faces are for the brand name only (`.font-brand`, `.font-brand-bn`).
+- **Colours:**
+  - Neel `#2A3B91` and ink `#0E1530` on paper `#F3F5F9`;
+  - on dark, `#98A8F6` and `#F3F5F9` on `#0A0E1C`;
+  - the app icon is fixed: Neel background with paper stitches.
+- **Clear space:** the height of the capsule's indigo half on every side.
+- **Minimum sizes:**
+  - icon 16 px (28 px in the header)
+  - symbol 24 px, or 28 px when printed in black and white
+  - horizontal lockup 120 px wide
+  - stacked logo 140 px wide
+- **Where it appears:** `BrandMark`/`Wordmark` in headers, the horizontal lockup in the landing footer, the black-and-white symbol on the printed Medicine Passport, plus the favicon, the home-screen icons (any + maskable), link previews and the README banners.
 
 ## Rules for the family app (elder-friendly)
 - Bangla first, English toggle. Every string in a locale file so a native speaker can fix it.
@@ -100,3 +125,14 @@ Motion explains, it never decorates. One spring for the product (`SPRING` in
 3. Review the screenshots against this brief and the anti-slop checklist. List problems.
 4. Fix and re-screenshot until a demanding product designer would ship it.
 5. Save final screenshots to /docs/screens/.
+
+## Sathi's face (v4)
+Sathi is a calm companion with eyes, not a robot and not a mascot: a plain lapis orb (`SathiMark`) with two
+capsule eyes, no glow, no gradient, no sparkles. The eyes ease toward the pointer or a touch, glance around
+when nothing moves, and blink now and then. While the chat works they look where it matters
+(`lib/sathiGaze.ts`: down at the text box while typing, up and aside while thinking, toward the mic while
+listening, slightly down on an error, at the person when the launcher is hovered or focused); the words on
+screen are always the real signal. Reduced motion or Pause motion: the eyes stay still and look ahead.
+The launcher can be dragged anywhere and says hello ("Do you need any help?") soon after arrival and every two
+minutes while unused. It is on every page; without a household it answers from the app guide only.
+

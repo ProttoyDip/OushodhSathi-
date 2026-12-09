@@ -317,7 +317,8 @@
       "trust3": "Photos are not stored",
       "frameReview": "The pharmacist's review queue",
       "framePhone": "The family's phone",
-      "video": "Watch the demo video"
+      "video": "Watch the demo video",
+      "lens": "Show what's inside"
     },
     "how": {
       "title": "How it works",
@@ -426,7 +427,11 @@
         "frontend": "Frontend",
         "research": "Research and testing",
         "data": "Data and evaluation"
-      }
+      },
+      "prev": "Previous person",
+      "next": "Next person",
+      "region": "The team",
+      "goTo": "Show {name}"
     },
     "footer": {
       "disclaimer": "OushodhSathi is a pilot service, not a medical device. It does not give medical advice. Every finding is confirmed by a registered pharmacist or doctor. The demo household is invented.",
@@ -1228,7 +1233,13 @@
     "voiceFallback": "Voice could not be turned into text here. Press the mic again to use your phone's own speech recognition, or type.",
     "voiceNoticeTitle": "About voice",
     "voiceNotice": "To turn your words into text, your voice goes to NVIDIA's server. We do not keep the recording. Read and correct the text before you send it.",
-    "voiceNoticeOk": "OK, I understand"
+    "voiceNoticeOk": "OK, I understand",
+    "greet1": "Hi!",
+    "greet2": "Do you need any help?",
+    "greet3": "I can help you.",
+    "greetDismiss": "Close this message",
+    "startToAsk": "To send this to a pharmacist, first start your family's medicine list. It takes a minute.",
+    "startList": "Start your family's list"
   },
   "questions": {
     "title": "Questions to the pharmacist",

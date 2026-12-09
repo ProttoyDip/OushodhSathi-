@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { StripCard } from "@/components/StripCard";
 import { DEMO_ITEMS } from "@/lib/demoData";
 
-const frame = "h-full rounded-[20px] border border-rule-strong bg-paper p-5 shadow-soft";
+const frame = "story-frame h-full rounded-[20px] border border-rule-strong bg-paper p-5 shadow-soft";
 
 /** One illustration per step of "how it works", built from the real components and the demo household. */
 export async function storyVisuals(): Promise<React.ReactNode[]> {

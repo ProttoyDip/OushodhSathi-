@@ -181,6 +181,8 @@ def test_run_due_sends_once_a_day_and_marks_no_reply(client, store, monkeypatch)
     r = service.run_due(store, clock["now"])
     assert r["no_reply"] == 1
     from app.voice_calls import service as calls
+    # history() counts back from the clock: pin it to the test's dates, or the test expires 14 days after them
+    monkeypatch.setattr("app.voice_calls.service.dhaka_now", lambda: clock["now"])
     assert calls.history(store, pid)["attempts"][-1]["status"] == "no_answer"
 
 

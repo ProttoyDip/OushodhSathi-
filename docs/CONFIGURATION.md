@@ -112,6 +112,10 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
+| `SMTP_HOST` | unset | optional, used when RESEND_API_KEY is blank: e.g. smtp.gmail.com |
+| `SMTP_PORT` | unset | 587 (STARTTLS, default) or 465 (SSL) |
+| `SMTP_USER` | unset | the sending mailbox |
+| `SMTP_PASSWORD` | unset | a Gmail app password, never the account password |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
 | `ORIGIN_SECRET` (secret) | unset | long random string; Vercel adds it to every /api request (frontend/vercel.json). When set, requests without it get 404, except /ping, /ping/db, /health, /jobs/tick and the provider webhooks. Blank = no gate (local work). Same value in Vercel. |
 | `TICK_SECRET` (secret) | unset | long random string; cron-job.org and GitHub Actions send it to POST /jobs/tick (docs/KEEP_AWAKE.md) |

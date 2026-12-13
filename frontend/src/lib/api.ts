@@ -266,15 +266,32 @@ export const api = {
     latency_ms: { mean: number; p95: number } }[]>("/eval/sathi"),
   audit: (token: string, id: number) => request<AuditEntry[]>(`/patients/${id}/reviews`, { token }),
 
-  // admin (ADMIN_TOKEN): personal reviewer invites and lost family links
+  // admin (Prompt 22, Step 2): a signed-in admin account. ADMIN_TOKEN is sent only once, to make the first admin.
   admin: {
-    reviewers: (admin: string) => request<ReviewerAccount[]>("/admin/reviewers", { admin }),
-    createReviewer: (admin: string, body: { name: string; role: "pharmacist" | "doctor"; reg_no?: string | null }) =>
-      request<ReviewerInvite>("/admin/reviewers", { method: "POST", body: json(body), admin }),
-    revoke: (admin: string, id: number) => request<ReviewerAccount>(`/admin/reviewers/${id}/revoke`, { method: "POST", admin }),
-    reissue: (admin: string, id: number) => request<ReviewerInvite>(`/admin/reviewers/${id}/reissue`, { method: "POST", admin }),
-    familyLink: (admin: string, pid: number) =>
-      request<{ family_key: string; family_url: string }>(`/admin/patients/${pid}/family-key`, { method: "POST", admin }),
+    setup: (adminToken: string, body: { email: string; password: string; name: string }) =>
+      request<{ user: AccountUser }>("/admin/setup", { method: "POST", body: json(body), admin: adminToken }),
+    reviewers: () => request<ReviewerAccount[]>("/admin/reviewers"),
+    invite: (body: { name: string; email: string; role: "pharmacist" | "doctor"; reg_no: string }) =>
+      request<ReviewerInvite>("/admin/reviewers", { method: "POST", body: json(body) }),
+    verify: (id: number, checked_on: string) =>
+      request<ReviewerAccount>(`/admin/reviewers/${id}/verify`, { method: "POST", body: json({ checked: true, checked_on }) }),
+    revoke: (id: number) => request<ReviewerAccount>(`/admin/reviewers/${id}/revoke`, { method: "POST" }),
+    reinvite: (id: number) => request<ReviewerInvite>(`/admin/reviewers/${id}/reinvite`, { method: "POST" }),
+    reassign: (flagId: number, routed_to: "doctor" | "pharmacist", reason: string) =>
+      request<{ id: number; routed_to: string }>(`/admin/flags/${flagId}/reassign`, { method: "POST", body: json({ routed_to, reason }) }),
+    audit: (q: { actor?: string; action?: string; since?: string; until?: string }) => {
+      const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
+      return request<AuditLogRow[]>(`/admin/audit${qs ? `?${qs}` : ""}`);
+    },
+    familyLink: (pid: number) =>
+      request<{ family_key: string; family_url: string }>(`/admin/patients/${pid}/family-key`, { method: "POST" }),
+  },
+
+  // a reviewer's invite link: shows who it is for, then sets their password
+  reviewerInvite: {
+    get: (token: string) => request<{ name: string; email: string; role: "pharmacist" | "doctor" }>(`/reviewer-invites/${encodeURIComponent(token)}`),
+    accept: (token: string, password: string) =>
+      request<{ status: ReviewerAccount["status"] }>("/reviewer-invites/accept", { method: "POST", body: json({ token, password }) }),
   },
 
   // ---- accounts and families (Prompt 20, Stage B). The session is an HttpOnly cookie on the site's own address.
@@ -284,6 +301,9 @@ export const api = {
     login: (body: { email: string; password: string }) =>
       request<{ user: AccountUser }>("/auth/login", { method: "POST", body: json(body) }),
     logout: () => request<void>("/auth/logout", { method: "POST" }),
+    /** The judge demo's two buttons (DEMO_MODE only; 404 on the pilot). */
+    demoReviewer: (role: "pharmacist" | "doctor") =>
+      request<{ user: AccountUser }>("/auth/demo-reviewer", { method: "POST", body: json({ role }) }),
     me: () => request<{ user: AccountUser; families: AccountFamily[] }>("/auth/me"),
     forgot: (email: string) => request<{ status: string }>("/auth/forgot", { method: "POST", body: json({ email }) }),
     reset: (token: string, password: string) =>
@@ -307,7 +327,9 @@ export const api = {
 };
 
 export type FamilyRole = "owner" | "caregiver" | "viewer";
-export interface AccountUser { id: number; email: string; name: string; locale: "bn" | "en" }
+export interface AccountUser { id: number; email: string; name: string; locale: "bn" | "en";
+  role: "family" | "admin" | "reviewer_pharmacist" | "reviewer_doctor" }
+export interface AuditLogRow { id: number; at: string; actor: string; action: string; target: string | null; detail: string }
 export interface AccountFamily { id: number; name: string; role: FamilyRole; patients: { id: number; name: string }[] }
 export interface FamilyDetail extends AccountFamily {
   members: { user_id: number; name: string; role: FamilyRole; joined_at: string }[];

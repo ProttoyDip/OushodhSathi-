@@ -91,6 +91,9 @@ const chipSet = (code?: StepCode) => Object.entries(CHIPS).find(([, codes]) => c
 /** Sathi: a floating button that opens the helper. Only on a household's pages. */
 export function Sathi() {
   const { id } = useParams<{ id?: string }>();
+  const pathname = usePathname();
+  // a family helper: not on the clinicians' and the team's screens, where it would cover their controls
+  if (/^\/(review|admin)(\/|$)/.test(pathname)) return null;
   // On every page: inside a household it knows the family's step; elsewhere (landing, docs) it answers
   // from the app guide only, and anything needing a household leads to /start.
   const pid = id && Number.isFinite(Number(id)) ? Number(id) : null;

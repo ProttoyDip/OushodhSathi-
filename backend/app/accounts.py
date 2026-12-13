@@ -142,9 +142,39 @@ class ClaimIn(BaseModel):
     family_id: int | None = None
 
 
+class ReviewerAcceptIn(BaseModel):
+    token: str = Field(max_length=200)
+    password: str = Field(min_length=10, max_length=200)
+
+
+class DemoReviewerIn(BaseModel):
+    role: Literal["pharmacist", "doctor"]
+
+
+REVIEWER_ROLES = ("reviewer_pharmacist", "reviewer_doctor")
+
+
+def start_session(store: Store, response: Response, user_id: int) -> None:
+    token = secrets.token_urlsafe(32)
+    now = _now()
+    store._insert("INSERT INTO sessions (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                  (user_id, token_hash(token), _iso(now), _iso(now + timedelta(days=SESSION_DAYS))))
+    response.set_cookie(COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, secure=True,
+                        samesite="lax", path="/")
+
+
+def public(u: dict) -> dict:
+    return {k: u[k] for k in ("id", "email", "name", "locale", "role")}
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
 # ---- the routes --------------------------------------------------------------------------------
 
-def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writes: Callable) -> APIRouter:
+def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writes: Callable,
+                demo_mode: Callable[[], bool]) -> APIRouter:
     r = APIRouter()
 
     def user_or_401(request: Request, store: Store = Depends(get_store)) -> dict:
@@ -152,17 +182,6 @@ def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writ
         if u is None:
             raise HTTPException(401, "Please sign in")
         return u
-
-    def start_session(store: Store, response: Response, user_id: int) -> None:
-        token = secrets.token_urlsafe(32)
-        now = _now()
-        store._insert("INSERT INTO sessions (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
-                      (user_id, token_hash(token), _iso(now), _iso(now + timedelta(days=SESSION_DAYS))))
-        response.set_cookie(COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, secure=True,
-                            samesite="lax", path="/")
-
-    def public(u: dict) -> dict:
-        return {k: u[k] for k in ("id", "email", "name", "locale")}
 
     def family_or_404(store: Store, fid: int, user: dict) -> str:
         role = member_role(store, fid, user["id"])
@@ -190,7 +209,7 @@ def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writ
         uid = store._insert("INSERT INTO users (email, password_hash, name, locale, created_at) VALUES (?, ?, ?, ?, ?)",
                             (email, _hasher.hash(body.password), body.name.strip(), body.locale, _iso(_now())))
         start_session(store, response, uid)
-        return {"user": {"id": uid, "email": email, "name": body.name.strip(), "locale": body.locale}}
+        return {"user": {"id": uid, "email": email, "name": body.name.strip(), "locale": body.locale, "role": "family"}}
 
     @r.post("/auth/login", dependencies=[Depends(limit_auth)])
     def login(body: LoginIn, response: Response, store: Store = Depends(get_store)) -> dict:
@@ -202,6 +221,10 @@ def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writ
             ok = False
         if not ok:
             raise HTTPException(401, "Email or password is wrong")
+        if rows[0]["role"] in REVIEWER_ROLES:  # only an active (checked, not revoked) reviewer signs in
+            rev = store.reviewer_by_user(rows[0]["id"])
+            if rev is None or rev.status != "active" or rev.is_demo:
+                raise HTTPException(403, "This reviewer account is not active. Ask the admin.")
         start_session(store, response, rows[0]["id"])
         return {"user": public(rows[0])}
 
@@ -249,6 +272,46 @@ def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writ
             ("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", (now, rows[0]["user_id"])),
         ])
         return Response(status_code=204)
+
+    # -- reviewer invites (Prompt 22, Step 2): the link sets the password; the admin's check makes it active --
+    def invite_or_error(store: Store, token: str) -> dict:
+        inv = store.reviewer_by_invite(token)
+        if inv is None:
+            raise HTTPException(404, "This invite link is not valid")
+        if inv["status"] == "revoked" or _past(inv["invite_expires_at"]):
+            raise HTTPException(410, "This invite link has expired. Ask the admin for a new one.")
+        return inv
+
+    @r.get("/reviewer-invites/{token}", dependencies=[Depends(limit_auth)])
+    def reviewer_invite(token: str, store: Store = Depends(get_store)) -> dict:
+        inv = invite_or_error(store, token)
+        return {"name": inv["name"], "email": inv["email"], "role": inv["role"]}
+
+    @r.post("/reviewer-invites/accept", dependencies=[Depends(limit_auth)])
+    def accept_reviewer_invite(body: ReviewerAcceptIn, store: Store = Depends(get_store)) -> dict:
+        inv = invite_or_error(store, body.token)
+        pw = _hasher.hash(body.password)
+        if inv["user_id"]:  # a re-invite: same account, new password, old sessions end
+            store._many([("UPDATE users SET password_hash = ? WHERE id = ?", (pw, inv["user_id"])),
+                         ("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+                          (_iso(_now()), inv["user_id"]))])
+            uid = inv["user_id"]
+        else:
+            if store._all("SELECT id FROM users WHERE email = ?", (inv["email"],)):
+                raise HTTPException(409, "An account with this email already exists. Ask the admin.")
+            uid = store._insert("INSERT INTO users (email, password_hash, name, locale, role, created_at) "
+                                "VALUES (?, ?, ?, 'bn', ?, ?)",
+                                (inv["email"], pw, inv["name"], f"reviewer_{inv['role']}", _iso(_now())))
+        return {"status": store.accept_reviewer_invite(inv["id"], uid)}
+
+    @r.post("/auth/demo-reviewer", dependencies=[Depends(limit_auth)])
+    def demo_reviewer(body: DemoReviewerIn, response: Response, store: Store = Depends(get_store)) -> dict:
+        """The judge demo's two buttons: sign in as the demo pharmacist or doctor. Off (404) on the pilot."""
+        if not demo_mode():
+            raise HTTPException(404, "Not Found")
+        uid = store.demo_reviewer(body.role)
+        start_session(store, response, uid)
+        return {"user": public(store._all("SELECT * FROM users WHERE id = ?", (uid,))[0])}
 
     # -- families --
     @r.post("/families", status_code=201, dependencies=[Depends(limit_writes)])

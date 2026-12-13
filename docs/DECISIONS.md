@@ -10,3 +10,9 @@ One line per design decision: what was decided and why. Newest last.
 - **2026-12-13** A reassigned finding is recorded twice: in its review history (status `reassigned`, next to the decisions) and in `audit_log` (with every other admin action).
 - **2026-12-13** Rate limits use fixed windows in the database table `rate_counter` instead of in-memory sliding windows, so they survive restarts; memory remains the fallback when the database cannot be reached.
 - **2026-12-13** A pilot API without `DATABASE_URL` refuses to start unless `OUSHODH_DB` names a SQLite file on purpose (local work), so a laptop can still run the pilot mode.
+- **2026-12-13** A reviewer is a user account (role `reviewer_pharmacist` or `reviewer_doctor`) plus its row in the old `reviewers` table, which now holds the invite hash, status and the admin's check; personal reviewer tokens are gone, and old token rows read as revoked.
+- **2026-12-13** `/admin/setup` turns itself off by looking for an `admin.setup` row in `audit_log`, not for an existing admin, so deleting the admin can never reopen it.
+- **2026-12-13** The two demo reviewer accounts are made the first time a demo button is pressed, not at start-up; they have no usable password and are refused whenever `DEMO_MODE` is off.
+- **2026-12-13** The weekly email now runs in `/jobs/tick` (Friday from 18:00 Dhaka, once per ISO week). `weekly-email.yml` and `check-in-calls.yml` call routes that now need an admin session (the origin gate already hid them), so those two workflow files are for Prottoy to delete; nothing else calls them.
+- **2026-12-13** Reviewer invite links are `/review/invite/<token>`; the token is never put in a query string, so it stays out of the `/review` page's history and logs.
+- **2026-12-13** Sathi (the family helper) is hidden on `/review` and `/admin`: clinicians and the team have their own tools, and the floating button covered the demo sign-in buttons on phones.

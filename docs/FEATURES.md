@@ -96,7 +96,8 @@ Full setup guide: [`CHECKINS.md`](CHECKINS.md).
 
 | Feature | What it does | Where | Code | Status |
 | --- | --- | --- | --- | --- |
-| Personal reviewer login | Each reviewer opens a personal invite link; the API stores only a hash of the token and records who made every decision. | `/review?invite=…` | `backend/app/main.py` (`current_reviewer`) | live |
+| Reviewer accounts | The admin invites each pharmacist or doctor by email (7 days, one use), checks their BMDC number or Pharmacy Council certificate by hand, then they sign in with their own password. Revoked at once; every admin action is in the audit log. | `/review/invite/…`, `/admin` | `backend/app/admin.py`, `backend/app/accounts.py` | live |
+| Team workspaces | `/review` sends each reviewer to `/review/pharmacist` or `/review/doctor`: only their own queue, the other team's as a count. Doctors start with interactions, duplicates and START notes; pharmacists with expiry, Beers, pack checks and family questions. | `/review/pharmacist`, `/review/doctor` | `frontend/src/app/(review)/review/Workspace.tsx` | live |
 | Review queue | Ordered by an explainable household risk score: open findings, age, number of medicines and prescribers, anticholinergic burden, low adherence, missed check-ins. Every point shows its reason. | `/review` | `backend/app/triage.py` | live |
 | Evidence side by side | The strip photos, brands, generics, the rule that fired and its source; confirm or dismiss with a note; undo. Keys: J/K move, C confirm, D dismiss, N note. | `/review` | `frontend/src/app/(review)/review` | live |
 | "Why?" graph path | For each finding, the knowledge-graph path that explains it (e.g. Osartil Plus → losartan → ARB → raas group), each step with its source table. | `/review` | `backend/app/medgraph.py`, `GET /flags/{id}/why` | live |

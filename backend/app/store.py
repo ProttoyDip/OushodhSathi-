@@ -12,7 +12,7 @@ import os
 import secrets
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .models import (
@@ -22,6 +22,7 @@ from .models import (
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
+REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
 TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
@@ -176,6 +177,15 @@ ADDED_COLUMNS = {
         "sex": "TEXT",                     # female | male, for eGFR; optional
         "family_id": "{ref}",              # the account family that holds this patient (Stage B); NULL = family-key only
         "claimed_at": "TEXT",              # when an old family-key household moved into a family
+    },
+    "reviewers": {  # Prompt 22, Step 2: a reviewer is a user account; this row is their profile and checks
+        "user_id": "{ref}",                # set when they accept the invite and choose a password
+        "email": "TEXT",
+        "status": "TEXT NOT NULL DEFAULT 'revoked'",  # invited | verified | active | revoked (old token rows: revoked)
+        "invite_expires_at": "TEXT",       # token_hash holds the invite's hash until it is used
+        "checked_on": "TEXT",              # the date the admin checked BMDC / the Pharmacy Council certificate
+        "checked_by": "TEXT",
+        "is_demo": "INTEGER NOT NULL DEFAULT 0",  # the two demo accounts (DEMO_MODE only)
     },
     "items": {
         "purpose": "TEXT",                # what it is for, written by the reviewing pharmacist
@@ -789,38 +799,85 @@ class Store:
     def sathi_event_counts(self) -> dict[str, int]:
         return {r["kind"]: r["n"] for r in self._all("SELECT kind, COUNT(*) AS n FROM sathi_events GROUP BY kind")}
 
-    # ---- reviewers: personal, revocable logins ---------------------------
+    # ---- reviewers: user accounts with a checked profile (Prompt 22, Step 2) ----
     def _reviewer(self, r: dict) -> ReviewerAccount:
         return ReviewerAccount(**{k: v for k, v in r.items() if k in ReviewerAccount.model_fields})
-
-    def create_reviewer(self, name: str, role: str, reg_no: str | None) -> tuple[ReviewerAccount, str]:
-        """Returns the account and its token. The token is shown once and never stored."""
-        token = secrets.token_urlsafe(24)
-        rid = self._insert("INSERT INTO reviewers (name, role, reg_no, token_hash, created_at) VALUES (?,?,?,?,?)",
-                           (name.strip(), role, (reg_no or "").strip() or None, token_hash(token), now()))
-        return self.get_reviewer(rid), token  # type: ignore[return-value]
 
     def get_reviewer(self, rid: int) -> ReviewerAccount | None:
         rows = self._all("SELECT * FROM reviewers WHERE id = ?", (rid,))
         return self._reviewer(rows[0]) if rows else None
 
-    def reviewer_by_token(self, token: str) -> ReviewerAccount | None:
-        """An active (not revoked) reviewer whose token matches."""
-        rows = self._all("SELECT * FROM reviewers WHERE token_hash = ? AND revoked_at IS NULL", (token_hash(token),))
+    def list_reviewers(self) -> list[ReviewerAccount]:
+        return [self._reviewer(r) for r in self._all("SELECT * FROM reviewers WHERE is_demo = 0 ORDER BY id")]
+
+    def reviewer_by_user(self, uid: int) -> ReviewerAccount | None:
+        rows = self._all("SELECT * FROM reviewers WHERE user_id = ?", (uid,))
         return self._reviewer(rows[0]) if rows else None
 
-    def list_reviewers(self) -> list[ReviewerAccount]:
-        return [self._reviewer(r) for r in self._all("SELECT * FROM reviewers ORDER BY id")]
+    def reviewer_by_invite(self, token: str) -> dict | None:
+        rows = self._all("SELECT * FROM reviewers WHERE token_hash = ?", (token_hash(token),))
+        return rows[0] if rows else None
 
-    def revoke_reviewer(self, rid: int) -> ReviewerAccount | None:
-        self._exec("UPDATE reviewers SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", (now(), rid))
+    def _new_invite(self) -> tuple[str, str]:
+        token = secrets.token_urlsafe(24)
+        expires = (datetime.now(timezone.utc) + timedelta(days=REVIEWER_INVITE_DAYS)).isoformat(timespec="seconds")
+        return token, expires
+
+    def invite_reviewer(self, name: str, email: str, role: str, reg_no: str) -> tuple[ReviewerAccount, str]:
+        """The invite link's token is returned once; only its hash is stored."""
+        token, expires = self._new_invite()
+        rid = self._insert("INSERT INTO reviewers (name, role, reg_no, email, token_hash, status, invite_expires_at, "
+                           "created_at) VALUES (?,?,?,?,?,'invited',?,?)",
+                           (name.strip(), role, reg_no.strip(), email, token_hash(token), expires, now()))
+        return self.get_reviewer(rid), token  # type: ignore[return-value]
+
+    def reinvite_reviewer(self, rid: int) -> str:
+        """A new link (lost, expired or revoked); the old one stops working and the check must be done again."""
+        token, expires = self._new_invite()
+        self._exec("UPDATE reviewers SET token_hash = ?, invite_expires_at = ?, status = 'invited', checked_on = NULL, "
+                   "checked_by = NULL, revoked_at = NULL WHERE id = ?", (token_hash(token), expires, rid))
+        return token
+
+    def accept_reviewer_invite(self, rid: int, uid: int) -> str:
+        """Spends the invite (its hash is replaced) and links the account. Active only once checked."""
+        self._exec("UPDATE reviewers SET user_id = ?, token_hash = ?, "
+                   "status = CASE WHEN status = 'verified' THEN 'active' ELSE status END WHERE id = ?",
+                   (uid, token_hash(secrets.token_urlsafe(24)), rid))
+        return self.get_reviewer(rid).status  # type: ignore[union-attr]
+
+    def verify_reviewer(self, rid: int, checked_on: str, by: str) -> ReviewerAccount | None:
+        self._exec("UPDATE reviewers SET checked_on = ?, checked_by = ?, "
+                   "status = CASE WHEN user_id IS NULL THEN 'verified' ELSE 'active' END "
+                   "WHERE id = ? AND status IN ('invited', 'verified')", (checked_on, by, rid))
         return self.get_reviewer(rid)
 
-    def reissue_reviewer(self, rid: int) -> str:
-        """A new token for the same person (lost link); the old token stops working."""
-        token = secrets.token_urlsafe(24)
-        self._exec("UPDATE reviewers SET token_hash = ?, revoked_at = NULL WHERE id = ?", (token_hash(token), rid))
-        return token
+    def revoke_reviewer(self, rid: int) -> ReviewerAccount | None:
+        """Locked out at once: every session of the account ends too."""
+        rev = self.get_reviewer(rid)
+        if rev is None:
+            return None
+        stamp = now()
+        self._many([
+            ("UPDATE reviewers SET status = 'revoked', revoked_at = ?, token_hash = ? WHERE id = ?",
+             (stamp, token_hash(secrets.token_urlsafe(24)), rid)),
+            ("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", (stamp, rev.user_id)),
+        ])
+        return self.get_reviewer(rid)
+
+    def demo_reviewer(self, role: str) -> int:
+        """The demo pharmacist or doctor account (user id), made on first use. It has no usable password (signed
+        in only through the demo button) and is refused whenever DEMO_MODE is off."""
+        email = f"demo-{role}@demo.invalid"
+        rows = self._all("SELECT id FROM users WHERE email = ?", (email,))
+        if rows:
+            return rows[0]["id"]
+        name = "Demo pharmacist" if role == "pharmacist" else "Demo doctor"
+        uid = self._insert("INSERT INTO users (email, password_hash, name, locale, role, created_at) "
+                           "VALUES (?, '!', ?, 'bn', ?, ?)", (email, name, f"reviewer_{role}", now()))
+        self._insert("INSERT INTO reviewers (name, role, email, token_hash, status, is_demo, user_id, checked_on, "
+                     "created_at) VALUES (?, ?, ?, ?, 'active', 1, ?, NULL, ?)",
+                     (name, role, email, token_hash(secrets.token_urlsafe(24)), uid, now()))
+        return uid
 
     # ---- notifications: each (household, kind, period) is sent at most once --
     def notification_once(self, pid: int, kind: str, period: str) -> bool:

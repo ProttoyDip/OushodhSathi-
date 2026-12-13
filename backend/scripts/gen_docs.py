@@ -35,7 +35,7 @@ SECTIONS = [
 ]
 
 ACCESS = {
-    "require_admin": "admin token", "require_reviewer": "reviewer", "current_reviewer": "reviewer",
+    "require_admin": "admin", "require_reviewer": "reviewer", "current_reviewer": "reviewer",
     "family_access": "family link", "item_access": "family link",
 }
 
@@ -46,6 +46,8 @@ def _access(route) -> str:
         if name in names:
             return ACCESS[name]
     params = inspect.signature(route.endpoint).parameters
+    if "x_admin_token" in params:
+        return "admin token (once)"
     if "x_family_key" in params:
         return "family link"
     if "x_reviewer_token" in params:
@@ -86,9 +88,10 @@ def api_md() -> str:
         "- **public**: anyone (rate limits still apply).",
         "- **family link**: the household's private key in the `X-Family-Key` header (the invented demo household "
         "needs none). A wrong key answers \"not found\", so household ids cannot be probed.",
-        "- **reviewer**: a personal reviewer token in `X-Reviewer-Token` (the shared demo token works only when "
-        "`DEMO_MODE=true`).",
-        "- **admin token**: `ADMIN_TOKEN` in `X-Admin-Token`.",
+        "- **reviewer**: the session cookie of an active pharmacist or doctor account (the shared demo token in "
+        "`X-Reviewer-Token` and the two demo accounts work only when `DEMO_MODE=true`).",
+        "- **admin**: the session cookie of the admin account.",
+        "- **admin token (once)**: `ADMIN_TOKEN` in `X-Admin-Token`, only to make the first admin; then it answers 410.",
         "",
         "Webhook routes check the provider's signature themselves.",
         "",

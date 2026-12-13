@@ -63,7 +63,7 @@ def test_session_cookie_is_httponly_secure_lax(browser):
 def test_passwords_and_sessions_are_stored_only_as_hashes(browser, store):
     b = browser()
     signup(b)
-    row = store._all("SELECT password_hash FROM users")[0]
+    row = store._all("SELECT password_hash FROM users WHERE email = ?", ("nusrat@example.org",))[0]
     assert PW not in row["password_hash"] and row["password_hash"].startswith("$argon2id$")
     token = b.cookies.get(accounts.COOKIE)
     assert token and not store._all("SELECT id FROM sessions WHERE token_hash = ?", (token,))

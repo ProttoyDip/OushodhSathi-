@@ -1,7 +1,7 @@
 """Pydantic models shared by the API, store, rules engine and agent."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
@@ -214,21 +214,28 @@ class ReviewIn(BaseModel):
 
 
 class ReviewerAccount(BaseModel):
-    """A pharmacist or doctor with a personal, revocable login. The token itself is never stored."""
+    """A pharmacist or doctor: a user account (Prompt 22, Step 2) plus this profile with the admin's check.
+    Signs in only while status is active. Invite tokens are never stored, only their hash."""
 
     id: int
     name: str
     role: Literal["pharmacist", "doctor"]
     reg_no: str | None = None
+    email: str | None = None
+    status: Literal["invited", "verified", "active", "revoked"] = "active"
+    user_id: int | None = None
+    checked_on: date | None = None  # BMDC checked (doctor) / certificate seen (pharmacist), on this date
+    checked_by: str | None = None
     created_at: datetime
     revoked_at: datetime | None = None
-    is_demo: bool = False  # the shared demo token (DEMO_MODE only), not a real person
+    is_demo: bool = False  # the shared demo token or a demo account (DEMO_MODE only), not a real person
 
 
-class ReviewerCreate(BaseModel):
+class ReviewerInvite(BaseModel):
     name: str = Field(min_length=2, max_length=80)
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
     role: Literal["pharmacist", "doctor"]
-    reg_no: str | None = Field(default=None, max_length=40)  # BMDC or Pharmacy Council registration
+    reg_no: str = Field(min_length=2, max_length=40)  # BMDC number, or the Pharmacy Council (A-grade) certificate
 
 
 class Review(ReviewIn):

@@ -38,7 +38,7 @@ from . import adherence_risk, asr, llm_router, notify  # noqa: E402
 from .llm_router import NoProviderAvailable, Router, _env, configured_providers, provider_names  # noqa: E402
 from .models import (  # noqa: E402
     ClinicalPatch, MedicineItem, MedicineItemIn, MedicineItemPatch, Patient, PatientCreate, PatientPatch,
-    ReviewerAccount, ReviewerCreate, ReviewIn, RuleItem, StoredFlag,
+    ReviewerAccount, ReviewIn, RuleItem, StoredFlag,
 )
 from .next_step import StepContext, next_step  # noqa: E402
 from .refills import counts, refills_due  # noqa: E402
@@ -49,7 +49,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts, edge, jobs  # noqa: E402
+from . import accounts, admin, edge, jobs  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -126,8 +126,8 @@ def demo_mode() -> bool:
 
 
 def reviewer_token() -> str | None:
-    """The shared demo reviewer token. It works ONLY in DEMO_MODE (the judge instance); a pilot
-    instance accepts personal reviewer tokens only, so every decision belongs to a real person."""
+    """The shared demo reviewer token (the demo pharmacist). It works ONLY in DEMO_MODE (the judge instance); a
+    pilot instance accepts reviewer accounts only, so every decision belongs to a real, checked person."""
     if not demo_mode():
         return None
     return _env("REVIEWER_TOKEN") or "demo-reviewer"
@@ -140,22 +140,26 @@ def _same(given: str | None, expected: str | None) -> bool:
 DEMO_REVIEWER_NAME = "Demo reviewer"
 
 
-def _reviewer_from_token(token: str | None, store: Store) -> ReviewerAccount | None:
-    if not token:
+def _reviewer_from(token: str | None, cookies, store: Store) -> ReviewerAccount | None:
+    """The shared demo token (DEMO_MODE only: the demo pharmacist), or the session of an ACTIVE reviewer account
+    (Prompt 22, Step 2). Personal tokens are gone; the demo pharmacist and doctor accounts work only in DEMO_MODE."""
+    if token:
+        if _same(token, reviewer_token()):
+            return ReviewerAccount(id=0, name=DEMO_REVIEWER_NAME, role="pharmacist",
+                                   created_at=datetime.now(timezone.utc), is_demo=True)
         return None
-    demo = reviewer_token()
-    if _same(token, demo):
-        return ReviewerAccount(id=0, name=DEMO_REVIEWER_NAME, role="pharmacist", created_at=datetime.now(timezone.utc),
-                               is_demo=True)
-    if demo and _same(token, demo + "+doctor"):  # the judge demo's second login (Prompt 20, Stage C)
-        return ReviewerAccount(id=0, name="Demo doctor", role="doctor", created_at=datetime.now(timezone.utc),
-                               is_demo=True)
-    return store.reviewer_by_token(token)
+    user = accounts.session_user(store, cookies.get(accounts.COOKIE)) if cookies else None
+    if user is None or user["role"] not in accounts.REVIEWER_ROLES:
+        return None
+    rev = store.reviewer_by_user(user["id"])
+    if rev is None or rev.status != "active" or (rev.is_demo and not demo_mode()):
+        return None
+    return rev
 
 
-def current_reviewer(x_reviewer_token: str | None = Header(default=None),
+def current_reviewer(request: Request, x_reviewer_token: str | None = Header(default=None),
                      store: Store = Depends(get_store)) -> ReviewerAccount:
-    rev = _reviewer_from_token(x_reviewer_token, store)
+    rev = _reviewer_from(x_reviewer_token, request.cookies, store)
     if rev is None:
         raise HTTPException(401, "Reviewer login required")
     return rev
@@ -185,12 +189,15 @@ def _rid(rev: ReviewerAccount) -> int | None:
     return None if rev.is_demo else rev.id
 
 
-def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
-    expected = _env("ADMIN_TOKEN")
-    if not expected:
-        raise HTTPException(503, "ADMIN_TOKEN is not configured on the server")
-    if not _same(x_admin_token, expected):
-        raise HTTPException(401, "Admin token required")
+def require_admin(request: Request, store: Store = Depends(get_store)) -> dict:
+    """A signed-in user with role admin (Prompt 22, Step 2). ADMIN_TOKEN opens nothing here: it only makes the
+    first admin, once, through /admin/setup."""
+    user = accounts.session_user(store, request.cookies.get(accounts.COOKIE))
+    if user is None:
+        raise HTTPException(401, "Please sign in as the admin")
+    if user["role"] != "admin":
+        raise HTTPException(403, "Only the admin can do this")
+    return user
 
 
 def family_access(
@@ -202,7 +209,7 @@ def family_access(
 ) -> None:
     """Who may open a household (Prompt 20, Stage B), checked here on the server, never only in the UI:
     - the invented demo household: everyone (judges never sign up);
-    - a reviewer token;
+    - a signed-in, active reviewer (or the demo token, DEMO_MODE only);
     - a signed-in member of the household's family: owners and caregivers write, viewers only read;
     - its private family link (X-Family-Key). Once the household is claimed into a family, the old link
       keeps writing for 30 days, then only reads.
@@ -217,7 +224,7 @@ def _family_check(store: Store, pid: int, cookies, x_family_key: str | None, x_r
     p = store.get_patient(pid)
     if p is None:
         raise HTTPException(404, "Patient not found")
-    if p.is_demo or _reviewer_from_token(x_reviewer_token, store) is not None:
+    if p.is_demo or _reviewer_from(x_reviewer_token, cookies, store) is not None:
         return
     family_id, claimed_at = accounts.patient_family(store, pid)
     user = accounts.session_user(store, cookies.get(accounts.COOKIE))
@@ -547,6 +554,7 @@ def family_status(pid: int, store: Store = Depends(get_store)) -> dict:
 @app.get("/patients/{pid}/flags", dependencies=[Depends(family_access)])
 def list_flags(
     pid: int,
+    request: Request,
     view: Literal["family", "reviewer"] = Query("family"),
     x_reviewer_token: str | None = Header(default=None),
     store: Store = Depends(get_store),
@@ -554,7 +562,7 @@ def list_flags(
     """view=family returns ONLY confirmed flags (AGENTS.md rule 2). view=reviewer needs the token."""
     _patient_or_404(store, pid)
     if view == "reviewer":
-        if _reviewer_from_token(x_reviewer_token, store) is None:
+        if _reviewer_from(x_reviewer_token, request.cookies, store) is None:
             raise HTTPException(401, "Reviewer login required")
         return _with_items(store, store.list_flags(pid))
     flags = store.list_flags(pid, statuses=("confirmed",))
@@ -1569,53 +1577,19 @@ def reviewer_me(rev: ReviewerAccount = Depends(current_reviewer)) -> dict:
     return rev.model_dump(mode="json")
 
 
-def _invite(token: str) -> str:
-    return f"{notify.app_url()}/review?invite={token}"
-
-
-@app.post("/admin/reviewers", status_code=201, dependencies=[Depends(require_admin)])
-def create_reviewer(body: ReviewerCreate, store: Store = Depends(get_store)) -> dict:
-    """A personal login for one pharmacist or doctor. The invite link is shown ONCE: send it privately."""
-    rev, token = store.create_reviewer(body.name, body.role, body.reg_no)
-    return {**rev.model_dump(mode="json"), "token": token, "invite_url": _invite(token)}
-
-
-@app.get("/admin/reviewers", dependencies=[Depends(require_admin)])
-def list_reviewers(store: Store = Depends(get_store)) -> list[dict]:
-    return [r.model_dump(mode="json") for r in store.list_reviewers()]
-
-
-@app.post("/admin/reviewers/{rid}/revoke", dependencies=[Depends(require_admin)])
-def revoke_reviewer(rid: int, store: Store = Depends(get_store)) -> dict:
-    rev = store.revoke_reviewer(rid)
-    if rev is None:
-        raise HTTPException(404, "Reviewer not found")
-    return rev.model_dump(mode="json")
-
-
-@app.post("/admin/reviewers/{rid}/reissue", dependencies=[Depends(require_admin)])
-def reissue_reviewer(rid: int, store: Store = Depends(get_store)) -> dict:
-    """A new invite link for the same person; the old one stops working."""
-    if store.get_reviewer(rid) is None:
-        raise HTTPException(404, "Reviewer not found")
-    token = store.reissue_reviewer(rid)
-    return {**store.get_reviewer(rid).model_dump(mode="json"), "token": token, "invite_url": _invite(token)}  # type: ignore[union-attr]
-
-
-@app.post("/admin/patients/{pid}/family-key", dependencies=[Depends(require_admin)])
-def admin_family_key(pid: int, store: Store = Depends(get_store)) -> dict:
+@app.post("/admin/patients/{pid}/family-key")
+def admin_family_key(pid: int, admin_user: dict = Depends(require_admin), store: Store = Depends(get_store)) -> dict:
     """A family lost its link (new phone, cleared browser): a fresh link replaces the old one."""
     p = _patient_or_404(store, pid)
     if p.is_demo:
         raise HTTPException(403, "The demo household's link cannot be changed")
     key = store.rotate_family_key(pid)
+    store.audit(admin_user["email"], "family.link_reissue", f"patient:{pid}")
     return {"family_key": key, "family_url": f"{notify.app_url()}/p/{pid}?key={key}"}
 
 
-@app.post("/admin/notify/weekly", dependencies=[Depends(require_admin)])
-def notify_weekly(store: Store = Depends(get_store)) -> dict:
-    """The weekly report email for every household that opted in; at most once per ISO week.
-    Called by a scheduled job (GitHub Actions) with the admin token."""
+def send_weekly(store: Store) -> dict:
+    """The weekly report email for every household that opted in; at most once per ISO week."""
     y, w, _ = date.today().isocalendar()
     period, sent = f"{y}-W{w:02d}", 0
     if not notify.configured():
@@ -1629,6 +1603,20 @@ def notify_weekly(store: Store = Depends(get_store)) -> dict:
         notify.send(notify.Email(p.family_email, subject, text))
         sent += 1
     return {"period": period, "sent": sent, "email": True}
+
+
+def weekly_if_due(store: Store) -> dict:
+    """On /jobs/tick: Friday from 18:00 in Dhaka. send_weekly keeps it to once a week however often this runs."""
+    now = calls.dhaka_now()
+    if now.weekday() != 4 or now.hour < 18:
+        return {"due": False}
+    return send_weekly(store)
+
+
+@app.post("/admin/notify/weekly", dependencies=[Depends(require_admin)])
+def notify_weekly(store: Store = Depends(get_store)) -> dict:
+    """The admin can send this week's reports by hand; the tick sends them on Friday evening."""
+    return send_weekly(store)
 
 
 # ---- 12B: kidney function ------------------------------------------------------------------
@@ -2156,7 +2144,8 @@ async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) 
 
 
 # ---- accounts and families (Prompt 20, Stage B; app/accounts.py) ----------------------------------
-app.include_router(accounts.make_router(get_store, limit_auth, limit_writes))
+app.include_router(accounts.make_router(get_store, limit_auth, limit_writes, demo_mode))
+app.include_router(admin.make_router(get_store, require_admin, limit_auth))
 
 
 # ---- keep the free server awake and run due work on a schedule (Prompt 21; docs/KEEP_AWAKE.md) -----------
@@ -2180,6 +2169,7 @@ def _due_tasks(store: Store) -> list[tuple[str, Callable[[], dict]]]:
     return [
         ("calls", lambda: calls.run_due(store, call_provider(), _callback_url())),
         ("whatsapp", lambda: wa.run_due(store, calls.dhaka_now())),
+        ("weekly_email", lambda: weekly_if_due(store)),
     ]
 
 
@@ -2206,8 +2196,9 @@ class ReassignIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
-@app.post("/admin/flags/{flag_id}/reassign", dependencies=[Depends(require_admin)])
-def reassign_flag(flag_id: int, body: ReassignIn, store: Store = Depends(get_store)) -> dict:
+@app.post("/admin/flags/{flag_id}/reassign")
+def reassign_flag(flag_id: int, body: ReassignIn, admin_user: dict = Depends(require_admin),
+                  store: Store = Depends(get_store)) -> dict:
     """The reason goes into the finding's review history, next to the decisions, so the move is on record."""
     f = store.get_flag(flag_id)
     if f is None:
@@ -2217,6 +2208,6 @@ def reassign_flag(flag_id: int, body: ReassignIn, store: Store = Depends(get_sto
         ("INSERT INTO reviews (flag_id, status, reviewer, note, created_at) VALUES (?, 'reassigned', 'Admin', ?, ?)",
          (flag_id, f"{f.routed_to} -> {body.routed_to}: {body.reason.strip()}", now())),
     ])
-    store.audit("admin", "flag.reassign", f"flag:{flag_id}",
+    store.audit(admin_user["email"], "flag.reassign", f"flag:{flag_id}",
                 {"from": f.routed_to, "to": body.routed_to, "reason": body.reason.strip()})
     return {"id": flag_id, "routed_to": body.routed_to}

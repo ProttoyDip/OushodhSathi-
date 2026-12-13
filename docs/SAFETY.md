@@ -69,7 +69,8 @@ Details in [`CHECKINS.md`](CHECKINS.md).
 - **Limits:** photo reading is rate-limited per visitor and per day. Only a signed-in reviewer can change
   which AI model everyone uses.
 - **Pilot mode** (`DEMO_MODE=false`): photos go only to providers that do not keep them, and the shared demo
-  reviewer token stops working.
+  reviewer token and the two demo reviewer accounts stop working. Only an active reviewer account (checked by the
+  admin) signs in; `ADMIN_TOKEN` only makes the first admin, once.
 
 ## Medical position
 

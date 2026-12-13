@@ -22,7 +22,7 @@ strips; and a registered pharmacist or doctor confirms every finding before the 
 | **Guided walkthrough** | [/demo](https://oushodhsathi.vercel.app/demo): the whole story, step by step with the arrow keys, on an invented household |
 | **Demo video** | [Watch on YouTube](https://youtu.be/4otfEkUm2-I) |
 | **Live numbers** | [/docs](https://oushodhsathi.vercel.app/docs): evaluation results, served from the results files |
-| **Reviewer dashboard** | [/review](https://oushodhsathi.vercel.app/review): judges receive a reviewer token in the submission's Judge Access Note |
+| **Reviewer dashboard** | [/review](https://oushodhsathi.vercel.app/review): on the judge demo, "Sign in as demo pharmacist" or "Sign in as demo doctor" |
 | **Try it yourself** | [/start](https://oushodhsathi.vercel.app/start) creates a private household that opens only with its own link |
 
 The API runs on a free hosting plan. It is kept awake from 06:00 to 24:00 Bangladesh time; outside those hours the first visit can take a minute or two while it starts, and the app shows a "Starting the server" notice and continues by itself.
@@ -238,8 +238,8 @@ npm ci
 npm run dev                                    # http://localhost:3000
 ```
 
-Open <http://localhost:3000>. The family app is at `/p/1`, the reviewer dashboard at `/review` (token
-`demo-reviewer`), the walkthrough at `/demo` and the check-in simulator at `/call-demo`.
+Open <http://localhost:3000>. The family app is at `/p/1`, the reviewer dashboard at `/review` (the two
+demo sign-in buttons), the walkthrough at `/demo` and the check-in simulator at `/call-demo`.
 
 With `DEMO_MODE=true` (the default) everything works **without API keys**: fixed templates replace model wording
 and the check-ins run as simulators. To read real photos, add an OpenRouter or NVIDIA key to `backend/.env`.

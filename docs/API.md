@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-100 endpoints.
+96 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -9,8 +9,9 @@ The interactive version with request and response schemas runs at `/docs` on the
 
 - **public**: anyone (rate limits still apply).
 - **family link**: the household's private key in the `X-Family-Key` header (the invented demo household needs none). A wrong key answers "not found", so household ids cannot be probed.
-- **reviewer**: a personal reviewer token in `X-Reviewer-Token` (the shared demo token works only when `DEMO_MODE=true`).
-- **admin token**: `ADMIN_TOKEN` in `X-Admin-Token`.
+- **reviewer**: the session cookie of an active pharmacist or doctor account (the shared demo token in `X-Reviewer-Token` and the two demo accounts work only when `DEMO_MODE=true`).
+- **admin**: the session cookie of the admin account.
+- **admin token (once)**: `ADMIN_TOKEN` in `X-Admin-Token`, only to make the first admin; then it answers 410.
 
 Webhook routes check the provider's signature themselves.
 
@@ -97,13 +98,9 @@ Webhook routes check the provider's signature themselves.
 
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
-| `POST` | `/admin/reviewers` | admin token | A personal login for one pharmacist or doctor. |
-| `GET` | `/admin/reviewers` | admin token |  |
-| `POST` | `/admin/reviewers/{rid}/revoke` | admin token |  |
-| `POST` | `/admin/reviewers/{rid}/reissue` | admin token | A new invite link for the same person; the old one stops working. |
-| `POST` | `/admin/patients/{pid}/family-key` | admin token | A family lost its link (new phone, cleared browser): a fresh link replaces the old one. |
-| `POST` | `/admin/notify/weekly` | admin token | The weekly report email for every household that opted in; at most once per ISO week. |
-| `POST` | `/admin/flags/{flag_id}/reassign` | admin token | The reason goes into the finding's review history, next to the decisions, so the move is on record. |
+| `POST` | `/admin/patients/{pid}/family-key` | admin | A family lost its link (new phone, cleared browser): a fresh link replaces the old one. |
+| `POST` | `/admin/notify/weekly` | admin | The admin can send this week's reports by hand; the tick sends them on Friday evening. |
+| `POST` | `/admin/flags/{flag_id}/reassign` | admin | The reason goes into the finding's review history, next to the decisions, so the move is on record. |
 
 ## Sathi (in-app helper)
 
@@ -119,7 +116,7 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/calls/sim/{aid}/answer` | family link |  |
 | `POST` | `/calls/sim/{aid}/decline` | family link |  |
 | `POST` | `/calls/sim/{aid}/press` | family link |  |
-| `POST` | `/calls/run-due` | admin token | The cron (GitHub Actions, every 15 minutes) places due calls and the one retry, and sends the daily WhatsApp message to households that chose it. |
+| `POST` | `/calls/run-due` | admin | The cron (GitHub Actions, every 15 minutes) places due calls and the one retry, and sends the daily WhatsApp message to households that chose it. |
 | `POST` | `/calls/webhook/{name}` | public | Provider callbacks. |
 
 ## Daily WhatsApp check-in

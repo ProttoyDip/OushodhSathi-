@@ -4,13 +4,12 @@ import type {
   AdherenceSummary, DoseTick, Proportion, KidneyView, ReviewerAccount, Slot, ReviewerInvite, SathiReply, Savings, Today, VisitPrep,
 } from "./types";
 import { familyKey } from "./familyKey";
+import { shrinkPhoto } from "./shrinkPhoto";
 
-// A production build on Vercel without NEXT_PUBLIC_API_URL would quietly call localhost from every phone.
-const configuredApi = process.env.NEXT_PUBLIC_API_URL;
-if (!configuredApi && process.env.NODE_ENV === "production" && process.env.VERCEL) {
-  throw new Error("NEXT_PUBLIC_API_URL must be set for a production build");
-}
-export const API_URL = (configuredApi || "http://localhost:8000").replace(/\/$/, "");
+// The browser talks to the API through the site's own address, so the session cookie is first-party and Safari
+// keeps it. On Vercel, frontend/vercel.json routes /api/* to the Render API (API_ORIGIN) and adds the origin
+// secret; locally next.config.ts rewrites /api/* to NEXT_PUBLIC_API_URL.
+export const API_URL = "/api";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -143,9 +142,10 @@ export const api = {
     request<{ brand: string; generic: string; strength: string | null }[]>(`/brands/suggest?q=${encodeURIComponent(q)}`),
   deleteItem: (id: number, itemId: number) => request<void>(`/items/${itemId}`, { method: "DELETE", pid: id }),
 
-  scan: (id: number, photos: File[]) => {
+  scan: async (id: number, photos: File[]) => {
     const fd = new FormData();
-    photos.forEach((p) => fd.append("photos", p));
+    // made smaller in the browser first: under 4 MB through the /api proxy, camera metadata dropped
+    (await Promise.all(photos.map(shrinkPhoto))).forEach((p) => fd.append("photos", p));
     return request<{ items: MedicineItem[]; mode: "demo" | "live"; model_id: string | null; warnings: string[] }>(
       `/patients/${id}/scan`,
       { method: "POST", body: fd, pid: id },
@@ -185,9 +185,9 @@ export const api = {
   revokeEmergency: (id: number) => request<void>(`/patients/${id}/emergency`, { method: "DELETE", pid: id }),
   emergency: (token: string) => request<EmergencyPage>(`/emergency/${encodeURIComponent(token)}`),
   fhir: (id: number) => request<Record<string, unknown>>(`/patients/${id}/fhir`, { pid: id }),
-  readBP: (id: number, photo: File) => {
+  readBP: async (id: number, photo: File) => {
     const fd = new FormData();
-    fd.append("photo", photo);
+    fd.append("photo", await shrinkPhoto(photo));
     return request<BPPhotoReading>(`/patients/${id}/bp/read`, { method: "POST", body: fd, pid: id });
   },
   today: (id: number) => request<Today>(`/patients/${id}/today`, { pid: id }),

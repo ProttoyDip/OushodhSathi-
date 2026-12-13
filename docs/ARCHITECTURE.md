@@ -52,7 +52,7 @@ Locally the API uses a SQLite file. Hosted, it uses a free Supabase Postgres in 
 | API | **Render**, `oushodhsathi-api` and `oushodhsathi-demo-api` | Free plan, deploys from `main`; sleeps when idle (first request up to a minute) |
 | Database | **Supabase Postgres** with pgvector | A private schema, not exposed through Supabase's public REST API |
 | Automations | **n8n** | Weekly report, red-flag doctor alert, refill reminder ([`automations/`](../automations)) |
-| Scheduled jobs | **GitHub Actions** | CI on every push, keep-alive pings, weekly email, check-in cron |
+| Scheduled jobs | **GitHub Actions** | CI on every push, keep-awake pings (backup to cron-job.org), weekly email, check-in cron |
 
 Step-by-step setup is in [`DEPLOY.md`](DEPLOY.md); every setting is in [`CONFIGURATION.md`](CONFIGURATION.md).
 

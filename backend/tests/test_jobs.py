@@ -22,7 +22,7 @@ def test_ping_needs_no_database():
         c = TestClient(main.app)
         r = c.get("/ping")
         assert r.status_code == 200 and r.json()["ok"] is True and r.json()["t"]
-        assert r.headers["cache-control"] == "no-store"
+        assert r.headers["cache-control"] == "private, no-store"  # like every answer (app/edge.py)
         assert c.head("/ping").status_code == 200
     finally:
         main.app.dependency_overrides.clear()

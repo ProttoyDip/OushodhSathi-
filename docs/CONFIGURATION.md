@@ -113,7 +113,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
-| `SESSION_SECRET` (secret) | unset | long random string for sign-in sessions (Stage B) |
+| `ORIGIN_SECRET` (secret) | unset | long random string; Vercel adds it to every /api request (frontend/vercel.json). When set, requests without it get 404, except /ping, /ping/db, /health, /jobs/tick and the provider webhooks. Blank = no gate (local work). Same value in Vercel. |
 | `TICK_SECRET` (secret) | unset | long random string; cron-job.org and GitHub Actions send it to POST /jobs/tick (docs/KEEP_AWAKE.md) |
 | `TURNSTILE_SECRET_KEY` (secret) | unset | Cloudflare Turnstile secret, checked on the server for the public medicine check (Stage G) |
 | `PUBLIC_CHECK_DAILY_BUDGET` | `150` | photo checks per day for everyone on /check, then typed checks only (Stage G) |

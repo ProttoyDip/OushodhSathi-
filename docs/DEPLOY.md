@@ -62,8 +62,8 @@ A free Render service sleeps after about 15 idle minutes and takes up to about 2
 4. The API creates its tables on first start. A free Supabase project **pauses after
    about 7 days without activity**; resume it from the Supabase dashboard (one click),
    and data is kept.
-5. [`.github/workflows/keep-alive.yml`](../.github/workflows/keep-alive.yml) calls `/health` on both APIs once a
-   day. `/health` reads the database, so neither Supabase project counts as inactive.
+5. The daily `/ping/db` from cron-job.org and [`.github/workflows/keep-awake.yml`](../.github/workflows/keep-awake.yml)
+   runs one query on both APIs, so neither Supabase project counts as inactive ([Keeping it awake](KEEP_AWAKE.md)).
 
 ### Families must never disappear (do this for both APIs)
 
@@ -108,6 +108,47 @@ the cloud fallback, then the fixed templates. Run locally for private explanatio
 
 `DEMO_MODE=true` lets the scan flow work without any keys (it returns the demo shelf).
 Set it to `false` once a vision key is configured.
+
+### The API behind the site's own address
+
+Browsers reach the API through the site (`https://<site>/api/...`), not `onrender.com`, so the sign-in cookie is
+first-party (Safari blocks cookies between two sites) and nothing about the API's address is in the browser.
+
+- [`frontend/vercel.json`](../frontend/vercel.json) is a plain Vercel **external route**: `/api/(.*)` goes to
+  `${API_ORIGIN}/$1` with no function in between (functions cap request bodies at 4.5 MB). Its documented
+  `transforms` set the header `x-origin-secret` from `ORIGIN_SECRET`, and rewrite caching is off for the route.
+- The API answers `404` to anything without that secret, except `/ping`, `/ping/db`, `/health`, `/jobs/tick`
+  (its own secret) and the provider webhooks (their own signatures). It trusts `x-real-ip` / `x-forwarded-for`
+  for rate limits only when the secret is valid, sends `Cache-Control: private, no-store` on every answer, and
+  refuses writes whose `Origin` is not the site (`CORS_ORIGINS` / `CORS_ORIGIN_REGEX`).
+- The session cookie is `__Host-session` (HttpOnly, Secure, SameSite=Lax, Path=/, no Domain). Old family links
+  (`X-Family-Key`) keep working.
+- Photos are made smaller in the browser before upload (longest side 2000 px, JPEG 0.85), so they stay well under
+  4 MB.
+
+**Settings, for each pair (`oushodhsathi` → `oushodhsathi-api`, `oushodhsathi-demo` → `oushodhsathi-demo-api`):**
+
+1. Make one long random secret per pair: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Vercel project → Settings → Environment Variables: `API_ORIGIN` = the Render API URL (no trailing slash) and
+   `ORIGIN_SECRET` = the secret. Check the project's **Root Directory** is `frontend` (where `vercel.json` lives).
+3. Render service → Environment: `ORIGIN_SECRET` = the same secret. Keep `CORS_ORIGINS` = the site's URL (it is
+   also the Origin check), and `CORS_ORIGIN_REGEX` if preview deploys should be able to write.
+4. The n8n automations and anything else that calls the API directly must now send `x-origin-secret`, or call
+   `https://<site>/api/...` instead.
+
+**Checklist on a Vercel preview, before merging to `main`:**
+
+- [ ] `https://<preview>/api/ping` answers `{"ok": true, ...}`; `https://<api>.onrender.com/patients` answers 404.
+- [ ] Response headers of an `/api/...` call show `Cache-Control: private, no-store` and no `x-vercel-cache: HIT`.
+- [ ] **Large photo:** scan a 12-megapixel phone photo (or 4+ MB file). It uploads, and the request body in the
+      browser's Network tab is under 4 MB.
+- [ ] **Sign-in cookie:** sign up on the preview in **Chrome** and in **Safari** (iPhone if possible). DevTools →
+      Application/Storage → Cookies shows `__Host-session` for the preview's own domain, and `/api/auth/me` answers
+      200 after a reload.
+- [ ] **Cold start:** with the Render API asleep (15+ idle minutes, or a fresh deploy), open the site: the
+      "starting up" notice appears and the page loads by itself within about two minutes.
+- [ ] A write from another site is refused: from the browser console on any other page,
+      `fetch("https://<preview>/api/patients", {method: "POST"})` fails (403, or blocked by the browser).
 
 ## 2. Frontend → Vercel
 

@@ -67,6 +67,16 @@ def hit(key: str, limit: int, window: int) -> bool:
 
 
 def client_ip(request: Request) -> str:
+    # Through the site's /api rewrite, Render sees Vercel's address; Vercel passes the visitor's in x-real-ip and
+    # x-forwarded-for. Those are trusted ONLY with a valid origin secret: anyone can send the headers themselves.
+    from .edge import via_site
+    if via_site(request):
+        real = request.headers.get("x-real-ip")
+        if real:
+            return real.strip()
+        fwd = request.headers.get("x-forwarded-for")
+        if fwd:
+            return fwd.split(",")[0].strip()
     # Render sits behind Cloudflare, which overwrites CF-Connecting-IP; the first
     # X-Forwarded-For entry can be set by the client, so it is only a fallback elsewhere.
     cf = request.headers.get("cf-connecting-ip")

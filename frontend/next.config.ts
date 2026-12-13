@@ -3,7 +3,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-// The API this build talks to (the only place the browser sends data).
+// Where /api/* goes when NOT on Vercel (local work). On Vercel, vercel.json routes /api/* to API_ORIGIN and adds
+// the origin secret; this rewrite is then left out, so no path to the API exists without the secret.
 const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -14,7 +15,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${API} https://vitals.vercel-insights.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' https://vitals.vercel-insights.com${isDev ? " ws:" : ""}`,  // the API is /api, same origin
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -36,6 +37,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  async rewrites() {
+    return process.env.VERCEL ? [] : [{ source: "/api/:path*", destination: `${API}/:path*` }];
   },
 };
 

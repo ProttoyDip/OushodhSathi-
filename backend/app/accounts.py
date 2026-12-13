@@ -26,7 +26,7 @@ from .store import Store, token_hash
 
 log = logging.getLogger("oushodh")
 
-COOKIE = "os_session"
+COOKIE = "__Host-session"  # __Host-: Secure, Path=/, no Domain, so no subdomain can set or read it
 SESSION_DAYS = 30
 INVITE_DAYS = 7
 RESET_HOURS = 2

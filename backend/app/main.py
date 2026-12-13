@@ -49,7 +49,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts, jobs  # noqa: E402
+from . import accounts, edge, jobs  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -99,6 +99,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+edge.install(app)  # origin secret, no-store on every answer, no writes from other sites (app/edge.py)
 
 MAX_PHOTOS = 12
 MAX_PHOTO_BYTES = 12 * 1024 * 1024

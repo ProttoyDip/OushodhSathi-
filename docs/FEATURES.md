@@ -115,7 +115,7 @@ Full setup guide: [`CHECKINS.md`](CHECKINS.md).
 | Reviewer invites | Create, revoke and re-issue personal reviewer invite links. | `/admin` (admin token) | live |
 | Lost family link | Re-issue a household's private link. | `/admin` | live |
 | Emails | "Results ready" once a batch is reviewed, and the weekly report, for families who opted in (Resend); never notes or the family key. | automatic, `POST /admin/notify/weekly` | live with a key |
-| Scheduled jobs | GitHub Actions: weekly email, keep-alive pings, and the check-in cron (off until a provider is live). | `.github/workflows/` | live |
+| Scheduled jobs | GitHub Actions: weekly email, keep-awake pings (backup to cron-job.org; see docs/KEEP_AWAKE.md), and the check-in cron (off until a provider is live). | `.github/workflows/` | live |
 | n8n automations | Doctor alert on red flags and emergencies (ids only), weekly report, refill reminder. | `automations/` | ready |
 
 ## 4. Safety rules (the engine)

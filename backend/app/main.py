@@ -10,7 +10,9 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
+
+from fastapi.responses import JSONResponse
 
 import httpx
 from dotenv import load_dotenv
@@ -47,7 +49,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts  # noqa: E402
+from . import accounts, jobs  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -60,6 +62,8 @@ class _RedactTokens(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple) and len(record.args) >= 3:
+            if str(record.args[2]).startswith("/ping") and not logging.getLogger("oushodh").isEnabledFor(logging.DEBUG):
+                return False  # the keep-awake pings every few minutes would flood the log
             args = list(record.args)
             args[2] = re.sub(r"/emergency/[^/?\s]+", "/emergency/[redacted]", str(args[2]))
             record.args = tuple(args)
@@ -2121,3 +2125,45 @@ async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) 
 
 # ---- accounts and families (Prompt 20, Stage B; app/accounts.py) ----------------------------------
 app.include_router(accounts.make_router(get_store, limit_auth, limit_writes))
+
+
+# ---- keep the free server awake and run due work on a schedule (Prompt 21; docs/KEEP_AWAKE.md) -----------
+@app.api_route("/ping", methods=["GET", "HEAD"], include_in_schema=False)
+def ping() -> JSONResponse:
+    """Instant: no database, no AI, no files. A pinger calls it every few minutes so the free server never sleeps."""
+    return JSONResponse({"ok": True, "t": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/ping/db", include_in_schema=False)
+def ping_db(store: Store = Depends(get_store)) -> dict:
+    """One trivial query, once a day: a free Supabase project pauses after a week without activity."""
+    store._all("SELECT 1 AS one")
+    return {"ok": True, "db": "postgres" if store.pg else "sqlite"}
+
+
+def _due_tasks(store: Store) -> list[tuple[str, Callable[[], dict]]]:
+    """Every job that is due on a tick, in order. Each is idempotent. Reminders and missed-dose checks join this
+    list in Prompt 20 Stages E and F."""
+    return [
+        ("calls", lambda: calls.run_due(store, call_provider(), _callback_url())),
+        ("whatsapp", lambda: wa.run_due(store, calls.dhaka_now())),
+    ]
+
+
+@app.post("/jobs/tick", include_in_schema=False)
+def jobs_tick(x_tick_secret: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
+    """Runs all due work within ~20 s (free cron services stop waiting at 30). Needs X-Tick-Secret = TICK_SECRET;
+    a wrong one is 'not found', so the route cannot be probed. Answers ids and counts only, never names."""
+    expected = _env("TICK_SECRET")
+    if not expected:
+        raise HTTPException(503, "TICK_SECRET is not configured on the server")
+    if not _same(x_tick_secret, expected):
+        raise HTTPException(404, "Not Found")
+    if not jobs.acquire(store, "tick"):
+        return {"ran": [], "skipped": ["busy"], "took_ms": 0}
+    try:
+        return jobs.run(_due_tasks(store))
+    finally:
+        jobs.release(store, "tick")
+

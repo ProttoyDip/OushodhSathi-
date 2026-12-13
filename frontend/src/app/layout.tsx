@@ -7,6 +7,7 @@ import { RevealController } from "@/components/Reveal";
 import { ServerWaking } from "@/components/ServerWaking";
 import { Sathi } from "@/components/sathi/Sathi";
 import { SmoothScroll } from "@/components/SmoothScroll";
+import { WarmApi } from "@/components/WarmApi";
 import { motionArmScript } from "@/lib/motionPref";
 import { revealArmScript } from "@/lib/reveal";
 import { SITE_URL } from "@/lib/site";
@@ -101,6 +102,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ServerWaking />
           <Sathi />
           <SmoothScroll />
+          <WarmApi />
         </NextIntlClientProvider>
       </body>
     </html>

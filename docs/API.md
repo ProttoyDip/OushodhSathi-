@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-96 endpoints.
+99 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -174,3 +174,6 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/questions` | reviewer |  |
 | `POST` | `/questions/{qid}/reply` | reviewer |  |
 | `GET` | `/ramadan/requests` | reviewer | Fasting reviews waiting for a pharmacist or doctor, oldest first. |
+| `GET` | `/ping` | public | Instant: no database, no AI, no files. |
+| `GET` | `/ping/db` | public | One trivial query, once a day: a free Supabase project pauses after a week without activity. |
+| `POST` | `/jobs/tick` | public | Runs all due work within ~20 s (free cron services stop waiting at 30). |

@@ -1,23 +1,43 @@
-# The site's API (Render free plan) sleeps after ~15 idle minutes and then takes up to ~2 minutes to answer,
-# so visitors saw /start and the demo fail. This pings it every 10 minutes from 06:00 to 24:00 Bangladesh time
-# (00:00-18:00 UTC, which also covers European working hours).
+# The BACKUP pinger for the free Render API (docs/KEEP_AWAKE.md). cron-job.org is the main one, because:
+# - GitHub runs schedules only from the default branch (this file does nothing until it is on main);
+# - the shortest interval is 5 minutes, and runs are often late when GitHub is busy;
+# - schedules stop after 60 days without activity in the repository.
 #
-# Not 24 hours: Render's free plan has 750 instance-hours a month for the whole workspace. One service awake
-# all month uses ~720, which would leave nothing for oushodhsathi-demo-api. 18 hours a day is ~560.
-# Outside these hours the app still works: lib/api.ts waits for the server to wake and shows a notice.
-# GitHub may delay scheduled runs by a few minutes; an external monitor (e.g. UptimeRobot, 5-minute checks)
-# on the same URL is a more punctual alternative.
+# Keep ONE service awake around the clock: Render's 750 free hours a month cover one service (~744 h), not two.
+# Point KEEP_AWAKE_URL at the demo API. The pilot API only gets a daily /ping/db (PILOT_API_URL): its database
+# stays active, while the server itself sleeps and wakes on its first visit.
+#
+# Secrets (Settings > Secrets and variables > Actions): KEEP_AWAKE_URL (no trailing slash), TICK_SECRET, and
+# optionally PILOT_API_URL. They are passed through env and never echoed.
 name: keep-awake
 
 on:
   schedule:
-    - cron: "*/10 0-17 * * *"
+    - cron: "7,17,27,37,47,57 * * * *"   # every 10 minutes, off the busy :00 mark
+    - cron: "13 20 * * *"                # once a day for /ping/db (02:13 Bangladesh time)
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      KEEP_AWAKE_URL: ${{ secrets.KEEP_AWAKE_URL }}
+      TICK_SECRET: ${{ secrets.TICK_SECRET }}
+      PILOT_API_URL: ${{ secrets.PILOT_API_URL }}
     steps:
-      - name: Ping the site's API
-        run: curl -fsS -m 150 --retry 2 --retry-delay 10 https://oushodhsathi-api.onrender.com/health > /dev/null && echo awake
+      - name: Keep the API awake
+        run: curl -fsS --max-time 90 --retry 3 --retry-delay 20 "$KEEP_AWAKE_URL/ping" > /dev/null && echo awake
+
+      - name: Run due work (reminders, missed-dose checks, call retries)
+        run: |
+          curl -fsS --max-time 90 --retry 3 --retry-delay 20 -X POST \
+            -H "X-Tick-Secret: $TICK_SECRET" "$KEEP_AWAKE_URL/jobs/tick" > /dev/null && echo ticked
+
+      - name: Keep the databases active (daily)
+        if: github.event.schedule == '13 20 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          curl -fsS --max-time 90 --retry 3 --retry-delay 20 "$KEEP_AWAKE_URL/ping/db" > /dev/null && echo "demo db ok"
+          if [ -n "$PILOT_API_URL" ]; then
+            curl -fsS --max-time 90 --retry 3 --retry-delay 20 "$PILOT_API_URL/ping/db" > /dev/null && echo "pilot db ok"
+          fi

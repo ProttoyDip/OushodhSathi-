@@ -22,7 +22,7 @@ from .models import (
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
-TABLES = ("password_resets", "family_invites", "family_members", "sessions", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("password_resets", "family_invites", "family_members", "sessions", "job_lock", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -136,6 +136,9 @@ CREATE TABLE IF NOT EXISTS family_invites (
 CREATE TABLE IF NOT EXISTS password_resets (
   id {id}, user_id {ref} NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS job_lock (
+  name TEXT PRIMARY KEY, locked_until {real}, last_run {real}
 );
 CREATE TABLE IF NOT EXISTS rate_counter (
   key TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL DEFAULT 0,

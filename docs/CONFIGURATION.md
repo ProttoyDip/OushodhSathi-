@@ -114,6 +114,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
 | `SESSION_SECRET` (secret) | unset | long random string for sign-in sessions (Stage B) |
+| `TICK_SECRET` (secret) | unset | long random string; cron-job.org and GitHub Actions send it to POST /jobs/tick (docs/KEEP_AWAKE.md) |
 | `TURNSTILE_SECRET_KEY` (secret) | unset | Cloudflare Turnstile secret, checked on the server for the public medicine check (Stage G) |
 | `PUBLIC_CHECK_DAILY_BUDGET` | `150` | photo checks per day for everyone on /check, then typed checks only (Stage G) |
 | `VAPID_PUBLIC_KEY` (secret) | unset | Web Push keys for reminders (Stage E); generate with backend/scripts/make_vapid_keys.py |

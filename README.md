@@ -264,7 +264,7 @@ cd frontend && npm run lint && npm run build
 | [Architecture](docs/ARCHITECTURE.md) | System, deployment, data model, code map |
 | [Data and licences](docs/DATA.md) | The reference tables, the national brand list, every licence |
 | [API](docs/API.md) · [Configuration](docs/CONFIGURATION.md) | All 96 endpoints and every setting (generated from the code) |
-| [Deployment](docs/DEPLOY.md) · [Check-ins](docs/CHECKINS.md) | Hosting; connecting the phone and WhatsApp check-ins |
+| [Deployment](docs/DEPLOY.md) · [Keeping it awake](docs/KEEP_AWAKE.md) · [Check-ins](docs/CHECKINS.md) | Hosting; free cron jobs that keep the API awake and run due work; connecting the phone and WhatsApp check-ins |
 | [`AGENTS.md`](AGENTS.md) · [`DESIGN.md`](DESIGN.md) · [`PRODUCT.md`](PRODUCT.md) | Rules for every change, the design system, the product brief |
 
 The full index is in [docs/README.md](docs/README.md).

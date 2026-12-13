@@ -104,3 +104,9 @@ def limit_sathi(request: Request) -> None:
     """Questions to Sathi can call a model; generous for a family, closed to scripts."""
     if not hit(f"sathi:{client_ip(request)}", _limit("SATHI_LIMIT_PER_IP", 60), HOUR):
         raise _too_many()
+
+
+def limit_auth(request: Request) -> None:
+    """Sign-up, sign-in and password resets: enough for a family, too few to guess passwords."""
+    if not hit(f"auth:{client_ip(request)}", _limit("AUTH_LIMIT_PER_IP", 20), HOUR):
+        raise _too_many()

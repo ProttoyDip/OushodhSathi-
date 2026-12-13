@@ -26,7 +26,7 @@ from .agent import read_shelf, resolve_brand  # noqa: E402
 from .demo import DEMO_ITEMS, DEMO_LABEL  # noqa: E402
 from .explain import explain_flag  # noqa: E402
 from . import ratelimit  # noqa: E402
-from .ratelimit import limit_new_patient, limit_sathi, limit_scan, limit_writes  # noqa: E402
+from .ratelimit import limit_auth, limit_new_patient, limit_sathi, limit_scan, limit_writes  # noqa: E402
 from .voice_calls import phone as phones  # noqa: E402
 from .voice_calls import provider as call_provider  # noqa: E402
 from .voice_calls import service as calls  # noqa: E402
@@ -47,6 +47,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
+from . import accounts  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -176,20 +177,47 @@ def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
 
 def family_access(
     pid: int,
+    request: Request,
     x_family_key: str | None = Header(default=None),
     x_reviewer_token: str | None = Header(default=None),
     store: Store = Depends(get_store),
 ) -> None:
-    """A household opens with its private family link (X-Family-Key) or a reviewer token.
-    The invented demo household stays open. Anything else is 'not found', so ids cannot be probed."""
+    """Who may open a household (Prompt 20, Stage B), checked here on the server, never only in the UI:
+    - the invented demo household: everyone (judges never sign up);
+    - a reviewer token;
+    - a signed-in member of the household's family: owners and caregivers write, viewers only read;
+    - its private family link (X-Family-Key). Once the household is claimed into a family, the old link
+      keeps writing for 30 days, then only reads.
+    Anything else is 'not found', so ids cannot be probed."""
+    _family_check(store, pid, request.cookies, x_family_key, x_reviewer_token,
+                  writing=request.method not in ("GET", "HEAD", "OPTIONS"))
+
+
+def _family_check(store: Store, pid: int, cookies, x_family_key: str | None, x_reviewer_token: str | None,
+                  writing: bool) -> None:
+    """family_access for routes whose method does not say whether they write (asking Sathi is a POST that reads)."""
     p = store.get_patient(pid)
-    if p is None or not (p.is_demo or _same(x_family_key, store.family_key(pid))
-                         or _reviewer_from_token(x_reviewer_token, store) is not None):
+    if p is None:
         raise HTTPException(404, "Patient not found")
+    if p.is_demo or _reviewer_from_token(x_reviewer_token, store) is not None:
+        return
+    family_id, claimed_at = accounts.patient_family(store, pid)
+    user = accounts.session_user(store, cookies.get(accounts.COOKIE))
+    role = accounts.member_role(store, family_id, user["id"]) if user else None
+    if role:
+        if writing and role not in accounts.WRITERS:
+            raise HTTPException(403, "Viewers can read this household but not change it")
+        return
+    if _same(x_family_key, store.family_key(pid)):
+        if writing and accounts.key_read_only(claimed_at):
+            raise HTTPException(403, "This old family link is now read-only. Sign in to make changes.")
+        return
+    raise HTTPException(404, "Patient not found")
 
 
 def item_access(
     item_id: int,
+    request: Request,
     x_family_key: str | None = Header(default=None),
     x_reviewer_token: str | None = Header(default=None),
     store: Store = Depends(get_store),
@@ -198,8 +226,10 @@ def item_access(
     if item is None:
         raise HTTPException(404, "Item not found")
     try:
-        family_access(item.patient_id, x_family_key, x_reviewer_token, store)
-    except HTTPException:
+        family_access(item.patient_id, request, x_family_key, x_reviewer_token, store)
+    except HTTPException as e:
+        if e.status_code == 403:
+            raise
         raise HTTPException(404, "Item not found") from None
 
 
@@ -1004,7 +1034,7 @@ def _notify_emergency(pid: int, event: str = "sathi_emergency") -> None:
 
 
 @app.post("/assistant/ask", dependencies=[Depends(limit_sathi)])
-def assistant_ask(body: AskIn, x_family_key: str | None = Header(default=None),
+def assistant_ask(body: AskIn, request: Request, x_family_key: str | None = Header(default=None),
                   x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
     if body.patient_id is None:
         # Same guard and guide, no household state; links into a household go to /start instead.
@@ -1014,7 +1044,7 @@ def assistant_ask(body: AskIn, x_family_key: str | None = Header(default=None),
                 a.route = "/start"
         store.log_sathi_event(None, reply.kind, body.lang, reply.guide_ids, ms)
         return reply.model_dump()
-    family_access(body.patient_id, x_family_key, x_reviewer_token, store)
+    _family_check(store, body.patient_id, request.cookies, x_family_key, x_reviewer_token, writing=False)
     patient = _patient_or_404(store, body.patient_id)
     state = next_step(step_context(store, body.patient_id), body.patient_id).code
     reply, ms = sathi.timed(sathi.ask, body.question, body.lang, body.patient_id, Router(store=store),
@@ -1717,6 +1747,7 @@ def get_adherence(pid: int, store: Store = Depends(get_store)) -> dict:
 
 @app.post("/sathi/transcribe", dependencies=[Depends(limit_sathi)])
 async def transcribe(
+    request: Request,
     audio: UploadFile = File(...),
     lang: Literal["bn", "en"] = Form("bn"),
     patient_id: int | None = Form(None),
@@ -1729,7 +1760,7 @@ async def transcribe(
     the normal Sathi path, so guard.py runs before any model sees it. 503 means "use the
     browser's own speech recognition"."""
     if patient_id is not None:
-        family_access(patient_id, x_family_key, x_reviewer_token, store)
+        _family_check(store, patient_id, request.cookies, x_family_key, x_reviewer_token, writing=False)
     if not asr.configured():
         raise HTTPException(503, "Speech recognition is not configured on this server")
     data = await audio.read(asr.MAX_BYTES + 1)
@@ -1910,21 +1941,23 @@ def current_call(pid: int, store: Store = Depends(get_store)) -> dict | None:
     return {k: live[-1][k] for k in ("id", "status", "seq", "steps", "answers")} if live else None
 
 
-def _sim_attempt(aid: int, store: Store, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
+def _sim_attempt(aid: int, store: Store, request: Request, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
     a = store.get_call_attempt(aid)
     if a is None or a["provider"] != "simulator":
         raise HTTPException(404, "Call not found")
     try:
-        family_access(a["patient_id"], x_family_key, x_reviewer_token, store)
-    except HTTPException:
+        _family_check(store, a["patient_id"], request.cookies, x_family_key, x_reviewer_token, writing=True)
+    except HTTPException as e:
+        if e.status_code == 403:
+            raise
         raise HTTPException(404, "Call not found") from None
     return a
 
 
 @app.post("/calls/sim/{aid}/answer", dependencies=[Depends(limit_writes)])
-def sim_answer(aid: int, x_family_key: str | None = Header(default=None),
+def sim_answer(aid: int, request: Request, x_family_key: str | None = Header(default=None),
                x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    a = _sim_attempt(aid, store, x_family_key, x_reviewer_token)
+    a = _sim_attempt(aid, store, request, x_family_key, x_reviewer_token)
     try:
         return calls.answer(store, a)
     except ValueError as e:
@@ -1932,18 +1965,18 @@ def sim_answer(aid: int, x_family_key: str | None = Header(default=None),
 
 
 @app.post("/calls/sim/{aid}/decline", dependencies=[Depends(limit_writes)])
-def sim_decline(aid: int, x_family_key: str | None = Header(default=None),
+def sim_decline(aid: int, request: Request, x_family_key: str | None = Header(default=None),
                 x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    a = _sim_attempt(aid, store, x_family_key, x_reviewer_token)
+    a = _sim_attempt(aid, store, request, x_family_key, x_reviewer_token)
     if a["status"] == "ringing":
         store.update_call_attempt(aid, status="no_answer")
     return {"attempt_id": aid, "status": store.get_call_attempt(aid)["status"]}  # type: ignore[index]
 
 
 @app.post("/calls/sim/{aid}/press", dependencies=[Depends(limit_writes)])
-def sim_press(aid: int, body: CallPressIn, x_family_key: str | None = Header(default=None),
+def sim_press(aid: int, body: CallPressIn, request: Request, x_family_key: str | None = Header(default=None),
               x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    a = _sim_attempt(aid, store, x_family_key, x_reviewer_token)
+    a = _sim_attempt(aid, store, request, x_family_key, x_reviewer_token)
     try:
         return calls.press(store, a, body.digit, body.seq, lambda p: _notify_emergency(p, "call_emergency"))
     except ValueError as e:
@@ -2035,28 +2068,28 @@ def whatsapp_current(pid: int, store: Store = Depends(get_store)) -> dict | None
     return _wa_view(today[-1]) if today else None
 
 
-def _sim_checkin(cid: int, store: Store, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
+def _sim_checkin(cid: int, store: Store, request: Request, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
     c = store.get_checkin(cid)
     if c is None or c["provider"] != "simulator":
         raise HTTPException(404, "Check-in not found")
     try:
-        family_access(c["patient_id"], x_family_key, x_reviewer_token, store)
+        _family_check(store, c["patient_id"], request.cookies, x_family_key, x_reviewer_token, writing=True)
     except HTTPException:
         raise HTTPException(404, "Check-in not found") from None
     return c
 
 
 @app.post("/whatsapp/sim/{cid}/reply", dependencies=[Depends(limit_writes)])
-def whatsapp_sim_reply(cid: int, body: WaReplyIn, x_family_key: str | None = Header(default=None),
+def whatsapp_sim_reply(cid: int, body: WaReplyIn, request: Request, x_family_key: str | None = Header(default=None),
                        x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    c = _sim_checkin(cid, store, x_family_key, x_reviewer_token)
+    c = _sim_checkin(cid, store, request, x_family_key, x_reviewer_token)
     return _wa_view(wa.reply(store, c, body.button, lambda p: _notify_emergency(p, "whatsapp_emergency")))
 
 
 @app.post("/whatsapp/sim/{cid}/text", dependencies=[Depends(limit_writes)])
-def whatsapp_sim_text(cid: int, body: WaTextIn, x_family_key: str | None = Header(default=None),
+def whatsapp_sim_text(cid: int, body: WaTextIn, request: Request, x_family_key: str | None = Header(default=None),
                       x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    c = _sim_checkin(cid, store, x_family_key, x_reviewer_token)
+    c = _sim_checkin(cid, store, request, x_family_key, x_reviewer_token)
     return _wa_view(wa.typed(store, c, body.text, lambda p: _notify_emergency(p, "whatsapp_emergency")))
 
 
@@ -2084,3 +2117,7 @@ async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) 
     except ValueError:
         raise HTTPException(400, "Bad JSON") from None
     return {"handled": wa.handle_webhook(store, body, lambda p: _notify_emergency(p, "whatsapp_emergency"))}
+
+
+# ---- accounts and families (Prompt 20, Stage B; app/accounts.py) ----------------------------------
+app.include_router(accounts.make_router(get_store, limit_auth, limit_writes))

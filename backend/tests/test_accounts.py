@@ -255,7 +255,9 @@ def test_an_old_link_turns_read_only_thirty_days_after_the_claim(browser, client
     monkeypatch.setattr(accounts, "_now", lambda: later)
     assert client.get(f"/patients/{pid}", headers={"X-Family-Key": key}).status_code == 200
     assert client.post(f"/patients/{pid}/items", json={"brand": "Napa"}, headers={"X-Family-Key": key}).status_code == 403
-    assert b.post(f"/patients/{pid}/items", json={"brand": "Napa"}).status_code == 201  # the family's session still writes
+    assert b.post(f"/patients/{pid}/items", json={"brand": "Napa"}).status_code == 404  # 30-day session expired too
+    b.post("/auth/login", json={"email": "nusrat@example.org", "password": PW})
+    assert b.post(f"/patients/{pid}/items", json={"brand": "Napa"}).status_code == 201  # signed in, the family writes
 
 
 def test_unclaimed_family_links_keep_working(client):

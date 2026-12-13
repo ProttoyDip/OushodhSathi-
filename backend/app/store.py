@@ -22,7 +22,7 @@ from .models import (
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
-TABLES = ("rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients")
+TABLES = ("password_resets", "family_invites", "family_members", "sessions", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -113,6 +113,30 @@ CREATE TABLE IF NOT EXISTS wa_messages (
 CREATE TABLE IF NOT EXISTS wa_inbound (
   message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+  id {id}, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, name TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'bn', role TEXT NOT NULL DEFAULT 'family', created_at TEXT NOT NULL,
+  email_verified_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  id {id}, user_id {ref} NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT
+);
+CREATE TABLE IF NOT EXISTS families (
+  id {id}, name TEXT NOT NULL, created_by {ref} REFERENCES users(id), created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS family_members (
+  family_id {ref} NOT NULL REFERENCES families(id), user_id {ref} NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL, joined_at TEXT NOT NULL, PRIMARY KEY (family_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS family_invites (
+  id {id}, family_id {ref} NOT NULL REFERENCES families(id), token_hash TEXT NOT NULL UNIQUE, role TEXT NOT NULL,
+  created_by {ref}, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, used_by {ref}
+);
+CREATE TABLE IF NOT EXISTS password_resets (
+  id {id}, user_id {ref} NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
 CREATE TABLE IF NOT EXISTS rate_counter (
   key TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (key, window_start)
@@ -144,6 +168,8 @@ ADDED_COLUMNS = {
         "consent_version": "TEXT",
         "key_rotated_at": "TEXT",
         "sex": "TEXT",                     # female | male, for eGFR; optional
+        "family_id": "{ref}",              # the account family that holds this patient (Stage B); NULL = family-key only
+        "claimed_at": "TEXT",              # when an old family-key household moved into a family
     },
     "items": {
         "purpose": "TEXT",                # what it is for, written by the reviewing pharmacist

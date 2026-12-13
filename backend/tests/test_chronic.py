@@ -6,11 +6,11 @@ import time
 import pytest
 
 from app import agent, guard, sathi
+from tests.conftest import DOCTOR
 from app.models import MedicineItem
 from app.savings import NOTICE_BN, find_savings
 
 TOKEN = {"X-Reviewer-Token": "test-token"}
-DOCTOR = {"X-Reviewer-Token": "test-token+doctor"}
 APPROVED = "2026-10-01T00:00:00+00:00"
 
 

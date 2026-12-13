@@ -10,7 +10,6 @@ from app.voice_calls import script, service
 from app.voice_calls.simulator import SimulatorProvider
 from tests.test_clinical import TOKEN, add, household
 
-ADMIN = {"X-Admin-Token": "test-admin"}
 CONSENT = {"local_time": "19:30", "consent": True, "consent_by": "daughter"}
 
 
@@ -144,9 +143,11 @@ def test_run_due_quiet_hours_retry_and_cap(client, store, monkeypatch):
     assert statuses == ["no_answer", "no_answer"]
 
 
-def test_run_due_endpoint_needs_the_admin_token(client):
+def test_run_due_endpoint_needs_a_signed_in_admin(client):
+    from tests.conftest import admin_login
     assert client.post("/calls/run-due").status_code == 401
-    assert client.post("/calls/run-due", headers=ADMIN).status_code == 200
+    assert client.post("/calls/run-due", headers={"X-Admin-Token": "test-admin"}).status_code == 401
+    assert client.post("/calls/run-due", headers=admin_login(client)).status_code == 200
 
 
 def test_public_webhook_refuses_the_simulator_and_unknown_providers(client):

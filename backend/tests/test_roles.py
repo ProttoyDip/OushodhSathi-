@@ -7,9 +7,10 @@ timing plan is the doctor's. The wrong role gets 403 with a plain message; the d
 """
 import pytest
 
+from tests.conftest import DOCTOR, admin_login
+
 PHARM = {"X-Reviewer-Token": "test-token"}
-DOC = {"X-Reviewer-Token": "test-token+doctor"}
-ADMIN = {"X-Admin-Token": "test-admin"}
+DOC = DOCTOR
 FOR_DOCTOR = "This case is for a doctor"
 FOR_PHARMACIST = "This case is for a pharmacist"
 
@@ -106,6 +107,7 @@ def test_the_case_summary_needs_a_case_for_your_role(client, case):
 # ---- the admin reassigns, with a logged reason ----------------------------------------------------------
 
 def test_an_admin_reassigns_a_finding_with_a_reason(client, case):
+    ADMIN = admin_login(client)
     url = f"/admin/flags/{case['doc']}/reassign"
     assert client.post(url, json={"routed_to": "pharmacist", "reason": "Pack check, not a prescribing question"}).status_code == 401
     assert client.post(url, headers=ADMIN, json={"routed_to": "pharmacist", "reason": ""}).status_code == 422
@@ -118,18 +120,19 @@ def test_an_admin_reassigns_a_finding_with_a_reason(client, case):
 
 
 def test_the_demo_doctor_login_is_refused_on_the_pilot(client, monkeypatch):
-    assert client.get("/flags", headers=DOC).status_code == 200      # demo instance: the second demo login works
+    assert client.get("/flags", headers=DOC).status_code == 200      # demo instance: the demo doctor account works
     monkeypatch.setenv("DEMO_MODE", "false")
     assert client.get("/flags", headers=DOC).status_code == 401      # pilot: no shared logins at all
     assert client.get("/flags", headers=PHARM).status_code == 401
 
 
 def test_a_reassignment_is_written_to_the_audit_log(client, store, case):
+    ADMIN = admin_login(client)
     client.post(f"/admin/flags/{case['doc']}/reassign", headers=ADMIN,
                 json={"routed_to": "pharmacist", "reason": "Pack check, not a prescribing question"})
-    rows = store._all("SELECT * FROM audit_log")
+    rows = store._all("SELECT * FROM audit_log WHERE action = 'flag.reassign'")
     assert len(rows) == 1
     row = rows[0]
-    assert row["actor"] == "admin" and row["action"] == "flag.reassign" and row["target"] == f"flag:{case['doc']}"
+    assert row["actor"] == "admin@example.org" and row["action"] == "flag.reassign" and row["target"] == f"flag:{case['doc']}"
     assert '"from": "doctor"' in row["detail"] and '"to": "pharmacist"' in row["detail"] and "Pack check" in row["detail"]
     assert row["at"]

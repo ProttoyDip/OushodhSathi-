@@ -37,10 +37,18 @@ def _isolated_env(monkeypatch):
     monkeypatch.setenv("EMBEDDINGS_DISABLED", "")
 
 
+DOCTOR_SESSION = "test-doctor-session"
+
+
 @pytest.fixture
 def store(tmp_path):
-    from app.store import Store
-    return Store(tmp_path / "test.db")
+    from app.store import Store, now, token_hash
+    s = Store(tmp_path / "test.db")
+    # the demo doctor signs in with a session (the +doctor token is gone); tests reuse one known session
+    uid = s.demo_reviewer("doctor")
+    s._insert("INSERT INTO sessions (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
+              (uid, token_hash(DOCTOR_SESSION), now(), "2999-01-01T00:00:00+00:00"))
+    return s
 
 
 @pytest.fixture
@@ -63,8 +71,9 @@ def _reset_embedding_pause():
 
 
 # ---- reviewer logins by role (Prompt 20, Stage C: no cross-reviewing) -----------------------------------------
+ORIGIN = "http://localhost:3000"
 PHARMACIST = {"X-Reviewer-Token": "test-token"}
-DOCTOR = {"X-Reviewer-Token": "test-token+doctor"}
+DOCTOR = {"Cookie": f"__Host-session={DOCTOR_SESSION}", "Origin": ORIGIN}
 
 
 def owner_of(client, flag_id: int) -> dict:
@@ -74,3 +83,32 @@ def owner_of(client, flag_id: int) -> dict:
         if r.status_code != 403:
             return headers
     raise AssertionError(f"no reviewer role may act on flag {flag_id}")
+
+
+# ---- admin and reviewer accounts (Prompt 22, Step 2) ----------------------------------------------------------
+def session_headers(response) -> dict:
+    """The session cookie a response set, as headers (the test client is plain http, so it would not send a
+    Secure cookie by itself). Origin comes along: a cookie write without it is refused."""
+    import re
+    m = re.search(r"__Host-session=([^;]+)", response.headers.get("set-cookie", ""))
+    assert m, (response.status_code, response.text)
+    return {"Cookie": f"__Host-session={m.group(1)}", "Origin": ORIGIN}
+
+
+def admin_login(client) -> dict:
+    r = client.post("/admin/setup", headers={"X-Admin-Token": "test-admin"},
+                    json={"email": "admin@example.org", "password": "a long admin password", "name": "Prottoy"})
+    assert r.status_code == 201, r.text
+    return session_headers(r)
+
+
+def active_reviewer(client, admin: dict, body: dict, password: str = "reviewer password 1") -> dict:
+    """Invite, set the password, tick the check, sign in: the headers of an active reviewer."""
+    inv = client.post("/admin/reviewers", headers=admin, json=body)
+    assert inv.status_code == 201, inv.text
+    assert client.post("/reviewer-invites/accept", json={"token": inv.json()["token"], "password": password}).status_code == 200
+    v = client.post(f"/admin/reviewers/{inv.json()['id']}/verify", headers=admin,
+                    json={"checked": True, "checked_on": "2026-12-10"})
+    assert v.status_code == 200, v.text
+    return session_headers(client.post("/auth/login", json={"email": body["email"], "password": password},
+                                       headers={"Origin": ORIGIN}))

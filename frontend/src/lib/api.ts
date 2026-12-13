@@ -276,4 +276,39 @@ export const api = {
     familyLink: (admin: string, pid: number) =>
       request<{ family_key: string; family_url: string }>(`/admin/patients/${pid}/family-key`, { method: "POST", admin }),
   },
+
+  // ---- accounts and families (Prompt 20, Stage B). The session is an HttpOnly cookie on the site's own address.
+  account: {
+    signup: (body: { email: string; password: string; name: string; locale: "bn" | "en" }) =>
+      request<{ user: AccountUser }>("/auth/signup", { method: "POST", body: json(body) }),
+    login: (body: { email: string; password: string }) =>
+      request<{ user: AccountUser }>("/auth/login", { method: "POST", body: json(body) }),
+    logout: () => request<void>("/auth/logout", { method: "POST" }),
+    me: () => request<{ user: AccountUser; families: AccountFamily[] }>("/auth/me"),
+    forgot: (email: string) => request<{ status: string }>("/auth/forgot", { method: "POST", body: json({ email }) }),
+    reset: (token: string, password: string) =>
+      request<void>("/auth/reset", { method: "POST", body: json({ token, password }) }),
+    createFamily: (body: { name: string; consent: true; patient: { name: string; name_bn?: string | null; age: number;
+      district?: string | null; conditions: string[] } }) =>
+      request<{ family: { id: number; name: string; role: FamilyRole }; patient: { id: number; name: string } }>(
+        "/families", { method: "POST", body: json(body) }),
+    family: (fid: number) => request<FamilyDetail>(`/families/${fid}`),
+    invite: (fid: number, role: "caregiver" | "viewer") =>
+      request<{ token: string; link: string; role: FamilyRole; expires_at: string }>(
+        `/families/${fid}/invites`, { method: "POST", body: json({ role }) }),
+    acceptInvite: (token: string) =>
+      request<{ family_id: number; role: FamilyRole }>("/invites/accept", { method: "POST", body: json({ token }) }),
+    setRole: (fid: number, uid: number, role: FamilyRole) =>
+      request<{ user_id: number; role: FamilyRole }>(`/families/${fid}/members/${uid}`, { method: "PATCH", body: json({ role }) }),
+    removeMember: (fid: number, uid: number) => request<void>(`/families/${fid}/members/${uid}`, { method: "DELETE" }),
+    claim: (pid: number) =>
+      request<{ family: { id: number; name: string } }>(`/patients/${pid}/claim`, { method: "POST", pid }),
+  },
 };
+
+export type FamilyRole = "owner" | "caregiver" | "viewer";
+export interface AccountUser { id: number; email: string; name: string; locale: "bn" | "en" }
+export interface AccountFamily { id: number; name: string; role: FamilyRole; patients: { id: number; name: string }[] }
+export interface FamilyDetail extends AccountFamily {
+  members: { user_id: number; name: string; role: FamilyRole; joined_at: string }[];
+}

@@ -2217,4 +2217,6 @@ def reassign_flag(flag_id: int, body: ReassignIn, store: Store = Depends(get_sto
         ("INSERT INTO reviews (flag_id, status, reviewer, note, created_at) VALUES (?, 'reassigned', 'Admin', ?, ?)",
          (flag_id, f"{f.routed_to} -> {body.routed_to}: {body.reason.strip()}", now())),
     ])
+    store.audit("admin", "flag.reassign", f"flag:{flag_id}",
+                {"from": f.routed_to, "to": body.routed_to, "reason": body.reason.strip()})
     return {"id": flag_id, "routed_to": body.routed_to}

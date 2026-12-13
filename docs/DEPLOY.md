@@ -136,6 +136,19 @@ first-party (Safari blocks cookies between two sites) and nothing about the API'
 4. The n8n automations and anything else that calls the API directly must now send `x-origin-secret`, or call
    `https://<site>/api/...` instead.
 
+**Testing on a phone, locally.** The `__Host-session` cookie needs https, so `http://192.168.x.x:3000` cannot
+keep you signed in. A free Cloudflare quick tunnel gives the laptop an https address without an account or a
+system-wide install:
+
+1. Run the API (`cd backend && .venv/Scripts/uvicorn app.main:app --port 8000`) and the site
+   (`cd frontend && npm run build && npx next start -p 3000`); `/api/*` is rewritten to `localhost:8000`.
+2. Download the single `cloudflared` binary from Cloudflare's GitHub releases into any folder (nothing to install),
+   then run: `cloudflared tunnel --url http://localhost:3000`
+3. Open the `https://<random-words>.trycloudflare.com` address it prints on the phone. Set `CORS_ORIGINS` on the
+   local API to include that address, so sign-in and other writes pass the Origin check.
+
+The tunnel lasts while the command runs; stop it with Ctrl+C. Decisions behind this setup: [DECISIONS.md](DECISIONS.md).
+
 **Checklist on a Vercel preview, before merging to `main`:**
 
 - [ ] `https://<preview>/api/ping` answers `{"ok": true, ...}`; `https://<api>.onrender.com/patients` answers 404.

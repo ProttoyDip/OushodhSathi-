@@ -22,7 +22,7 @@ from .models import (
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
-TABLES = ("password_resets", "family_invites", "family_members", "sessions", "job_lock", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -136,6 +136,9 @@ CREATE TABLE IF NOT EXISTS family_invites (
 CREATE TABLE IF NOT EXISTS password_resets (
   id {id}, user_id {ref} NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id {id}, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT NOT NULL DEFAULT '{{}}'
 );
 CREATE TABLE IF NOT EXISTS job_lock (
   name TEXT PRIMARY KEY, locked_until {real}, last_run {real}
@@ -320,6 +323,11 @@ class Store:
 
     def close(self) -> None:
         self.db.close()
+
+    def audit(self, actor: str, action: str, target: str | None = None, detail: dict | None = None) -> None:
+        """Every admin action is written here: who, when, what, on which record, and why. Never patient names."""
+        self._insert("INSERT INTO audit_log (at, actor, action, target, detail) VALUES (?, ?, ?, ?, ?)",
+                     (now(), actor, action, target, json.dumps(detail or {}, ensure_ascii=False)))
 
     @property
     def storage(self) -> str:

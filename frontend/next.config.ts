@@ -6,6 +6,15 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 // Where /api/* goes when NOT on Vercel (local work). On Vercel, vercel.json routes /api/* to API_ORIGIN and adds
 // the origin secret; this rewrite is then left out, so no path to the API exists without the secret.
 const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+
+// vercel.json expands ${API_ORIGIN} and $ORIGIN_SECRET at request time; an unset one stays a literal string, so
+// every /api call would fail on the deployed site. Fail the build instead.
+if (process.env.VERCEL) {
+  const missing = ["API_ORIGIN", "ORIGIN_SECRET"].filter((k) => !process.env[k]);
+  if (missing.length) {
+    throw new Error(`Set ${missing.join(" and ")} in this Vercel project's environment (see docs/DEPLOY.md).`);
+  }
+}
 const isDev = process.env.NODE_ENV !== "production";
 
 const csp = [

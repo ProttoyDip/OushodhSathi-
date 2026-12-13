@@ -7,8 +7,8 @@
 2. Nothing is cached: every response says Cache-Control: private, no-store, because Vercel caches rewrites by
    default on projects created after 6 April 2026 and these answers are private.
 3. Cross-site writes: now that the session cookie is first-party, a POST/PUT/PATCH/DELETE carrying another site's
-   Origin is refused (403). The site's own origins are CORS_ORIGINS and CORS_ORIGIN_REGEX. No Origin at all means
-   not a browser (cron, n8n, a provider), which the cookie cannot reach anyway.
+   Origin is refused (403). The site's own origins are CORS_ORIGINS and CORS_ORIGIN_REGEX. A write with no Origin
+   at all passes only without the session cookie (cron, n8n, a provider); with the cookie it is refused too.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 NO_STORE = "private, no-store"
+SESSION_COOKIE = "__Host-session"  # accounts.COOKIE; repeated here so this module stays import-free
 WRITES = ("POST", "PUT", "PATCH", "DELETE")
 _OPEN_EXACT = ("/ping", "/health", "/jobs/tick", "/whatsapp/webhook")
 _OPEN_PREFIX = ("/ping/", "/calls/webhook/")
@@ -54,7 +55,8 @@ def install(app: FastAPI) -> None:
         if os.getenv("ORIGIN_SECRET") and not _open(request.url.path) and not via_site(request):
             return JSONResponse({"detail": "Not Found"}, status_code=404, headers={"Cache-Control": NO_STORE})
         origin = request.headers.get("origin")
-        if request.method in WRITES and origin and not is_site(origin):
+        if request.method in WRITES and (
+                (origin and not is_site(origin)) or (not origin and request.cookies.get(SESSION_COOKIE))):
             return JSONResponse({"detail": "This request came from another site"}, status_code=403,
                                 headers={"Cache-Control": NO_STORE})
         response = await call_next(request)

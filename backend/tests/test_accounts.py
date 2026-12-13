@@ -15,7 +15,8 @@ PW = "correct horse battery"
 def browser(store):
     """A browser on https (the session cookie is Secure): a TestClient keeps cookies between requests."""
     main.app.dependency_overrides[main.get_store] = lambda: store
-    yield lambda: TestClient(main.app, base_url="https://testserver")
+    # a real browser sends Origin on every write; without it the session cookie is refused (app/edge.py)
+    yield lambda: TestClient(main.app, base_url="https://testserver", headers={"Origin": "http://localhost:3000"})
     main.app.dependency_overrides.clear()
 
 

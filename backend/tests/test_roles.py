@@ -115,3 +115,21 @@ def test_an_admin_reassigns_a_finding_with_a_reason(client, case):
     history = client.get(f"/patients/{case['pid']}/reviews", headers=PHARM).json()
     moved = [h for h in history if h["status"] == "reassigned"]
     assert moved and "Pack check" in moved[0]["note"] and "doctor" in moved[0]["note"]
+
+
+def test_the_demo_doctor_login_is_refused_on_the_pilot(client, monkeypatch):
+    assert client.get("/flags", headers=DOC).status_code == 200      # demo instance: the second demo login works
+    monkeypatch.setenv("DEMO_MODE", "false")
+    assert client.get("/flags", headers=DOC).status_code == 401      # pilot: no shared logins at all
+    assert client.get("/flags", headers=PHARM).status_code == 401
+
+
+def test_a_reassignment_is_written_to_the_audit_log(client, store, case):
+    client.post(f"/admin/flags/{case['doc']}/reassign", headers=ADMIN,
+                json={"routed_to": "pharmacist", "reason": "Pack check, not a prescribing question"})
+    rows = store._all("SELECT * FROM audit_log")
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["actor"] == "admin" and row["action"] == "flag.reassign" and row["target"] == f"flag:{case['doc']}"
+    assert '"from": "doctor"' in row["detail"] and '"to": "pharmacist"' in row["detail"] and "Pack check" in row["detail"]
+    assert row["at"]

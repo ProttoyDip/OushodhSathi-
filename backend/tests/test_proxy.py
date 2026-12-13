@@ -127,3 +127,13 @@ def test_preview_deploys_count_as_the_site(client, monkeypatch):
     r = client.post("/patients", json={"name": "A", "age": 70, "consent": True},
                     headers={"Origin": "https://oushodhsathi-git-preview.vercel.app"})
     assert r.status_code == 201
+
+
+def test_a_write_without_origin_is_refused_when_it_carries_the_session_cookie(client, monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://oushodhsathi.vercel.app")
+    body = {"name": "A", "age": 70, "consent": True}
+    with_cookie = {"Cookie": f"{accounts.COOKIE}=some-session"}
+    assert client.post("/patients", json=body, headers=with_cookie).status_code == 403   # a browser that hid its Origin
+    assert client.post("/patients", json=body,
+                       headers={**with_cookie, "Origin": "https://oushodhsathi.vercel.app"}).status_code == 201
+    assert client.post("/patients", json=body).status_code == 201                          # cron, n8n: no cookie, no Origin

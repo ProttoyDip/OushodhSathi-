@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-99 endpoints.
+100 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -49,8 +49,8 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/patients/{pid}/seen` | family link | The family opened results or the passport; moves the next step along. |
 | `PATCH` | `/patients/{pid}` | family link | Allergies, emergency contact and visit questions, entered by the family. |
 | `POST` | `/patients/{pid}/allergies/confirm` | reviewer |  |
-| `PATCH` | `/items/{item_id}/clinical` | reviewer | What it is for, and stopped: written by the pharmacist or doctor, never by AI. |
-| `POST` | `/patients/{pid}/schedule/approve` | reviewer | The reviewer approves the times on the list. |
+| `PATCH` | `/items/{item_id}/clinical` | reviewer | What it is for, and stopped: written by the pharmacist, never by AI. |
+| `POST` | `/patients/{pid}/schedule/approve` | reviewer | The pharmacist approves the times on the list. |
 | `GET` | `/patients/{pid}/case-summary` | reviewer | AI summary for the reviewer, facts only; names are checked against the record. |
 | `GET` | `/patients/{pid}/bp-trend` | reviewer | Reviewer only: straight-line trend of the last `days` of home readings with a 95% CI. |
 | `POST` | `/patients/{pid}/bp/read` | family link | A photo of the BP monitor -> numbers for the family to check and save. |
@@ -65,10 +65,10 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/patients/{pid}/savings` | family link | Same generic, same strength, same form, lower demo reference price. |
 | `POST` | `/patients/{pid}/ramadan-request` | family link | The family asks for a fasting review. |
 | `DELETE` | `/patients/{pid}/ramadan` | family link | End of Ramadan (or a withdrawn request): back to the usual approved times. |
-| `POST` | `/patients/{pid}/ramadan-approve` | reviewer | A pharmacist or doctor maps each medicine to sehri and/or iftar, with a note. |
+| `POST` | `/patients/{pid}/ramadan-approve` | reviewer | The doctor maps each medicine to sehri and/or iftar, with a note (changing timing while fasting is a prescribing decision). |
 | `GET` | `/patients/{pid}/activity` | family link | What happened in this household, for siblings far away: kinds and counts only. |
 | `GET` | `/patients/{pid}/kidney` | reviewer | Reviewer only: the latest creatinine, its eGFR (CKD-EPI 2021) and KDIGO stage. |
-| `POST` | `/patients/{pid}/kidney-tests` | reviewer | Reviewer only: a creatinine result (mg/dL or umol/L). |
+| `POST` | `/patients/{pid}/kidney-tests` | reviewer | Pharmacist only (the kidney-test-due finding is theirs): a creatinine result (mg/dL or umol/L). |
 | `POST` | `/patients/{pid}/doses` | family link | The family ticks a dose as taken or not taken. |
 | `GET` | `/patients/{pid}/doses` | family link | The family's own ticks. |
 | `GET` | `/patients/{pid}/adherence` | reviewer | Reviewer only: 14-day adherence per medicine with 95% Wilson intervals. |
@@ -103,6 +103,7 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/admin/reviewers/{rid}/reissue` | admin token | A new invite link for the same person; the old one stops working. |
 | `POST` | `/admin/patients/{pid}/family-key` | admin token | A family lost its link (new phone, cleared browser): a fresh link replaces the old one. |
 | `POST` | `/admin/notify/weekly` | admin token | The weekly report email for every household that opted in; at most once per ISO week. |
+| `POST` | `/admin/flags/{flag_id}/reassign` | admin token | The reason goes into the finding's review history, next to the decisions, so the move is on record. |
 
 ## Sathi (in-app helper)
 

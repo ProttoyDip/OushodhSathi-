@@ -1,3 +1,4 @@
+from tests.conftest import owner_of
 """Counterfeit awareness: a reviewer-only pack checklist and a help-guide entry. No verdicts."""
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def flagged_home(client):
 
 def test_checklist_is_stored_with_the_review_and_hidden_from_the_family(client):
     pid, h, flag = flagged_home(client)
-    r = client.post(f"/flags/{flag['id']}/review", headers=TOKEN,
+    r = client.post(f"/flags/{flag['id']}/review", headers=owner_of(client, flag['id']),
                     json={"status": "confirmed", "note": "ok", "checklist": ["unlicensed_seller", "pack_unusual"]})
     assert r.json()["checklist"] == ["pack_unusual", "unlicensed_seller"]
     assert client.get(f"/patients/{pid}/reviews", headers=TOKEN).json()[0]["checklist"] == '["pack_unusual", "unlicensed_seller"]'
@@ -29,12 +30,12 @@ def test_checklist_is_stored_with_the_review_and_hidden_from_the_family(client):
 
 def test_checklist_only_takes_known_observations_and_undo_clears_it(client):
     pid, h, flag = flagged_home(client)
-    bad = client.post(f"/flags/{flag['id']}/review", headers=TOKEN,
+    bad = client.post(f"/flags/{flag['id']}/review", headers=owner_of(client, flag['id']),
                       json={"status": "confirmed", "note": "ok", "checklist": ["fake"]})
     assert bad.status_code == 422
-    client.post(f"/flags/{flag['id']}/review", headers=TOKEN,
+    client.post(f"/flags/{flag['id']}/review", headers=owner_of(client, flag['id']),
                 json={"status": "confirmed", "note": "ok", "checklist": ["pack_unusual"]})
-    undone = client.post(f"/flags/{flag['id']}/undo", headers=TOKEN).json()
+    undone = client.post(f"/flags/{flag['id']}/undo", headers=owner_of(client, flag['id'])).json()
     assert undone["checklist"] == []
 
 

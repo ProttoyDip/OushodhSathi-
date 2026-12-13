@@ -60,3 +60,17 @@ def _reset_embedding_pause():
     embeddings._down_until = 0.0
     yield
     embeddings._down_until = 0.0
+
+
+# ---- reviewer logins by role (Prompt 20, Stage C: no cross-reviewing) -----------------------------------------
+PHARMACIST = {"X-Reviewer-Token": "test-token"}
+DOCTOR = {"X-Reviewer-Token": "test-token+doctor"}
+
+
+def owner_of(client, flag_id: int) -> dict:
+    """The demo login of the role this finding is routed to: only that role may decide, undo, open or explain it."""
+    for headers in (PHARMACIST, DOCTOR):
+        r = client.get(f"/flags/{flag_id}/why", headers=headers)
+        if r.status_code != 403:
+            return headers
+    raise AssertionError(f"no reviewer role may act on flag {flag_id}")

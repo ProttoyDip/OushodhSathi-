@@ -1,3 +1,4 @@
+from tests.conftest import owner_of
 """Pilot hardening: personal reviewer logins, family data rights, consent, email, private photos."""
 import pytest
 
@@ -71,7 +72,7 @@ def test_only_the_token_hash_is_stored(client, store):
 
 
 def test_a_review_records_the_signed_in_person_not_a_typed_name(client):
-    rev = new_reviewer(client)
+    rev = new_reviewer(client, role="doctor")  # a duplicate is a doctor's finding (Stage C: no cross-reviewing)
     me = {"X-Reviewer-Token": rev["token"]}
     assert client.get("/reviewer/me", headers=me).json()["name"] == "Pharm. Rahman"
     pid, h = household(client)
@@ -133,7 +134,7 @@ def test_export_has_confirmed_findings_only(client):
         client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": b, "prescriber": b}, headers=h)
     client.post(f"/patients/{pid}/check", headers=h)
     flags = client.get(f"/patients/{pid}/flags?view=reviewer", headers=DEMO_TOKEN).json()
-    client.post(f"/flags/{flags[0]['id']}/review", headers=DEMO_TOKEN, json={"status": "confirmed", "note": "ok"})
+    client.post(f"/flags/{flags[0]['id']}/review", headers=owner_of(client, flags[0]['id']), json={"status": "confirmed", "note": "ok"})
     data = client.get(f"/patients/{pid}/export", headers=h).json()
     assert len(data["confirmed_findings"]) == 1 and len(data["medicines"]) == 4
     assert "pending_review" not in str(data["confirmed_findings"])
@@ -176,21 +177,21 @@ def test_results_email_is_sent_once_after_the_last_decision_and_never_carries_no
     assert flags
     for f in flags:
         assert not outbox  # nothing while findings are still pending
-        client.post(f"/flags/{f['id']}/review", headers=DEMO_TOKEN,
+        client.post(f"/flags/{f['id']}/review", headers=owner_of(client, f['id']),
                     json={"status": "confirmed", "note": "SECRET-NOTE stop one of them"})
     assert len(outbox) == 1
     mail = outbox[0]
     assert mail.to == "nusrat@example.com" and "Napa" in mail.text
     assert "SECRET-NOTE" not in mail.text and h["X-Family-Key"] not in mail.text
     # undo + decide again with the same timestamp batch does not double-send
-    client.post(f"/flags/{flags[0]['id']}/review", headers=DEMO_TOKEN, json={"status": "confirmed", "note": "x"})
+    client.post(f"/flags/{flags[0]['id']}/review", headers=owner_of(client, flags[0]['id']), json={"status": "confirmed", "note": "x"})
     assert len(outbox) <= 2
 
 
 def test_no_email_without_opt_in(client, outbox):
     pid, h = household(client, family_email="nusrat@example.com", email_opt_in=False)
     for f in with_duplicate(client, pid, h):
-        client.post(f"/flags/{f['id']}/review", headers=DEMO_TOKEN, json={"status": "confirmed", "note": "ok"})
+        client.post(f"/flags/{f['id']}/review", headers=owner_of(client, f['id']), json={"status": "confirmed", "note": "ok"})
     assert outbox == []
 
 

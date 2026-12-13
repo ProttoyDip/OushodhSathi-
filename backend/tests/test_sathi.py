@@ -1,3 +1,4 @@
+from tests.conftest import owner_of
 import json
 
 import pytest
@@ -277,7 +278,7 @@ def test_next_step_follows_the_family_through_the_flow(client):
     client.post(f"/patients/{pid}/check")
     assert client.get(f"/patients/{pid}/next-step").json()["code"] == "SENT_FOR_REVIEW"
     fid = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()[0]["id"]
-    client.post(f"/flags/{fid}/review", headers=TOKEN, json={"status": "confirmed", "reviewer": "Dr", "note": "ok"})
+    client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "confirmed", "reviewer": "Dr", "note": "ok"})
     step = client.get(f"/patients/{pid}/next-step").json()
     assert step["code"] == "RESULTS_READY" and step["params"]["n"] == 1
     client.post(f"/patients/{pid}/seen", json={"what": "results"})

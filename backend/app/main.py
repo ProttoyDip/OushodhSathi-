@@ -143,8 +143,12 @@ DEMO_REVIEWER_NAME = "Demo reviewer"
 def _reviewer_from_token(token: str | None, store: Store) -> ReviewerAccount | None:
     if not token:
         return None
-    if _same(token, reviewer_token()):
+    demo = reviewer_token()
+    if _same(token, demo):
         return ReviewerAccount(id=0, name=DEMO_REVIEWER_NAME, role="pharmacist", created_at=datetime.now(timezone.utc),
+                               is_demo=True)
+    if demo and _same(token, demo + "+doctor"):  # the judge demo's second login (Prompt 20, Stage C)
+        return ReviewerAccount(id=0, name="Demo doctor", role="doctor", created_at=datetime.now(timezone.utc),
                                is_demo=True)
     return store.reviewer_by_token(token)
 
@@ -159,6 +163,14 @@ def current_reviewer(x_reviewer_token: str | None = Header(default=None),
 
 def require_reviewer(rev: ReviewerAccount = Depends(current_reviewer)) -> None:
     """For routes that only need to know a reviewer is signed in."""
+
+
+def _own(rev: ReviewerAccount, role: str) -> None:
+    """No cross-reviewing (Prompt 20, Stage C): a reviewer acts only on work routed to their own role. Findings
+    carry routed_to; household work has a fixed owner (family questions, allergies, the schedule, an item's purpose,
+    kidney tests: the pharmacist; a Ramadan timing plan: the doctor). The demo logins obey it too."""
+    if rev.role != role:
+        raise HTTPException(403, f"This case is for a {role}")
 
 
 def who(rev: ReviewerAccount, typed: str | None = None) -> str:
@@ -551,15 +563,17 @@ def list_flags(
     return [{k: v for k, v in f.items() if k != "checklist"} for f in _with_items(store, flags)]
 
 
-@app.get("/flags", dependencies=[Depends(require_reviewer)])
+@app.get("/flags")
 def review_queue(
     status: Literal["pending_review", "confirmed", "dismissed", "all"] = "pending_review",
+    rev: ReviewerAccount = Depends(current_reviewer),
     store: Store = Depends(get_store),
 ) -> dict:
     """Reviewer queue across patients: red first, then the higher-risk household, then
     longest waiting. The risk score only orders the queue (app/triage.py); it never
     changes a flag."""
-    flags = store.list_flags(statuses=None if status == "all" else (status,))
+    everyone = store.list_flags(statuses=None if status == "all" else (status,))
+    flags = [f for f in everyone if f.routed_to == rev.role]  # my team's queue; the other's is a count only
     patients = {p.id: p for p in store.list_patients()}
     pending = store.list_flags(statuses=("pending_review",))
     acb = load_rule_tables().acb
@@ -588,6 +602,8 @@ def review_queue(
             "doctor": sum(f.routed_to == "doctor" for f in pending),
             "pharmacist": sum(f.routed_to == "pharmacist" for f in pending),
         },
+        "role": rev.role,
+        "other_waiting": sum(f.routed_to != rev.role for f in everyone),
     }
 
 
@@ -597,6 +613,7 @@ def review_flag(flag_id: int, body: ReviewIn, rev: ReviewerAccount = Depends(cur
     flag = store.get_flag(flag_id)
     if flag is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, flag.routed_to)
     note = (body.note or "").strip() or None
     if body.status == "dismissed" and not note:
         raise HTTPException(422, "A short note is required to dismiss a flag")
@@ -643,6 +660,7 @@ def undo_review(flag_id: int, reviewer: str | None = Query(None), rev: ReviewerA
     flag = store.get_flag(flag_id)
     if flag is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, flag.routed_to)
     return _with_items(store, [store.undo_review(flag_id, who(rev, reviewer), reviewer_id=_rid(rev))])[0]
 
 
@@ -1117,6 +1135,7 @@ def reply_question(qid: int, body: ReplyIn, rev: ReviewerAccount = Depends(curre
                    store: Store = Depends(get_store)) -> dict:
     if store.get_question(qid) is None:
         raise HTTPException(404, "Question not found")
+    _own(rev, "pharmacist")
     q = store.reply_question(qid, body.reply.strip(), who(rev, body.reviewer))
     store.log_activity(q["patient_id"], "pharmacist_replied", 1)
     return q
@@ -1175,6 +1194,7 @@ class ReviewerIn(BaseModel):
 def confirm_allergies(pid: int, body: ReviewerIn | None = Body(default=None),
                       rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
     _patient_or_404(store, pid)
+    _own(rev, "pharmacist")
     name = who(rev, body.reviewer if body else None)
     return store.update_patient(pid, allergies_confirmed_by=name, allergies_confirmed_at=now()).model_dump()  # type: ignore[union-attr]
 
@@ -1182,8 +1202,9 @@ def confirm_allergies(pid: int, body: ReviewerIn | None = Body(default=None),
 @app.patch("/items/{item_id}/clinical", response_model=MedicineItem)
 def clinical_patch(item_id: int, body: ClinicalPatch, rev: ReviewerAccount = Depends(current_reviewer),
                    store: Store = Depends(get_store)):
-    """What it is for, and stopped: written by the pharmacist or doctor, never by AI."""
+    """What it is for, and stopped: written by the pharmacist, never by AI."""
     _item_or_404(store, item_id)
+    _own(rev, "pharmacist")
     fields = body.model_dump(exclude_unset=True, exclude={"reviewer"})
     if "stopped" in fields:
         fields.update(stopped_by=who(rev, body.reviewer) if fields["stopped"] else None,
@@ -1194,8 +1215,9 @@ def clinical_patch(item_id: int, body: ClinicalPatch, rev: ReviewerAccount = Dep
 @app.post("/patients/{pid}/schedule/approve")
 def approve_schedule(pid: int, body: ReviewerIn | None = Body(default=None),
                      rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
-    """The reviewer approves the times on the list. Only approved times reach Today's medicines."""
+    """The pharmacist approves the times on the list. Only approved times reach Today's medicines."""
     _patient_or_404(store, pid)
+    _own(rev, "pharmacist")
     ts, n, name = now(), 0, who(rev, body.reviewer if body else None)
     for it in store.list_items(pid, confirmed_only=True):
         if counts(it):
@@ -1205,8 +1227,8 @@ def approve_schedule(pid: int, body: ReviewerIn | None = Body(default=None),
     return {"approved": n}
 
 
-@app.get("/flags/{flag_id}/why", dependencies=[Depends(require_reviewer)])
-def flag_why(flag_id: int, store: Store = Depends(get_store)) -> dict:
+@app.get("/flags/{flag_id}/why")
+def flag_why(flag_id: int, rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
     """Reviewer only: the knowledge-graph path that explains a finding (brand -> generic -> class ->
     group / rule, each step with its source). It explains; rules.py alone created the finding."""
     from . import medgraph
@@ -1214,6 +1236,7 @@ def flag_why(flag_id: int, store: Store = Depends(get_store)) -> dict:
     f = store.get_flag(flag_id)
     if f is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, f.routed_to)
     items = {it.id: it for it in store.list_items(f.patient_id)}
     chosen = [items[i] for i in f.item_ids if i in items]
     generics = sorted({g.strip().lower() for it in chosen for g in (it.generic or "").split("+") if g.strip()})
@@ -1221,10 +1244,12 @@ def flag_why(flag_id: int, store: Store = Depends(get_store)) -> dict:
             "paths": medgraph.path_for([it.brand for it in chosen], generics, f.code, f.meta)}
 
 
-@app.post("/flags/{flag_id}/opened", status_code=204, dependencies=[Depends(require_reviewer)])
-def flag_opened(flag_id: int, store: Store = Depends(get_store)) -> None:
-    if store.get_flag(flag_id) is None:
+@app.post("/flags/{flag_id}/opened", status_code=204)
+def flag_opened(flag_id: int, rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> None:
+    f = store.get_flag(flag_id)
+    if f is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, f.routed_to)
     store.mark_flag_opened(flag_id)
 
 
@@ -1240,8 +1265,11 @@ def review_time(store: Store = Depends(get_store)) -> dict:
 @app.get("/patients/{pid}/case-summary")
 def get_case_summary(pid: int, reviewer: str | None = None, rev: ReviewerAccount = Depends(current_reviewer),
                      store: Store = Depends(get_store)) -> dict:
-    """AI summary for the reviewer, facts only; names are checked against the record."""
+    """AI summary for the reviewer, facts only; names are checked against the record. The pharmacist (who owns
+    the household's list) can always open it; a doctor only when the household has a finding for a doctor."""
     p = _patient_or_404(store, pid)
+    if rev.role == "doctor" and not any(f.routed_to == "doctor" for f in store.list_flags(pid=pid, active_only=False)):
+        _own(rev, "pharmacist")
     items = [it for it in store.list_items(pid, confirmed_only=True) if counts(it)]
     flags = store.list_flags(pid, statuses=("pending_review", "confirmed"))
     router = Router(store=store)
@@ -1495,8 +1523,9 @@ class RamadanApproval(BaseModel):
 @app.post("/patients/{pid}/ramadan-approve")
 def ramadan_approve(pid: int, body: RamadanApproval, rev: ReviewerAccount = Depends(current_reviewer),
                     store: Store = Depends(get_store)) -> dict:
-    """A pharmacist or doctor maps each medicine to sehri and/or iftar, with a note.
-    Medicines left without a slot are shown to the family as "not in the Ramadan plan"."""
+    """The doctor maps each medicine to sehri and/or iftar, with a note (changing timing while fasting is a
+    prescribing decision). Medicines left without a slot are shown to the family as "not in the Ramadan plan"."""
+    _own(rev, "doctor")
     _patient_or_404(store, pid)
     own = {it.id: it for it in store.list_items(pid, confirmed_only=True)}
     for entry in body.items:
@@ -1646,8 +1675,9 @@ def get_kidney(pid: int, store: Store = Depends(get_store)) -> dict:
 @app.post("/patients/{pid}/kidney-tests", status_code=201)
 def add_kidney_test(pid: int, body: KidneyTestIn, rev: ReviewerAccount = Depends(current_reviewer),
                     store: Store = Depends(get_store)) -> dict:
-    """Reviewer only: a creatinine result (mg/dL or umol/L). Only creatinine is stored; eGFR is
-    computed on read. The rules re-run, so kidney findings appear in the queue as pending."""
+    """Pharmacist only (the kidney-test-due finding is theirs): a creatinine result (mg/dL or umol/L). Only
+    creatinine is stored; eGFR is computed on read. The rules re-run, so kidney findings appear as pending."""
+    _own(rev, "pharmacist")
     p = _patient_or_404(store, pid)
     mg = round(kidney_fn.to_mg_dl(body.creatinine, body.unit), 3)
     store.add_kidney_test(pid, body.taken_on.isoformat(), mg, who(rev), body.source)
@@ -2169,3 +2199,22 @@ def jobs_tick(x_tick_secret: str | None = Header(default=None), store: Store = D
     finally:
         jobs.release(store, "tick")
 
+
+# ---- an admin moves a finding to the other team (Prompt 20, Stage C) --------------------------------------
+class ReassignIn(BaseModel):
+    routed_to: Literal["doctor", "pharmacist"]
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@app.post("/admin/flags/{flag_id}/reassign", dependencies=[Depends(require_admin)])
+def reassign_flag(flag_id: int, body: ReassignIn, store: Store = Depends(get_store)) -> dict:
+    """The reason goes into the finding's review history, next to the decisions, so the move is on record."""
+    f = store.get_flag(flag_id)
+    if f is None:
+        raise HTTPException(404, "Flag not found")
+    store._many([
+        ("UPDATE flags SET routed_to = ? WHERE id = ?", (body.routed_to, flag_id)),
+        ("INSERT INTO reviews (flag_id, status, reviewer, note, created_at) VALUES (?, 'reassigned', 'Admin', ?, ?)",
+         (flag_id, f"{f.routed_to} -> {body.routed_to}: {body.reason.strip()}", now())),
+    ])
+    return {"id": flag_id, "routed_to": body.routed_to}

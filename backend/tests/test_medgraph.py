@@ -1,3 +1,4 @@
+from tests.conftest import owner_of
 """Medicine knowledge graph + Graph RAG case summary. The graph explains; rules.py decides."""
 import json
 from datetime import date
@@ -106,5 +107,5 @@ def test_why_endpoint_is_reviewer_only(client):
     flags = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()
     tw = next(f for f in flags if f["code"] == "TRIPLE_WHAMMY")
     assert client.get(f"/flags/{tw['id']}/why").status_code == 401
-    r = client.get(f"/flags/{tw['id']}/why", headers=TOKEN).json()
+    r = client.get(f"/flags/{tw['id']}/why", headers=owner_of(client, tw['id'])).json()
     assert {s["node"] for line in r["paths"] for s in line if s["type"] == "ClassGroup"} == {"raas", "diuretic", "nsaid"}

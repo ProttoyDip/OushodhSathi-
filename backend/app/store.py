@@ -22,7 +22,7 @@ from .models import (
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
-TABLES = ("wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients")
+TABLES = ("rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -113,6 +113,10 @@ CREATE TABLE IF NOT EXISTS wa_messages (
 CREATE TABLE IF NOT EXISTS wa_inbound (
   message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rate_counter (
+  key TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (key, window_start)
+);
 """
 
 # Columns added after the first release. Applied to fresh and existing databases alike.
@@ -172,6 +176,23 @@ def now() -> str:
 
 def new_family_key() -> str:
     return secrets.token_urlsafe(16)
+
+
+class StorageError(RuntimeError):
+    """The API would keep real families' data somewhere that gets wiped: refuse to start."""
+
+
+def check_storage(demo: bool) -> str:
+    """Where data lives: "postgres" (survives restarts) or "temporary" (a SQLite file, which a free host's
+    disk wipes on every sleep and redeploy). A pilot (DEMO_MODE off) must not run on a file that vanishes:
+    without DATABASE_URL it refuses to start, unless OUSHODH_DB names a SQLite file on purpose (local work)."""
+    if os.getenv("DATABASE_URL"):
+        return "postgres"
+    if not demo and not os.getenv("OUSHODH_DB"):
+        raise StorageError(
+            "DATABASE_URL is not set and DEMO_MODE is off: real families' data would be lost when the server "
+            "sleeps or redeploys. Set DATABASE_URL (see docs/DEPLOY.md), or OUSHODH_DB for a local SQLite file.")
+    return "temporary"
 
 
 def token_hash(token: str) -> str:
@@ -270,6 +291,27 @@ class Store:
 
     def close(self) -> None:
         self.db.close()
+
+    @property
+    def storage(self) -> str:
+        return "postgres" if self.pg else "temporary"
+
+    # ---- rate limits that survive restarts and sleeping -------------------
+    def rate_hit(self, key: str, limit: int, window: int, at: float | None = None) -> bool:
+        """Counts one hit in the current fixed window; False when the key is already over `limit`."""
+        t = int(at if at is not None else datetime.now(timezone.utc).timestamp())
+        start = t - t % window
+
+        def go():
+            n = self.db.execute(self._sql(
+                "INSERT INTO rate_counter (key, window_start, count) VALUES (?, ?, 1) "
+                "ON CONFLICT (key, window_start) DO UPDATE SET count = rate_counter.count + 1 RETURNING count"),
+                (key, start)).fetchone()["count"]
+            if n == 1:  # first hit of a new window: drop windows older than two days
+                self.db.execute(self._sql("DELETE FROM rate_counter WHERE window_start < ?"), (t - 2 * 86400,))
+            return n
+
+        return self._run(go) <= limit
 
     # ---- patients -------------------------------------------------------
     def _patient(self, r: dict) -> Patient:

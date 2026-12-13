@@ -31,6 +31,7 @@ def _isolated_env(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from app import ratelimit
     ratelimit.windows.reset()
+    monkeypatch.setattr(ratelimit, "_store", None)  # tests count in memory unless a test connects a store
     from app import embeddings
     embeddings._cache.clear()
     monkeypatch.setenv("EMBEDDINGS_DISABLED", "")

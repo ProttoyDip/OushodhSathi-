@@ -22,7 +22,8 @@
     "motionPause": "Pause motion",
     "motionPlay": "Play motion",
     "waking": "Starting the server…",
-    "wakingBody": "After a quiet spell the first visit can take up to a minute or two. Please keep this page open; it will continue by itself."
+    "wakingBody": "After a quiet spell the first visit can take up to a minute or two. Please keep this page open; it will continue by itself.",
+    "storageTemporary": "Demo storage resets when the server sleeps. Don't use real data."
   },
   "severity": {
     "red": "Doctor review",

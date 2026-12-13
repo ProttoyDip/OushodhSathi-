@@ -1,10 +1,13 @@
-"""Abuse guards for the public deployment: in-memory sliding-window rate limits.
+"""Abuse guards for the public deployment: per-key rate limits.
 
-One Render instance serves the API, so process memory is enough; limits reset on restart.
+The running API counts in the database (`rate_counter`, fixed windows), so limits survive restarts and a
+sleeping free instance; `main.get_store` connects it with `use_store`. Without a store (tests, scripts) the
+in-memory sliding window counts instead, and it is also the fallback if the database cannot be reached.
 Keyed by client IP: CF-Connecting-IP on Render, else the first X-Forwarded-For entry.
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -46,6 +49,21 @@ class SlidingWindow:
 
 
 windows = SlidingWindow()
+_store = None  # the database counters; None = in memory
+
+
+def use_store(store) -> None:
+    global _store
+    _store = store
+
+
+def hit(key: str, limit: int, window: int) -> bool:
+    if _store is not None:
+        try:
+            return _store.rate_hit(key, limit, window)
+        except Exception:  # noqa: BLE001 - a database hiccup must not take the API down: count in memory
+            logging.getLogger("oushodh").exception("rate counter unavailable; counting in memory")
+    return windows.hit(key, limit, window)
 
 
 def client_ip(request: Request) -> str:
@@ -66,23 +84,23 @@ def _too_many() -> HTTPException:
 
 def limit_scan(request: Request) -> None:
     """Photo reading spends AI credits: per-IP per hour, plus a global daily ceiling."""
-    if not windows.hit(f"scan:{client_ip(request)}", _limit("SCAN_LIMIT_PER_IP", 10), HOUR):
+    if not hit(f"scan:{client_ip(request)}", _limit("SCAN_LIMIT_PER_IP", 10), HOUR):
         raise _too_many()
-    if not windows.hit("scan:*", _limit("SCAN_LIMIT_GLOBAL", 200), DAY):
+    if not hit("scan:*", _limit("SCAN_LIMIT_GLOBAL", 200), DAY):
         raise _too_many()
 
 
 def limit_new_patient(request: Request) -> None:
-    if not windows.hit(f"patient:{client_ip(request)}", _limit("PATIENT_LIMIT_PER_IP", 5), HOUR):
+    if not hit(f"patient:{client_ip(request)}", _limit("PATIENT_LIMIT_PER_IP", 5), HOUR):
         raise _too_many()
 
 
 def limit_writes(request: Request) -> None:
-    if not windows.hit(f"write:{client_ip(request)}", _limit("WRITE_LIMIT_PER_IP", 120), HOUR):
+    if not hit(f"write:{client_ip(request)}", _limit("WRITE_LIMIT_PER_IP", 120), HOUR):
         raise _too_many()
 
 
 def limit_sathi(request: Request) -> None:
     """Questions to Sathi can call a model; generous for a family, closed to scripts."""
-    if not windows.hit(f"sathi:{client_ip(request)}", _limit("SATHI_LIMIT_PER_IP", 60), HOUR):
+    if not hit(f"sathi:{client_ip(request)}", _limit("SATHI_LIMIT_PER_IP", 60), HOUR):
         raise _too_many()

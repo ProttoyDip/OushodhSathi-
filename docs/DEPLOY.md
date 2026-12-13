@@ -61,12 +61,35 @@ A free Render service sleeps after about 15 idle minutes and takes up to about 2
 4. The API creates its tables on first start. A free Supabase project **pauses after
    about 7 days without activity**; resume it from the Supabase dashboard (one click),
    and data is kept.
+5. [`.github/workflows/keep-alive.yml`](../.github/workflows/keep-alive.yml) calls `/health` on both APIs once a
+   day. `/health` reads the database, so neither Supabase project counts as inactive.
+
+### Families must never disappear (do this for both APIs)
+
+Without `DATABASE_URL` the API keeps everything in a SQLite file, and Render's free plan **wipes the disk on every
+sleep and redeploy**. Every household created there is deleted, while the family's browser still holds its family
+key, so the household seems to vanish. That is what happened on the judge demo.
+
+- **Pilot API (`DEMO_MODE=false`)** now refuses to start without `DATABASE_URL` and says why in the log.
+- **Demo API (`DEMO_MODE=true`)** still starts without it, reports `"storage": "temporary"` on `/health`, and
+  every family page shows: *Demo storage resets when the server sleeps. Don't use real data.*
+
+Steps for Prottoy (by hand, in the dashboards):
+
+1. Supabase → the second free project `oushodhsathi-demo` (Singapore) → run the SQL in step 2 above.
+2. Render → `oushodhsathi-demo-api` → **Environment** → `DATABASE_URL` = that project's **session pooler** URL.
+   Save; Render redeploys.
+3. Check `https://oushodhsathi-demo-api.onrender.com/health` shows `"storage": "postgres"`. The family banner then
+   disappears by itself.
+4. Optional, $7/month: switch **one** API service to Render **Starter**, which never sleeps. Reminders need a clock
+   that is always on; without Starter, the free `/jobs/tick` schedule in GitHub Actions does the same job (Stage E).
 
 ### Abuse limits
 
-Rate limits are kept in memory per client IP (`CF-Connecting-IP`, which Cloudflare sets in
-front of Render and clients cannot forge; elsewhere the first `X-Forwarded-For` entry), which is
-enough for the single free instance; they reset on restart. Defaults: 10 scans per IP per
+Rate limits are counted per client IP (`CF-Connecting-IP`, which Cloudflare sets in
+front of Render and clients cannot forge; elsewhere the first `X-Forwarded-For` entry) in the
+database table `rate_counter`, so they survive restarts and a sleeping instance. If the database
+cannot be reached, the API counts in memory for that moment instead of failing. Defaults: 10 scans per IP per
 hour, 200 scans per day overall, 5 new households per IP per hour, 120 writes per IP per
 hour, 60 questions to Sathi per IP per hour. Over the limit the API answers `429`.
 

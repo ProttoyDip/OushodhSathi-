@@ -1,6 +1,7 @@
 """OushodhSathi API. OpenAPI docs at /docs."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import hmac
 import logging
 import os
@@ -24,6 +25,7 @@ from . import prompts  # noqa: E402
 from .agent import read_shelf, resolve_brand  # noqa: E402
 from .demo import DEMO_ITEMS, DEMO_LABEL  # noqa: E402
 from .explain import explain_flag  # noqa: E402
+from . import ratelimit  # noqa: E402
 from .ratelimit import limit_new_patient, limit_sathi, limit_scan, limit_writes  # noqa: E402
 from .voice_calls import phone as phones  # noqa: E402
 from .voice_calls import provider as call_provider  # noqa: E402
@@ -44,7 +46,7 @@ from . import clinical, research, sathi  # noqa: E402
 from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
-from .store import Store, now  # noqa: E402
+from .store import Store, StorageError, check_storage, now  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -65,10 +67,24 @@ class _RedactTokens(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(_RedactTokens())
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """A pilot must never keep families in a file that vanishes: refuse to start (see store.check_storage)."""
+    try:
+        kind = check_storage(demo_mode())
+    except StorageError as e:
+        logging.getLogger("oushodh").critical("refusing to start: %s", e)
+        raise
+    if kind == "temporary":
+        logging.getLogger("oushodh").warning("storage is temporary (SQLite file): demo data resets when the server sleeps")
+    yield
+
+
 app = FastAPI(
     title="OushodhSathi API",
     description="Medicine-safety review for elderly Bangladeshis. AI for perception, rules and humans for judgement.",
     version="0.1.0",
+    lifespan=_lifespan,
 )
 app.add_middleware(
     CORSMiddleware,
@@ -78,6 +94,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 MAX_PHOTOS = 12
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
@@ -85,6 +102,7 @@ MAX_PHOTO_BYTES = 12 * 1024 * 1024
 @lru_cache(maxsize=1)
 def get_store() -> Store:
     store = Store()
+    ratelimit.use_store(store)  # rate limits count in the database: they survive restarts and sleeping
     _load_model_preferences(store)  # the user's chosen AI models survive restarts
     from . import help_vectors
     help_vectors.attach(store)  # Sathi's vector index (optional; keyword search works without it)
@@ -246,6 +264,8 @@ def health(store: Store = Depends(get_store)) -> dict:
         "voice": asr.configured(),  # server speech to text (Whisper large-v3 via NVIDIA); else the browser's
         "test_count": test_count,
         "patients": len(store.list_patients()),
+        # where families' data lives; "temporary" = a file a free host wipes on sleep (never the URL itself)
+        "storage": store.storage,
     }
 
 

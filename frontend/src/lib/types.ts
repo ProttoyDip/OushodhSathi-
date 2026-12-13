@@ -200,6 +200,8 @@ export interface Health {
   voice?: boolean;
   test_count: number;
   patients: number;
+  /** where families' data lives: "temporary" = a file the host wipes when the server sleeps (demo only) */
+  storage?: "postgres" | "temporary";
 }
 
 export interface EvalResult {

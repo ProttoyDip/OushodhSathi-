@@ -99,7 +99,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | --- | --- | --- |
 | `CORS_ORIGINS` | unset | comma-separated frontend URLs (defaults to localhost:3000) |
 | `CORS_ORIGIN_REGEX` | unset | optional, e.g. preview deploy URLs |
-| `OUSHODH_DB` | unset | optional SQLite path (default backend/oushodh.db) |
+| `OUSHODH_DB` | unset | optional SQLite path (default backend/oushodh.db); with DEMO_MODE=false the API refuses to start without DATABASE_URL unless this names a SQLite file on purpose (local work only) |
 | `DATABASE_URL` | unset | Postgres instead of SQLite, e.g. the Supabase session pooler (see docs/DEPLOY.md) |
 | `SCAN_LIMIT_PER_IP` | `10` | photo scans per IP per hour |
 | `SCAN_LIMIT_GLOBAL` | `200` | photo scans per day, all visitors |
@@ -112,5 +112,17 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
+| `SESSION_SECRET` (secret) | unset | long random string for sign-in sessions (Stage B) |
+| `TURNSTILE_SECRET_KEY` (secret) | unset | Cloudflare Turnstile secret, checked on the server for the public medicine check (Stage G) |
+| `PUBLIC_CHECK_DAILY_BUDGET` | `150` | photo checks per day for everyone on /check, then typed checks only (Stage G) |
+| `VAPID_PUBLIC_KEY` (secret) | unset | Web Push keys for reminders (Stage E); generate with backend/scripts/make_vapid_keys.py |
+| `VAPID_PRIVATE_KEY` (secret) | unset |  |
+| `VAPID_SUBJECT` | unset | mailto: address push services can contact, e.g. mailto:team@example.org |
+| `ELEVENLABS_API_KEY` (secret) | unset | optional: Bangla voice clips for reminder calls, generated once and cached (Stage E) |
+| `ELEVENLABS_VOICE_ID` | unset |  |
+| `TWILIO_ACCOUNT_SID` | unset | optional: real reminder calls when CALL_PROVIDER=twilio (Stage E; trial = verified numbers only) |
+| `TWILIO_AUTH_TOKEN` (secret) | unset |  |
+| `TWILIO_FROM` | unset | the Twilio number that calls, in +E.164 form |
+| `TELEGRAM_BOT_TOKEN` (secret) | unset | optional, off by default: missed-dose messages to a family Telegram group (Stage F) |
 
 The frontend reads `NEXT_PUBLIC_API_URL` (the API's address; required for a production build), `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_DEMO_SITE_URL` from `frontend/.env.local` or the Vercel project.

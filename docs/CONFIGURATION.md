@@ -57,10 +57,31 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `RESEND_API_KEY` (secret) | unset | optional: family emails ("results ready", weekly report) |
+| `RESEND_API_KEY` (secret) | unset | optional: family emails ("results ready", weekly report). Sender order: Resend -> Gmail API -> SMTP -> log only |
 | `NOTIFY_FROM` | unset | e.g. OushodhSathi <hello@your-verified-domain> |
+| `GMAIL_CLIENT_ID` | unset | Gmail API (HTTPS; works on Render's free plan, which blocks SMTP): Desktop OAuth client id |
+| `GMAIL_CLIENT_SECRET` (secret) | unset | that client's secret |
+| `GMAIL_REFRESH_TOKEN` (secret) | unset | from backend/scripts/gmail_oauth_setup.py; you paste it here yourself |
+| `GMAIL_SENDER` | unset | the app's own Gmail address (the account that gave consent) |
+| `EMAIL_DAILY_CAP` | `400` | emails a day at most (Gmail allows ~500); the rest wait for tomorrow, shown on /admin |
+| `SMTP_HOST` | unset | optional, used when Resend and the Gmail API are blank: e.g. smtp.gmail.com (needs Render Starter) |
+| `SMTP_PORT` | unset | 587 (STARTTLS, default) or 465 (SSL) |
+| `SMTP_USER` | unset | the sending mailbox |
+| `SMTP_PASSWORD` (secret) | unset | a Gmail app password, never the account password |
 | `PUBLIC_APP_URL` | unset | frontend URL used in emails and invite links |
 | `N8N_ALERT_WEBHOOK` | unset | optional: n8n webhook URL for red-flag doctor alerts |
+
+### Email through the Gmail API (free; works on Render's free plan)
+
+Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the email goes over HTTPS through the Gmail API. Sender order: `RESEND_API_KEY`, then the Gmail API, then SMTP, then log only. On Render Starter ($7 a month) SMTP works again (`SMTP_HOST=smtp.gmail.com` with an app password), and this section is optional. At most `EMAIL_DAILY_CAP` emails go out per day (the counter resets at 00:00 UTC, 06:00 in Dhaka); the rest wait for the next `/jobs/tick` with room, and `/admin` shows today's count and the queue. Password-reset emails are never queued: their link expires in 2 hours.
+
+1. Use a Gmail account only for the app, not a personal inbox.
+2. [Google Cloud console](https://console.cloud.google.com): create a project (e.g. `oushodhsathi-mail`).
+3. APIs & Services → Library → **Gmail API** → Enable.
+4. APIs & Services → OAuth consent screen: user type **External**, publishing status **Testing**. Add the scope `https://www.googleapis.com/auth/gmail.send` (send only; the app cannot read the mailbox) and add the app's Gmail address as a **test user**.
+5. APIs & Services → Credentials → Create credentials → OAuth client ID → application type **Desktop app**. Put its client ID and secret in `backend/.env` as `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`, and the app's address as `GMAIL_SENDER`.
+6. Run `backend/.venv/Scripts/python backend/scripts/gmail_oauth_setup.py`. Sign in as the app's address in the browser it opens. It prints `GMAIL_REFRESH_TOKEN=...` in your terminal only: copy that line into `backend/.env` and the Render environment yourself. Never commit it or paste it into a chat.
+7. **The token's lifetime.** While the consent screen is in **Testing**, Google expires the refresh token after 7 days (a sensitive scope), and email stops until step 6 is run again. To avoid that, set the publishing status to **In production**: for an app used only by its own account no Google review is needed; you accept the "Google hasn't verified this app" warning once when you sign in.
 
 ## Daily check-in call
 
@@ -112,10 +133,6 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
-| `SMTP_HOST` | unset | optional, used when RESEND_API_KEY is blank: e.g. smtp.gmail.com |
-| `SMTP_PORT` | unset | 587 (STARTTLS, default) or 465 (SSL) |
-| `SMTP_USER` | unset | the sending mailbox |
-| `SMTP_PASSWORD` | unset | a Gmail app password, never the account password |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
 | `ORIGIN_SECRET` (secret) | unset | long random string; Vercel adds it to every /api request (frontend/vercel.ts). When set, requests without it get 404, except /ping, /ping/db, /health, /jobs/tick and the provider webhooks. Blank = no gate (local work). Same value in Vercel. |
 | `TICK_SECRET` (secret) | unset | long random string; cron-job.org and GitHub Actions send it to POST /jobs/tick (docs/KEEP_AWAKE.md) |

@@ -112,12 +112,41 @@ CONFIG_GROUPS = [
     ("AI providers", ("NVIDIA_", "OPENROUTER_", "NARAROUTER_", "EXPLAB_", "AGENTROUTER_", "OLLAMA_", "PERPLEXITY_", "TAVILY_")),
     ("Access, modes and photo privacy", ("REVIEWER_TOKEN", "DEMO_MODE", "ADMIN_TOKEN", "PRIVATE_VISION", "VISION_PROVIDERS")),
     ("Photo reading", ("OCR_CHECK_DISABLED",)),
-    ("Notifications", ("RESEND_", "NOTIFY_FROM", "PUBLIC_APP_URL", "N8N_")),
+    ("Notifications", ("RESEND_", "NOTIFY_FROM", "GMAIL_", "EMAIL_", "SMTP_", "PUBLIC_APP_URL", "N8N_")),
     ("Daily check-in call", ("CALL_PROVIDER", "PUBLIC_API_URL", "PHONE_ENCRYPTION_KEY", "AZURE_SPEECH_")),
     ("Daily WhatsApp check-in", ("WHATSAPP_",)),
     ("Sathi (in-app helper)", ("SATHI_", "EMBEDDINGS_", "HELP_")),
     ("Web, database and rate limits", ("CORS_", "OUSHODH_DB", "DATABASE_URL", "SCAN_LIMIT", "PATIENT_LIMIT", "WRITE_LIMIT", "SATHI_LIMIT")),
 ]
+# Fixed how-to text placed under a settings table.
+SECTION_NOTES = {"Notifications": [
+    "### Email through the Gmail API (free; works on Render's free plan)",
+    "",
+    "Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the email goes over HTTPS through "
+    "the Gmail API. Sender order: `RESEND_API_KEY`, then the Gmail API, then SMTP, then log only. On Render "
+    "Starter ($7 a month) SMTP works again (`SMTP_HOST=smtp.gmail.com` with an app password), and this section "
+    "is optional. At most `EMAIL_DAILY_CAP` emails go out per day (the counter resets at 00:00 UTC, 06:00 in "
+    "Dhaka); the rest wait for the next `/jobs/tick` with room, and `/admin` shows today's count and the queue. "
+    "Password-reset emails are never queued: their link expires in 2 hours.",
+    "",
+    "1. Use a Gmail account only for the app, not a personal inbox.",
+    "2. [Google Cloud console](https://console.cloud.google.com): create a project (e.g. `oushodhsathi-mail`).",
+    "3. APIs & Services → Library → **Gmail API** → Enable.",
+    "4. APIs & Services → OAuth consent screen: user type **External**, publishing status **Testing**. Add the "
+    "scope `https://www.googleapis.com/auth/gmail.send` (send only; the app cannot read the mailbox) and add the "
+    "app's Gmail address as a **test user**.",
+    "5. APIs & Services → Credentials → Create credentials → OAuth client ID → application type **Desktop app**. "
+    "Put its client ID and secret in `backend/.env` as `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`, and the "
+    "app's address as `GMAIL_SENDER`.",
+    "6. Run `backend/.venv/Scripts/python backend/scripts/gmail_oauth_setup.py`. Sign in as the app's address in "
+    "the browser it opens. It prints `GMAIL_REFRESH_TOKEN=...` in your terminal only: copy that line into "
+    "`backend/.env` and the Render environment yourself. Never commit it or paste it into a chat.",
+    "7. **The token's lifetime.** While the consent screen is in **Testing**, Google expires the refresh token "
+    "after 7 days (a sensitive scope), and email stops until step 6 is run again. To avoid that, set the "
+    "publishing status to **In production**: for an app used only by its own account no Google review is "
+    "needed; you accept the \"Google hasn't verified this app\" warning once when you sign in.",
+    "",
+]}
 _LINE = re.compile(r"^([A-Z][A-Z0-9_]*)=([^#]*?)\s*(?:#\s*(.*))?$")
 
 
@@ -147,7 +176,7 @@ def _group(name: str) -> str:
 def config_md() -> str:
     groups: dict[str, list[str]] = {}
     for name, default, note in _env_rows():
-        secret = any(w in name for w in ("KEY", "TOKEN", "SECRET")) and name not in ("NVIDIA_ASR_FUNCTION_ID",)
+        secret = any(w in name for w in ("KEY", "TOKEN", "SECRET", "PASSWORD")) and name not in ("NVIDIA_ASR_FUNCTION_ID",)
         default_txt = f"`{default}`" if default else "unset"
         groups.setdefault(_group(name), []).append(
             f"| `{name}`{' (secret)' if secret else ''} | {default_txt} | {note.replace('|', '\\|')} |")
@@ -167,6 +196,7 @@ def config_md() -> str:
         rows = groups.get(title)
         if rows:
             out += [f"## {title}", "", "| Setting | Default | What it does |", "| --- | --- | --- |", *rows, ""]
+            out += SECTION_NOTES.get(title, [])
     out += ["The frontend reads `NEXT_PUBLIC_API_URL` (the API's address; required for a production build), "
             "`NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_DEMO_SITE_URL` from `frontend/.env.local` or the Vercel project.", ""]
     return "\n".join(out).rstrip() + "\n"

@@ -1534,6 +1534,13 @@
       "budget": "Spending limits",
       "reports": "Reports",
       "recalls": "Recall list"
+    },
+    "mail": {
+      "title": "Email today",
+      "today": "{sent} of {cap} emails sent today",
+      "via": "Sent through {sender}",
+      "queued": "{n} waiting for tomorrow",
+      "off": "No email sender is set up: emails are not sent, only logged."
     }
   },
   "legal": {

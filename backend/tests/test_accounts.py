@@ -101,7 +101,7 @@ def test_short_passwords_and_duplicate_emails_are_refused(browser):
 def test_forgot_password_never_says_whether_the_email_exists_and_reset_works(browser, monkeypatch):
     signup(browser())
     sent = {}
-    monkeypatch.setattr(accounts, "send_reset", lambda email, link: sent.update(email=email, link=link))
+    monkeypatch.setattr(accounts, "send_reset", lambda store, email, link: sent.update(email=email, link=link))
     b = browser()
     assert b.post("/auth/forgot", json={"email": "nusrat@example.org"}).status_code == 202
     assert b.post("/auth/forgot", json={"email": "nobody@example.org"}).status_code == 202

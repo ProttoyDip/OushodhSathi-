@@ -285,6 +285,8 @@ export const api = {
     },
     familyLink: (pid: number) =>
       request<{ family_key: string; family_url: string }>(`/admin/patients/${pid}/family-key`, { method: "POST" }),
+    email: () =>
+      request<{ transport: "resend" | "gmail_api" | "smtp" | null; cap: number; sent_today: number; queued: number }>("/admin/email"),
   },
 
   // a reviewer's invite link: shows who it is for, then sets their password

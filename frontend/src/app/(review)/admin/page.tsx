@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/BrandMark";
 import { LangToggle, ThemeToggle } from "@/components/Chrome";
 import { useMe } from "@/components/account/AccountUi";
 import { api, ApiError, type AuditLogRow } from "@/lib/api";
-import { cx, date } from "@/lib/format";
+import { cx, date, num } from "@/lib/format";
 import type { ReviewerAccount } from "@/lib/types";
 
 const field = "mt-1.5 block h-11 w-full rounded-md border border-rule-strong bg-paper px-3 text-base text-ink";
@@ -33,8 +33,8 @@ export default function AdminPage() {
         <div className="flex items-center gap-2">
           {me && (
             <button type="button" onClick={async () => { try { await api.account.logout(); } catch {} location.reload(); }}
-              className="inline-flex h-11 items-center gap-1.5 rounded-chip border border-rule px-3 text-sm font-medium text-ink-soft hover:text-ink">
-              <LogOut aria-hidden size={16} /> {t("signOut")}
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-chip border border-rule px-3 text-sm font-medium text-ink-soft hover:text-ink">
+              <LogOut aria-hidden size={16} /> <span className="sr-only sm:not-sr-only">{t("signOut")}</span>
             </button>
           )}
           <ThemeToggle className="h-11 w-11" />
@@ -126,7 +126,7 @@ function Panel() {
   }
 
   return (
-    <div className="mt-8 grid gap-10">
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10">
       {invite && <OneTimeLink label={t("inviteFor", { name: invite.name })} url={invite.url} onDone={() => setInvite(null)} />}
       <NewReviewer onCreated={(name, url) => { setInvite({ name, url }); load(); setAuditKey((k) => k + 1); }} />
 
@@ -150,6 +150,7 @@ function Panel() {
       <Reassign onDone={() => setAuditKey((k) => k + 1)} />
       <FamilyLink onDone={() => setAuditKey((k) => k + 1)} />
       <AuditLog reloadKey={auditKey} />
+      <EmailToday />
       <Later />
       {error && <p role="alert" className="text-red">{t("error")}</p>}
     </div>
@@ -407,6 +408,39 @@ function AuditLog({ reloadKey }: { reloadKey: number }) {
           </table>
         </div>
       ))}
+    </section>
+  );
+}
+
+const SENDER = { resend: "Resend", gmail_api: "Gmail API", smtp: "SMTP" } as const;
+
+/** Today's emails against EMAIL_DAILY_CAP; over it they wait for tomorrow (counts only, never addresses). */
+function EmailToday() {
+  const t = useTranslations("admin.mail");
+  const locale = useLocale();
+  const [u, setU] = useState<Awaited<ReturnType<typeof api.admin.email>>>();
+  useEffect(() => {
+    api.admin.email().then(setU).catch(() => setU(undefined));
+  }, []);
+  if (!u) return null;
+  return (
+    <section>
+      <h2 className="text-xl font-semibold text-ink">{t("title")}</h2>
+      <div className="mt-3 rounded-card border border-rule bg-paper-raised p-4 text-ink">
+        {u.transport ? (
+          <>
+            <p className="text-lg font-semibold tabular">{t("today", { sent: num(u.sent_today, locale), cap: num(u.cap, locale) })}</p>
+            <p className="mt-1 text-sm text-ink-soft">{t("via", { sender: SENDER[u.transport] })}</p>
+            {u.queued > 0 && (
+              <p className="mt-2 inline-flex rounded-2xl border border-amber-line bg-amber-tint px-3 py-1 text-[15px] font-semibold text-amber">
+                {t("queued", { n: num(u.queued, locale) })}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-ink-soft">{t("off")}</p>
+        )}
+      </div>
     </section>
   );
 }

@@ -23,7 +23,7 @@ from .models import (
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
 REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
-TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue","wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -147,6 +147,9 @@ CREATE TABLE IF NOT EXISTS job_lock (
 CREATE TABLE IF NOT EXISTS rate_counter (
   key TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (key, window_start)
+);
+CREATE TABLE IF NOT EXISTS email_queue (
+  id {id}, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
 );
 """
 
@@ -359,6 +362,26 @@ class Store:
             return n
 
         return self._run(go) <= limit
+
+    def rate_count(self, key: str, window: int) -> int:
+        """Hits so far in the current window, without counting one."""
+        t = int(datetime.now(timezone.utc).timestamp())
+        rows = self._all("SELECT count FROM rate_counter WHERE key = ? AND window_start = ?", (key, t - t % window))
+        return rows[0]["count"] if rows else 0
+
+    # ---- emails waiting for tomorrow's cap ------------------------------
+    def email_queue_add(self, to: str, subject: str, body: str) -> None:
+        self._insert("INSERT INTO email_queue (to_addr, subject, body, created_at) VALUES (?, ?, ?, ?)",
+                     (to, subject, body, now()))
+
+    def email_queue_take(self, limit: int) -> list[dict]:
+        return self._all("SELECT * FROM email_queue ORDER BY id LIMIT ?", (limit,))
+
+    def email_queue_delete(self, qid: int) -> None:
+        self._exec("DELETE FROM email_queue WHERE id = ?", (qid,))
+
+    def email_queue_count(self) -> int:
+        return self._all("SELECT COUNT(*) AS n FROM email_queue")[0]["n"]
 
     # ---- patients -------------------------------------------------------
     def _patient(self, r: dict) -> Patient:

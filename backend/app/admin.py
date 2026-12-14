@@ -140,4 +140,9 @@ def make_router(get_store: Callable[[], Store], require_admin: Callable, limit_a
         sql = "SELECT * FROM audit_log" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC LIMIT ?"
         return store._all(sql, (*args, limit))
 
+    @r.get("/admin/email")
+    def email_usage(admin: dict = Depends(require_admin), store: Store = Depends(get_store)) -> dict:
+        """Today's emails against EMAIL_DAILY_CAP and how many wait for tomorrow. Counts only, no addresses."""
+        return notify.usage(store)
+
     return r

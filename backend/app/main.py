@@ -659,7 +659,7 @@ def _maybe_results_email(store: Store, pid: int) -> None:
     findings = [{"code": f["code"], "brands": [i["brand"] for i in f["items"]]}
                 for f in _with_items(store, store.list_flags(pid, statuses=("confirmed",)))]
     subject, text = notify.results_ready(pid, findings)
-    notify.send(notify.Email(p.family_email, subject, text))
+    notify.deliver(store, notify.Email(p.family_email, subject, text))
 
 
 @app.post("/flags/{flag_id}/undo")
@@ -1600,7 +1600,7 @@ def send_weekly(store: Store) -> dict:
         if not store.notification_once(p.id, "weekly", period):
             continue
         subject, text = notify.weekly(p.id, build_weekly_report(store, p.id))
-        notify.send(notify.Email(p.family_email, subject, text))
+        notify.deliver(store, notify.Email(p.family_email, subject, text))
         sent += 1
     return {"period": period, "sent": sent, "email": True}
 
@@ -2170,6 +2170,7 @@ def _due_tasks(store: Store) -> list[tuple[str, Callable[[], dict]]]:
         ("calls", lambda: calls.run_due(store, call_provider(), _callback_url())),
         ("whatsapp", lambda: wa.run_due(store, calls.dhaka_now())),
         ("weekly_email", lambda: weekly_if_due(store)),
+        ("email_queue", lambda: notify.flush_queue(store)),
     ]
 
 

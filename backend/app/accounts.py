@@ -85,10 +85,11 @@ def key_read_only(claimed_at: str | None) -> bool:
     return bool(claimed_at) and datetime.fromisoformat(claimed_at) + timedelta(days=KEY_GRACE_DAYS) <= _now()  # type: ignore[arg-type]
 
 
-def send_reset(email: str, link: str) -> None:
-    """Emails the reset link (Resend). Without email configured it is logged, on a local setup only."""
+def send_reset(store: Store, email: str, link: str) -> None:
+    """Emails the reset link. Without email configured it is logged, on a local setup only. Never queued over the
+    daily cap: the link expires in 2 hours, and a stored link would be a live token in the database."""
     if notify.configured():
-        notify.send(notify.Email(
+        notify.deliver(store, queue=False, email=notify.Email(
             to=email, subject="পাসওয়ার্ড নতুন করুন · Reset your password",
             text=("এই লিংক থেকে নতুন পাসওয়ার্ড দিন (২ ঘণ্টা কাজ করবে):\n"
                   f"Set a new password with this link (it works for 2 hours):\n\n{link}\n\n"
@@ -255,7 +256,7 @@ def make_router(get_store: Callable[[], Store], limit_auth: Callable, limit_writ
             now = _now()
             store._insert("INSERT INTO password_resets (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
                           (rows[0]["id"], token_hash(token), _iso(now), _iso(now + timedelta(hours=RESET_HOURS))))
-            send_reset(rows[0]["email"], f"{notify.app_url()}/reset?token={token}")
+            send_reset(store, rows[0]["email"], f"{notify.app_url()}/reset?token={token}")
         return {"status": "If this email has an account, a reset link is on its way."}
 
     @r.post("/auth/reset", status_code=204, dependencies=[Depends(limit_auth)])

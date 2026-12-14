@@ -114,9 +114,9 @@ Set it to `false` once a vision key is configured.
 Browsers reach the API through the site (`https://<site>/api/...`), not `onrender.com`, so the sign-in cookie is
 first-party (Safari blocks cookies between two sites) and nothing about the API's address is in the browser.
 
-- [`frontend/vercel.json`](../frontend/vercel.json) is a plain Vercel **external route**: `/api/(.*)` goes to
-  `${API_ORIGIN}/$1` with no function in between (functions cap request bodies at 4.5 MB). Its documented
-  `transforms` set the header `x-origin-secret` from `ORIGIN_SECRET`, and rewrite caching is off for the route.
+- [`frontend/vercel.ts`](../frontend/vercel.ts) (`@vercel/config`) is a plain Vercel **external rewrite**: `/api/(.*)` goes to
+  `deploymentEnv("API_ORIGIN")/$1` with no function in between (functions cap request bodies at 4.5 MB). Its `requestHeaders`
+  set the header `x-origin-secret` from `deploymentEnv("ORIGIN_SECRET")`, and rewrite caching is off for the route.
 - The API answers `404` to anything without that secret, except `/ping`, `/ping/db`, `/health`, `/jobs/tick`
   (its own secret) and the provider webhooks (their own signatures). It trusts `x-real-ip` / `x-forwarded-for`
   for rate limits only when the secret is valid, sends `Cache-Control: private, no-store` on every answer, and
@@ -130,7 +130,7 @@ first-party (Safari blocks cookies between two sites) and nothing about the API'
 
 1. Make one long random secret per pair: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 2. Vercel project → Settings → Environment Variables: `API_ORIGIN` = the Render API URL (no trailing slash) and
-   `ORIGIN_SECRET` = the secret. Check the project's **Root Directory** is `frontend` (where `vercel.json` lives).
+   `ORIGIN_SECRET` = the secret. Check the project's **Root Directory** is `frontend` (where `vercel.ts` lives).
 3. Render service → Environment: `ORIGIN_SECRET` = the same secret. Keep `CORS_ORIGINS` = the site's URL (it is
    also the Origin check), and `CORS_ORIGIN_REGEX` if preview deploys should be able to write.
 4. The n8n automations and anything else that calls the API directly must now send `x-origin-secret`, or call

@@ -1,6 +1,6 @@
 """The API's front door: it is reached through the site's own address (a Vercel external rewrite /api/* -> Render).
 
-1. Origin secret. Vercel sets x-origin-secret on every proxied request (vercel.json, from ORIGIN_SECRET). With
+1. Origin secret. Vercel sets x-origin-secret on every proxied request (frontend/vercel.ts, from ORIGIN_SECRET). With
    ORIGIN_SECRET set here, anything without it gets 404, so the onrender.com address is closed to the world, except
    the routes that are called directly on purpose: /ping, /ping/db and /health (cron-job.org, uptime checks),
    /jobs/tick (its own TICK_SECRET) and the provider webhooks (their own signatures). Unset: no gate (local work).

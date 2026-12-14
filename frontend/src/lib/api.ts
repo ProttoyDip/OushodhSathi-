@@ -7,7 +7,7 @@ import { familyKey } from "./familyKey";
 import { shrinkPhoto } from "./shrinkPhoto";
 
 // The browser talks to the API through the site's own address, so the session cookie is first-party and Safari
-// keeps it. On Vercel, frontend/vercel.json routes /api/* to the Render API (API_ORIGIN) and adds the origin
+// keeps it. On Vercel, frontend/vercel.ts routes /api/* to the Render API (API_ORIGIN) and adds the origin
 // secret; locally next.config.ts rewrites /api/* to NEXT_PUBLIC_API_URL.
 export const API_URL = "/api";
 

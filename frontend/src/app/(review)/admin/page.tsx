@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Copy, ExternalLink, LogOut, RotateCcw, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Copy, ExternalLink, LogOut, RotateCcw, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -113,6 +113,7 @@ function SignIn() {
 
 function Panel() {
   const t = useTranslations("admin");
+  const tl = useTranslations("library");
   const [rows, setRows] = useState<ReviewerAccount[]>([]);
   const [invite, setInvite] = useState<{ name: string; url: string } | null>(null);
   const [error, setError] = useState(false);
@@ -150,6 +151,9 @@ function Panel() {
       <Reassign onDone={() => setAuditKey((k) => k + 1)} />
       <FamilyLink onDone={() => setAuditKey((k) => k + 1)} />
       <AuditLog reloadKey={auditKey} />
+      <Link href="/library" className={cx(button, "w-fit border border-rule text-ink")}>
+        <BookOpen aria-hidden size={18} /> {tl("open")}
+      </Link>
       <EmailToday />
       <Later />
       {error && <p role="alert" className="text-red">{t("error")}</p>}

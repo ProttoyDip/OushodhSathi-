@@ -32,6 +32,8 @@ from .tables import load_rule_tables
 
 Mode = Literal["judge", "pending", "reviewed"]
 DEMO_REVIEWER = "Demo pharmacist (invented)"
+DEMO_USED_FOR = {"used_for_bn": "ডেমো লেখা, রোগীর জন্য নয়।", "used_for_en": "Demo text, not for patients.",
+                 "source_url": None}  # the team writes no medical text; a pharmacist adds the real lines
 
 # judge mode: which findings arrive already confirmed, by rule and the brands involved
 JUDGE_CONFIRMED = {
@@ -68,6 +70,11 @@ def seed_demo(store: Store, mode: Mode = "judge") -> dict:
     store.update_patient(pid, allergies=DEMO_ALLERGIES, allergies_confirmed_by=DEMO_REVIEWER,
                          allergies_confirmed_at=ts, emergency_contact_name=DEMO_CONTACT[0],
                          emergency_contact_phone=DEMO_CONTACT[1], sex=DEMO_SEX)
+    # Stage D: "What it's for" placeholders, labelled as demo text; shown only on a demo server, never over a real row
+    for g in {it.generic.strip().lower() for it in store.list_items(pid) if it.generic}:
+        if not store._all("SELECT 1 FROM generic_info WHERE generic = ?", (g,)):
+            store.generic_info_put(g, DEMO_USED_FOR, DEMO_REVIEWER, is_demo=True)
+            store.generic_info_approve(g, DEMO_REVIEWER)
     kidney_day = (date.today() - timedelta(days=DEMO_KIDNEY_DAYS_AGO)).isoformat()
     store.add_kidney_test(pid, kidney_day, DEMO_CREATININE_MG_DL, DEMO_REVIEWER, "lab_report")
     if not store.emergency_token(pid):

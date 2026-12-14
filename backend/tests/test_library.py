@@ -116,6 +116,8 @@ def test_a_photo_reaches_the_family_only_after_approval_as_webp(client):
     iid = r.json()["id"]
     assert client.get(f"/medicine-images/{iid}").status_code == 404
     assert card(client, pid, h)["image_id"] is None
+    assert client.get(f"/library/images/{iid}", headers=PHARMACIST).status_code == 200  # the team previews it
+    assert client.get(f"/library/images/{iid}", headers=h).status_code == 401  # a family cannot
 
     assert client.post(f"/library/images/{iid}/approve", headers=PHARMACIST).status_code == 200
     assert card(client, pid, h)["image_id"] == iid
@@ -140,3 +142,26 @@ def test_frequency_is_kept_as_written(client):
 def test_extraction_reads_frequency_from_prescriptions():
     assert "frequency" in agent.ExtractedItem.model_fields
     assert '"frequency"' in prompts.load("extract_strip")
+
+
+def test_photos_go_to_private_supabase_storage_when_configured(client, monkeypatch):
+    from app import library
+    monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-key")
+    kept: dict = {}
+
+    class R:
+        def __init__(self, status_code, content=b""):
+            self.status_code, self.content = status_code, content
+
+    def post(url, content, headers, timeout):
+        kept["url"], kept["bytes"] = url, content
+        return R(200)
+
+    monkeypatch.setattr(library.httpx, "post", post)
+    monkeypatch.setattr(library.httpx, "get", lambda url, headers, timeout: R(200, kept["bytes"]))
+    iid = upload(client, image()).json()["id"]
+    assert kept["url"].startswith("https://proj.supabase.co/storage/v1/object/medicine-images/")
+    client.post(f"/library/images/{iid}/approve", headers=PHARMACIST)
+    got = client.get(f"/medicine-images/{iid}")  # served through the API: the bucket stays private
+    assert got.status_code == 200 and got.content == kept["bytes"]

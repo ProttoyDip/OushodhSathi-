@@ -122,6 +122,8 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | `CORS_ORIGIN_REGEX` | unset | optional, e.g. preview deploy URLs |
 | `OUSHODH_DB` | unset | optional SQLite path (default backend/oushodh.db); with DEMO_MODE=false the API refuses to start without DATABASE_URL unless this names a SQLite file on purpose (local work only) |
 | `DATABASE_URL` | unset | Postgres instead of SQLite, e.g. the Supabase session pooler (see docs/DEPLOY.md) |
+| `SUPABASE_URL` | unset | optional: keep approved pack photos in Supabase Storage (private bucket "medicine-images") |
+| `SUPABASE_SERVICE_ROLE_KEY` (secret) | unset | server only, never in the frontend; without both, photos (WebP, 200 KB max) stay in the database |
 | `SCAN_LIMIT_PER_IP` | `10` | photo scans per IP per hour |
 | `SCAN_LIMIT_GLOBAL` | `200` | photo scans per day, all visitors |
 | `PATIENT_LIMIT_PER_IP` | `5` | new households per IP per hour |

@@ -1,14 +1,17 @@
 "use client";
 
-import { CalendarClock, CircleHelp, ExternalLink, Globe, Pill, ScanEye, Stethoscope } from "lucide-react";
+import { CalendarClock, CircleHelp, ExternalLink, Globe, ImageOff, Pill, Repeat, ScanEye, Stethoscope } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { API_URL } from "@/lib/api";
 import { cx, expiry, genericName, num } from "@/lib/format";
 import type { MedicineItem } from "@/lib/types";
 
 type StripItem = Pick<
   MedicineItem,
   "brand" | "strength" | "expiry" | "prescriber" | "confidence" | "generic" | "match_method" | "match_source"
+  | "frequency" | "image_id" | "used_for_bn" | "used_for_en" | "used_for_source"
 > & { second_read?: MedicineItem["second_read"]; thumbnail?: string | null; needs_review?: boolean; confirmed?: boolean; aware_group?: MedicineItem["aware_group"]; drug_class?: string | null };
 
 const LOW = 0.75;
@@ -26,6 +29,7 @@ export function StripCard({
   highlight,
   titleAs: Title = "h3",
   reveal = false,
+  askHref,
 }: {
   item: StripItem;
   children?: ReactNode;
@@ -37,6 +41,9 @@ export function StripCard({
   titleAs?: "h2" | "h3" | "p";
   /** the pharmacist's lens (landing hero): the same card showing what is inside: generic as the title, class in the chip */
   reveal?: boolean;
+  /** The family's medicine card (Stage D): photo or "No photo yet", generic in both languages, frequency as
+   * written, and "What it's for" (only pharmacist-approved text; otherwise a link here to ask the pharmacist). */
+  askHref?: string;
 }) {
   const t = useTranslations("strip");
   const locale = useLocale();
@@ -49,6 +56,11 @@ export function StripCard({
   const needsCheck = !item.confirmed && (low || web || unknown || secondStrength || secondExpiry);
   const compact = density === "compact";
   const pct = Math.round(item.confidence * 100);
+  const card = askHref !== undefined;
+  // the family's own photo (browser only) first, then an approved library photo
+  const photo = item.thumbnail ?? (card && item.image_id ? `${API_URL}/medicine-images/${item.image_id}` : null);
+  const otherLocale = locale === "bn" ? "en" : "bn";
+  const usedFor = locale === "bn" ? (item.used_for_bn ?? item.used_for_en) : (item.used_for_en ?? item.used_for_bn);
 
   return (
     <article
@@ -81,13 +93,21 @@ export function StripCard({
       <div className={cx("min-w-0 flex-1", compact ? "p-3 pr-5" : "p-4 pr-6")}>
         {/* the photo floats so the ingredient chip can drop below it when the column is narrow */}
         <div className="flow-root">
-          {item.thumbnail && (
-            // eslint-disable-next-line @next/next/no-img-element -- short-lived data URL, never stored
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a short-lived data URL or a small approved WebP
             <img
-              src={item.thumbnail}
-              alt={t("photo", { brand: item.brand })}
+              src={photo}
+              alt={item.thumbnail ? t("photo", { brand: item.brand }) : t("libraryPhoto", { brand: item.brand })}
               className={cx("float-right ml-3 mb-2 rounded-md border border-rule object-cover", compact ? "h-12 w-12" : "h-16 w-16")}
             />
+          ) : card && (
+            <div className={cx(
+              "float-right ml-3 mb-2 flex flex-col items-center justify-center gap-0.5 rounded-md border border-dashed border-rule bg-paper-sunk p-1 text-center text-[13px] leading-tight text-ink-faint",
+              compact ? "h-14 w-16" : "h-16 w-20",
+            )}>
+              <ImageOff aria-hidden size={18} className="shrink-0" />
+              {t("noPhoto")}
+            </div>
           )}
           <div className="min-w-0">
             <Title className={cx("flex flex-wrap items-baseline gap-x-2 font-semibold leading-tight", compact ? "text-lg" : "text-[22px]")}>
@@ -113,7 +133,11 @@ export function StripCard({
                 >
                   {reveal ? (item.drug_class ?? genericName(item.generic, locale)) : genericName(item.generic, locale)}
                 </span>
-              ) : (
+              ) : null}
+              {card && item.generic && genericName(item.generic, otherLocale) !== genericName(item.generic, locale) && (
+                <span lang={otherLocale} className="ml-2 text-[15px] text-ink-soft">{genericName(item.generic, otherLocale)}</span>
+              )}
+              {item.generic ? null : (
                 <span className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-2xl border border-rule px-3 py-1 text-[15px] leading-snug text-ink-soft">
                   <CircleHelp aria-hidden size={16} className="shrink-0" /> {t("unknownGeneric")}
                 </span>
@@ -146,7 +170,35 @@ export function StripCard({
               <dd className="min-w-0 break-words leading-snug">{item.prescriber}</dd>
             </div>
           )}
+          {card && item.frequency && (
+            <div className="flex basis-full flex-wrap items-center gap-x-1.5">
+              <Repeat aria-hidden size={16} className="shrink-0" />
+              <dt>{t("frequency")}:</dt>
+              <dd className="tabular font-semibold text-ink">{item.frequency}</dd>
+            </div>
+          )}
         </dl>
+
+        {card && (
+          <div className="mt-3 rounded-md border border-rule bg-paper p-3">
+            <p className="text-sm font-semibold text-ink-soft">{t("usedFor")}</p>
+            {usedFor ? (
+              <>
+                <p className="mt-1 text-base leading-snug text-ink">{usedFor}</p>
+                {item.used_for_source && (
+                  <a href={item.used_for_source} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm text-ink-soft underline">
+                    {t("source")}: {safeHost(item.used_for_source)} <ExternalLink aria-hidden size={13} />
+                  </a>
+                )}
+              </>
+            ) : (
+              <p className="mt-1 text-base leading-snug text-ink-soft">
+                {t("usedForPending")}{" "}
+                <Link href={askHref} className="inline-flex min-h-8 items-center font-medium text-neel underline">{t("askPharmacist")}</Link>
+              </p>
+            )}
+          </div>
+        )}
 
         {/* confidence */}
         <div className="mt-3 flex items-center gap-3">

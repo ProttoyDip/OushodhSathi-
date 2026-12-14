@@ -43,6 +43,7 @@ class ExtractedItem(BaseModel):
     expiry: str | None = None
     source: Literal["strip", "box", "prescription"] = "strip"
     prescriber: str | None = None
+    frequency: str = ""  # as written on a prescription, never converted
     confidence: float = Field(ge=0, le=1)
 
     @field_validator("expiry", mode="before")
@@ -290,7 +291,8 @@ async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
             seen[dedupe] = ScannedItem(
                 item=MedicineItemIn(brand=x.brand, strength=x.strength or None, form=x.form or None,
                                     expiry=x.expiry, prescriber=x.prescriber, source=x.source,
-                                    confidence=x.confidence),
+                                    confidence=x.confidence,
+                                    frequency=(x.frequency.strip()[:40] or None) if x.source == "prescription" else None),
                 match=match, thumbnail=thumb if x.source in ("strip", "box") else None,
             )
     outcome.items = list(seen.values())

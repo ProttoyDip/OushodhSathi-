@@ -37,6 +37,7 @@ The safety rules that every feature follows are in [`AGENTS.md`](../AGENTS.md):
 | Feature | What it does | Where | Code | Status |
 | --- | --- | --- | --- | --- |
 | Scan strips, boxes, prescriptions | Up to 12 photos at once; a vision model reads brand, strength, expiry, prescriber and its own confidence. | `/p/{id}/scan` | `backend/app/agent.py` (Pydantic-AI agent), `backend/app/llm_router.py` | live |
+| Medicine cards | One card per medicine after a scan: brand, generic in Bangla and English, strength, frequency as written on the prescription, pack photo (the family's own, kept in the browser only; else an approved library photo; else "No photo yet"), and "What it's for" only once a pharmacist approved it, otherwise "Your pharmacist will add this" with a link to ask. Reads under 0.75 stay "Please check". | `/p/{id}/confirm` | `frontend/src/components/StripCard.tsx` (`askHref`), `GET /patients/{id}/items` | live |
 | Photo-quality warning | Flags a photo as blurry, glare, too dark or too small before it is sent, using image statistics in the browser (no model; the photo does not leave the phone for this). Warns only, never blocks. | `/p/{id}/scan` | `frontend/src/lib/photoQuality.ts` | live |
 | OCR second reader | A dedicated OCR model (NVIDIA `nemotron-ocr-v2`, PaddleOCR fallback) re-reads each photo; if the strength or expiry it sees disagrees with the vision model's reading, the item is marked "please check" with what it saw. Never changes a reading or creates a finding. | confirm screen | `backend/app/ocr_check.py` | live with an NVIDIA key |
 | Brand → generic | Exact match, then strict fuzzy (ratio ≥ 88), over the 30 curated brands and the 13,622 brands of the national *Medicinal Products in Bangladesh* dataset (curated rows win); Bangla-script names match through a spelling table; a cut-off fragment is never guessed. See [`DATA.md`](DATA.md). | automatic | `backend/app/brands.py` | live |
@@ -114,6 +115,7 @@ Full setup guide: [`CHECKINS.md`](CHECKINS.md).
 | Feature | What it does | Where | Status |
 | --- | --- | --- | --- |
 | Reviewer invites | Create, revoke and re-issue personal reviewer invite links. | `/admin` (admin token) | live |
+| Medicine library | Pharmacists and the admin upload pack photos (PNG/JPEG/WebP, 200 KB max, stored as WebP) and write "What it's for" with a source; text is approved by a pharmacist only, photos by a pharmacist or the admin; every change is audited; nothing is scraped. | `/library` | live |
 | Lost family link | Re-issue a household's private link. | `/admin` | live |
 | Emails | "Results ready" once a batch is reviewed, and the weekly report, for families who opted in (Resend); never notes or the family key. | automatic, `POST /admin/notify/weekly` | live with a key |
 | Scheduled jobs | GitHub Actions: weekly email, keep-awake pings (backup to cron-job.org; see docs/KEEP_AWAKE.md), and the check-in cron (off until a provider is live). | `.github/workflows/` | live |

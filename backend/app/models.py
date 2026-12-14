@@ -94,6 +94,7 @@ class MedicineItemIn(BaseModel):
     doses_per_day: float | None = None
     per_dose: int = Field(default=1, ge=1, le=10)  # tablets each time
     prescriber_kind: PrescriberKind = "unknown"
+    frequency: str | None = Field(default=None, max_length=40)  # as written on the prescription, e.g. "1+0+1"
 
 
 class MedicineItemPatch(BaseModel):
@@ -142,6 +143,11 @@ class MedicineItem(MedicineItemIn):
     ramadan_slots: list[Literal["sehri", "iftar"]] = []
     # the OCR second reader: {"strength": agree|disagree|unknown, "expiry": ..., "model", "seen_*"}
     second_read: dict | None = None
+    # the medicine card (Stage D), filled per request from approved library rows only, never stored on the item
+    image_id: int | None = None
+    used_for_bn: str | None = None
+    used_for_en: str | None = None
+    used_for_source: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

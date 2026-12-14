@@ -98,6 +98,14 @@ export interface MedicineItem {
   set_aside?: boolean;
   schedule_approved_by?: string | null;
   schedule_approved_at?: string | null;
+  /** Stage D card: how often, copied as written on the prescription (never converted). */
+  frequency?: string | null;
+  /** An approved pack photo from the team's library (served at /api/medicine-images/{id}). */
+  image_id?: number | null;
+  /** "What it's for": present only once a pharmacist has approved it. */
+  used_for_bn?: string | null;
+  used_for_en?: string | null;
+  used_for_source?: string | null;
 }
 
 export interface Flag {

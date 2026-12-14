@@ -16,7 +16,7 @@ _BLANK = ["NVIDIA_API_KEY", "OPENROUTER_API_KEY", "NARAROUTER_BASE_URL", "EXPLAB
           "VISION_PROVIDERS",
           # main.py loads backend/.env: never let a real mailbox send during tests
           "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "NOTIFY_FROM", "EMAIL_DAILY_CAP",
-          "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER"]
+          "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
 
 
 @pytest.fixture(autouse=True)

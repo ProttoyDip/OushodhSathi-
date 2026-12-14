@@ -116,7 +116,7 @@ CONFIG_GROUPS = [
     ("Daily check-in call", ("CALL_PROVIDER", "PUBLIC_API_URL", "PHONE_ENCRYPTION_KEY", "AZURE_SPEECH_")),
     ("Daily WhatsApp check-in", ("WHATSAPP_",)),
     ("Sathi (in-app helper)", ("SATHI_", "EMBEDDINGS_", "HELP_")),
-    ("Web, database and rate limits", ("CORS_", "OUSHODH_DB", "DATABASE_URL", "SCAN_LIMIT", "PATIENT_LIMIT", "WRITE_LIMIT", "SATHI_LIMIT")),
+    ("Web, database and rate limits", ("CORS_", "OUSHODH_DB", "DATABASE_URL", "SUPABASE_", "SCAN_LIMIT", "PATIENT_LIMIT", "WRITE_LIMIT", "SATHI_LIMIT")),
 ]
 # Fixed how-to text placed under a settings table.
 SECTION_NOTES = {"Notifications": [

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Check, CircleCheck, Cpu, ExternalLink, FileText, History, LogOut, NotebookPen, Pill, Stethoscope, Undo2, X,
+  BookOpen, Check, CircleCheck, Cpu, ExternalLink, FileText, History, LogOut, NotebookPen, Pill, Stethoscope, Undo2, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -65,6 +65,7 @@ export function Workspace({ role }: { role: Role }) {
 
 function Dashboard({ role, session, onSignOut }: { role: Role; session: Session; onSignOut: () => void }) {
   const t = useTranslations("review");
+  const tl = useTranslations("library");
   const queue = useApi<ReviewQueue>(() => api.queue(session.token), [session.token], 20000);
   const health = useApi(() => api.health(), []);
   const [sev, setSev] = useState<"all" | "red" | "amber">("all");
@@ -235,6 +236,11 @@ function Dashboard({ role, session, onSignOut }: { role: Role; session: Session;
           <Link href="/models?from=/review" title={t("dash.models")} aria-label={t("dash.models")} className="hidden h-10 sm:inline-flex min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-chip border border-rule px-2.5 text-sm font-medium text-ink-soft hover:text-ink">
             <Cpu aria-hidden size={16} /> <span className="hidden 2xl:inline">{t("dash.models")}</span>
           </Link>
+          {role === "pharmacist" && (
+            <Link href="/library" title={tl("open")} aria-label={tl("open")} className="hidden h-10 sm:inline-flex min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-chip border border-rule px-2.5 text-sm font-medium text-ink-soft hover:text-ink">
+              <BookOpen aria-hidden size={16} /> <span className="hidden 2xl:inline">{tl("open")}</span>
+            </Link>
+          )}
           <ThemeToggle className="h-10 w-10" />
           <LangToggle className="h-10" />
           <button type="button" onClick={onSignOut} title={session.name} aria-label={t("dash.signOut")} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-chip border border-rule px-3 text-sm font-medium text-ink-soft hover:text-ink">

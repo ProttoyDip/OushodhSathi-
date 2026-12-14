@@ -49,7 +49,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts, admin, edge, jobs  # noqa: E402
+from . import accounts, admin, edge, jobs, library  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -411,7 +411,14 @@ def get_patient(pid: int, store: Store = Depends(get_store)) -> dict:
 @app.get("/patients/{pid}/items", response_model=list[MedicineItem], dependencies=[Depends(family_access)])
 def list_items(pid: int, store: Store = Depends(get_store)):
     _patient_or_404(store, pid)
-    return store.list_items(pid)
+    demo = demo_mode()
+    items = store.list_items(pid)
+    for it in items:  # Stage D: only approved library text and photos ever reach a family
+        info = store.generic_info_shown(it.generic.strip().lower(), demo) if it.generic else None
+        if info:
+            it.used_for_bn, it.used_for_en, it.used_for_source = info["used_for_bn"], info["used_for_en"], info["source_url"]
+        it.image_id = store.approved_image_for(it.brand)
+    return items
 
 
 @app.post("/patients/{pid}/items", response_model=MedicineItem, status_code=201,
@@ -2146,6 +2153,7 @@ async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) 
 # ---- accounts and families (Prompt 20, Stage B; app/accounts.py) ----------------------------------
 app.include_router(accounts.make_router(get_store, limit_auth, limit_writes, demo_mode))
 app.include_router(admin.make_router(get_store, require_admin, limit_auth))
+app.include_router(library.make_router(get_store, _reviewer_from, limit_writes))
 
 
 # ---- keep the free server awake and run due work on a schedule (Prompt 21; docs/KEEP_AWAKE.md) -----------

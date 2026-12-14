@@ -145,7 +145,7 @@ function Confirm() {
           <ul className="mt-6 grid gap-4 md:grid-cols-2">
             {open.map((item, i) => (
               <li key={item.id} style={{ animation: `assemble 240ms var(--ease-out-quint) ${i * 110}ms both` }}>
-                <StripCard item={{ ...item, thumbnail: thumbs[item.id] }}>
+                <StripCard item={{ ...item, thumbnail: thumbs[item.id] }} askHref={`/p/${pid}/questions`}>
                   {editing === item.id ? (
                     <EditForm
                       pid={pid}
@@ -188,7 +188,7 @@ function Confirm() {
             <ul className="mt-3 grid gap-3 md:grid-cols-2">
               {done.map((item) => (
                 <li key={item.id} style={{ animation: "settle 220ms var(--ease-out-quint) both" }}>
-                  <StripCard item={{ ...item, thumbnail: thumbs[item.id] }} density="compact">
+                  <StripCard item={{ ...item, thumbnail: thumbs[item.id] }} density="compact" askHref={`/p/${pid}/questions`}>
                     {editingTimes === item.id ? (
                       <div className="grid gap-3">
                         <DoseTimes idPrefix={`times-${item.id}`} plan={plan(item)} onChange={(p) => setPlan(item, p)} />

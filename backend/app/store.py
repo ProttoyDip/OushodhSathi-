@@ -23,7 +23,7 @@ from .models import (
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
 REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
-TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue","wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -148,6 +148,15 @@ CREATE TABLE IF NOT EXISTS rate_counter (
   key TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (key, window_start)
 );
+CREATE TABLE IF NOT EXISTS generic_info (
+  generic TEXT PRIMARY KEY, used_for_bn TEXT NOT NULL, used_for_en TEXT NOT NULL, source_url TEXT,
+  written_by TEXT NOT NULL, written_at TEXT NOT NULL, approved_by TEXT, approved_at TEXT, review_by TEXT,
+  is_demo INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS medicine_image (
+  id {id}, brand TEXT NOT NULL, file TEXT NOT NULL, source TEXT NOT NULL, licence TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL, approved_by TEXT, approved_at TEXT
+);
 CREATE TABLE IF NOT EXISTS email_queue (
   id {id}, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
 );
@@ -203,6 +212,7 @@ ADDED_COLUMNS = {
         "ramadan_slots": "TEXT NOT NULL DEFAULT '[]'",  # sehri / iftar, set only by a reviewer
         "prescriber_kind": "TEXT NOT NULL DEFAULT 'unknown'",  # doctor | village_doctor | drug_shop | self | unknown
         "second_read": "TEXT",  # JSON: the OCR second reader's verdict on strength and expiry (app/ocr_check.py)
+        "frequency": "TEXT",    # as written on the prescription, e.g. "1+0+1" (Stage D)
     },
     "flags": {"opened_at": "TEXT", "reviewer_id": "{ref}", "checklist": "TEXT NOT NULL DEFAULT '[]'"},  # opened_at: review-time evidence
     "reviews": {"seconds": "{real}", "reviewer_id": "{ref}", "checklist": "TEXT NOT NULL DEFAULT '[]'"},  # seconds: opened -> decided
@@ -382,6 +392,56 @@ class Store:
 
     def email_queue_count(self) -> int:
         return self._all("SELECT COUNT(*) AS n FROM email_queue")[0]["n"]
+
+    # ---- medicine cards: "What it's for" and pack photos (Stage D) -------
+    def generic_info_put(self, generic: str, fields: dict, by: str, is_demo: bool = False) -> None:
+        """Writes or rewrites the text; any change takes the approval away until a pharmacist approves again."""
+        self._exec(
+            "INSERT INTO generic_info (generic, used_for_bn, used_for_en, source_url, review_by, written_by, written_at,"
+            " is_demo) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (generic) DO UPDATE SET used_for_bn = excluded.used_for_bn,"
+            " used_for_en = excluded.used_for_en, source_url = excluded.source_url, review_by = excluded.review_by,"
+            " written_by = excluded.written_by, written_at = excluded.written_at, is_demo = excluded.is_demo,"
+            " approved_by = NULL, approved_at = NULL",
+            (generic, fields["used_for_bn"], fields["used_for_en"], fields.get("source_url"), fields.get("review_by"),
+             by, now(), int(is_demo)))
+
+    def generic_info_approve(self, generic: str, by: str) -> bool:
+        """A year until the next review unless the writer set a date."""
+        next_review = (datetime.now(timezone.utc) + timedelta(days=365)).date().isoformat()
+        return self._exec("UPDATE generic_info SET approved_by = ?, approved_at = ?, review_by = COALESCE(review_by, ?)"
+                          " WHERE generic = ?", (by, now(), next_review, generic)) > 0
+
+    def generic_info_shown(self, generic: str, demo: bool) -> dict | None:
+        """Only approved text, not past its review date; demo placeholders only on a demo server."""
+        rows = self._all("SELECT * FROM generic_info WHERE generic = ? AND approved_by IS NOT NULL", (generic,))
+        if not rows:
+            return None
+        r = rows[0]
+        if (r["is_demo"] and not demo) or (r["review_by"] and r["review_by"] < datetime.now(timezone.utc).date().isoformat()):
+            return None
+        return r
+
+    def image_add(self, brand: str, file: str, source: str, licence: str, by: str) -> int:
+        return self._insert("INSERT INTO medicine_image (brand, file, source, licence, uploaded_by, uploaded_at)"
+                            " VALUES (?, ?, ?, ?, ?, ?)", (brand, file, source, licence, by, now()))
+
+    def image_approve(self, iid: int, by: str) -> bool:
+        return self._exec("UPDATE medicine_image SET approved_by = ?, approved_at = ? WHERE id = ?", (by, now(), iid)) > 0
+
+    def image_get(self, iid: int) -> dict | None:
+        rows = self._all("SELECT * FROM medicine_image WHERE id = ?", (iid,))
+        return rows[0] if rows else None
+
+    def approved_image_for(self, brand: str) -> int | None:
+        rows = self._all("SELECT id FROM medicine_image WHERE LOWER(brand) = ? AND approved_by IS NOT NULL"
+                         " ORDER BY approved_at DESC, id DESC LIMIT 1", (brand.strip().lower(),))
+        return rows[0]["id"] if rows else None
+
+    def library(self) -> dict:
+        """Everything, approved or not, for the team's library page (no image bytes)."""
+        return {"generic_info": self._all("SELECT * FROM generic_info ORDER BY generic"),
+                "images": self._all("SELECT id, brand, source, licence, uploaded_by, uploaded_at, approved_by, approved_at"
+                                    " FROM medicine_image ORDER BY id DESC")}
 
     # ---- patients -------------------------------------------------------
     def _patient(self, r: dict) -> Patient:

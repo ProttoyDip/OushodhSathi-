@@ -32,3 +32,17 @@ def test_a_vercel_build_without_api_origin_or_origin_secret_fails():
     ok = _load_next_config({"VERCEL": "1", "API_ORIGIN": "https://api.example.org", "ORIGIN_SECRET": "s"})
     assert ok.returncode == 0 and "loaded" in ok.stdout
     assert _load_next_config({}).returncode == 0  # local work needs neither
+
+
+@pytest.mark.skipif(not shutil.which("node") or not (FRONTEND / "node_modules").exists(), reason="needs node + npm install")
+def test_the_compiled_config_uses_routes_only_because_vercel_refuses_transforms_beside_rewrites_or_headers():
+    js = "import('./vercel.ts').then(m => console.log(JSON.stringify(m.config)))"
+    r = subprocess.run(["node", "-e", js], cwd=FRONTEND, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    import json
+    cfg = json.loads(r.stdout)
+    assert set(cfg) == {"routes"}  # Vercel: "Transforms require the routes format ... not alongside rewrites or headers"
+    (api,) = [x for x in cfg["routes"] if "api" in x["src"]]
+    assert api["dest"] == "$API_ORIGIN/$1" and api["env"] == ["API_ORIGIN"]
+    assert api["transforms"][0]["target"]["key"] == "x-origin-secret" and api["transforms"][0]["args"] == "$ORIGIN_SECRET"
+    assert api["headers"]["x-vercel-enable-rewrite-caching"] == "0"

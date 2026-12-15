@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Download, KeyRound, Mail, Trash2, UserRound } from "lucide-react";
+import { BellOff, Check, Download, KeyRound, Mail, Trash2, UserRound } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { CallSettingsCard } from "@/components/calls/CallSettingsCard";
 import { PushCard } from "@/components/PushCard";
@@ -10,7 +10,7 @@ import { buttonStyles, FamilyHeader, familyWidth } from "@/components/Chrome";
 import { ErrorState, Skeleton } from "@/components/States";
 import { api } from "@/lib/api";
 import { forgetFamilyKey, rememberFamilyKey } from "@/lib/familyKey";
-import { cx } from "@/lib/format";
+import { cx, num } from "@/lib/format";
 import { reveal } from "@/lib/reveal";
 import { useApi } from "@/lib/useApi";
 
@@ -42,6 +42,7 @@ export default function SettingsPage() {
             <EmailCard pid={pid} email={patient.data.family_email ?? ""} optIn={!!patient.data.email_opt_in} />
             <SexCard pid={pid} sex={patient.data.sex ?? null} />
             <PushCard pid={pid} />
+            <MissedCard pid={pid} hasEmail={!!patient.data.family_email} />
             <CallSettingsCard pid={pid} />
             <LinkCard pid={pid} />
             <ExportCard pid={pid} />
@@ -94,6 +95,73 @@ function EmailCard({ pid, email: initial, optIn: initialOptIn }: { pid: number; 
         <span>{t("optIn")}</span>
       </label>
       <button type="button" disabled={!ok || state === "busy"} onClick={save} className={buttonStyles.secondary}>
+        {state === "saved" ? <><Check aria-hidden size={18} /> {t("saved")}</> : t("save")}
+      </button>
+      {state === "error" && <p role="alert" className="text-red">{t("error")}</p>}
+    </Card>
+  );
+}
+
+const TELEGRAM_CHAT = /^-?\d{5,20}$/;
+
+/** Missed-dose alerts (Stage F): the app feed and push always; WhatsApp, Telegram and email only if turned on. */
+function MissedCard({ pid, hasEmail }: { pid: number; hasEmail: boolean }) {
+  const t = useTranslations("settings.missed");
+  const locale = useLocale();
+  const alerts = useApi(() => api.missedAlerts(pid), [pid]);
+  const [form, setForm] = useState<{ whatsapp: boolean; email: boolean; chat: string } | null>(null);
+  const [state, setState] = useState<"idle" | "busy" | "saved" | "error">("idle");
+  useEffect(() => {
+    if (alerts.data) setForm({ whatsapp: alerts.data.whatsapp, email: alerts.data.email, chat: alerts.data.telegram_chat ?? "" });
+  }, [alerts.data]);
+  if (!alerts.data || !form) return null;
+  const a = alerts.data;
+  const chatOk = !form.chat.trim() || TELEGRAM_CHAT.test(form.chat.trim());
+  const set = (patch: Partial<typeof form>) => { setForm({ ...form, ...patch }); setState("idle"); };
+
+  async function save() {
+    if (!form) return;
+    setState("busy");
+    try {
+      await api.patchPatient(pid, { missed_whatsapp: form.whatsapp, missed_email: form.email && hasEmail,
+        missed_telegram_chat: form.chat.trim() || null });
+      setState("saved");
+    } catch {
+      setState("error");
+    }
+  }
+
+  const box = "mt-0.5 h-6 w-6 shrink-0 accent-[var(--neel)]";
+  return (
+    <Card Icon={BellOff} title={t("title")}>
+      <p>{t("intro", { grace: num(a.grace_min, locale) })}</p>
+      <label className="flex min-h-12 cursor-pointer items-start gap-3 text-ink">
+        <input type="checkbox" className={box} checked={form.whatsapp} disabled={!a.whatsapp_ready}
+          onChange={(e) => set({ whatsapp: e.target.checked })} />
+        <span>
+          {t("whatsapp")}
+          <span className="block text-sm text-ink-soft">
+            {a.whatsapp_ready ? t("whatsappEstimate", { n: num(a.whatsapp_estimate.max_per_month, locale), usd: a.whatsapp_estimate.usd.toFixed(2) })
+              : t("whatsappOff")}
+          </span>
+        </span>
+      </label>
+      <label className="flex min-h-12 cursor-pointer items-start gap-3 text-ink">
+        <input type="checkbox" className={box} checked={form.email && hasEmail} disabled={!hasEmail}
+          onChange={(e) => set({ email: e.target.checked })} />
+        <span>
+          {t("email")}
+          {!hasEmail && <span className="block text-sm text-ink-soft">{t("emailNeeds")}</span>}
+        </span>
+      </label>
+      <label className="grid gap-1 text-ink">
+        <span>{t("telegram")}</span>
+        <input inputMode="numeric" maxLength={21} value={form.chat} aria-invalid={!chatOk}
+          onChange={(e) => set({ chat: e.target.value })}
+          className="block h-12 w-full rounded-md border border-rule-strong bg-paper-raised px-3 text-lg text-ink" />
+        <span className="text-sm text-ink-soft">{a.telegram_ready ? t("telegramHelp") : t("telegramOff")}</span>
+      </label>
+      <button type="button" disabled={!chatOk || state === "busy"} onClick={save} className={buttonStyles.secondary}>
         {state === "saved" ? <><Check aria-hidden size={18} /> {t("saved")}</> : t("save")}
       </button>
       {state === "error" && <p role="alert" className="text-red">{t("error")}</p>}

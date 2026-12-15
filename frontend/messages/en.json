@@ -1389,7 +1389,10 @@
       "visit_done": "Doctor visit done",
       "ramadan_requested": "Ramadan plan requested",
       "ramadan_approved": "Ramadan plan approved",
-      "ramadan_ended": "Back to the usual schedule"
+      "ramadan_ended": "Back to the usual schedule",
+      "missed_morning": "Morning medicine not marked as taken",
+      "missed_noon": "Midday medicine not marked as taken",
+      "missed_night": "Evening medicine not marked as taken"
     }
   },
   "digest": {
@@ -1449,6 +1452,21 @@
       "male": "Male",
       "saved": "Saved",
       "error": "Could not save. Try again."
+    },
+    "missed": {
+      "title": "When a dose is not marked",
+      "intro": "If a medicine is still not marked as taken {grace} minutes after the time the pharmacist set, a note appears in the app, and on this phone if reminders are on. It never names the medicine. From 10 pm to 7 am it shows only in the app.",
+      "whatsapp": "Tell us on WhatsApp (the check-in number)",
+      "whatsappEstimate": "At most {n} messages a month, about ${usd}.",
+      "whatsappOff": "WhatsApp is not set up on this server.",
+      "email": "A summary by email the next morning",
+      "emailNeeds": "Add an email address above first.",
+      "telegram": "Telegram chat ID (optional)",
+      "telegramHelp": "Your family Telegram group's chat ID. Leave it empty to keep Telegram off.",
+      "telegramOff": "Telegram is not set up on this server.",
+      "save": "Save",
+      "saved": "Saved",
+      "error": "Could not save. Please try again."
     }
   },
   "admin": {

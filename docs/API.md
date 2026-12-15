@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-101 endpoints.
+103 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -73,6 +73,8 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/patients/{pid}/doses` | family link | The family ticks a dose as taken or not taken. |
 | `GET` | `/patients/{pid}/doses` | family link | The family's own ticks. |
 | `GET` | `/patients/{pid}/adherence` | reviewer | Reviewer only: 14-day adherence per medicine with 95% Wilson intervals. |
+| `GET` | `/patients/{pid}/missed-alerts` | family link | The family's missed-dose channels and the WhatsApp ceiling for its plan. |
+| `POST` | `/patients/{pid}/missed-grace` | reviewer | The pharmacist decides how long after a dose time a slot counts as missed for this household. |
 | `GET` | `/patients/{pid}/start-notes` | reviewer | Possible omissions (START v3), for the doctor. |
 | `GET` | `/patients/{pid}/calls/settings` | family link |  |
 | `PUT` | `/patients/{pid}/calls/settings` | family link | The family turns on the daily call (with consent) or changes its time. |

@@ -111,6 +111,13 @@ async function request<T>(path: string, init: RequestInit & { token?: string; pi
 
 const json = (body: unknown) => JSON.stringify(body);
 
+/** The family's missed-dose channels (Stage F). Never percentages. */
+export type MissedAlerts = {
+  grace_min: number; whatsapp: boolean; email: boolean; telegram_chat: string | null;
+  whatsapp_ready: boolean; telegram_ready: boolean;
+  whatsapp_estimate: { max_per_month: number; usd: number }; whatsapp_cap: number;
+};
+
 export const api = {
   health: () => request<Health>("/health"),
   evalRetrieval: () => request<{ run_at: string | null; cases: number | null; sources: Record<string, number> | null;
@@ -178,7 +185,8 @@ export const api = {
   seen: (id: number, what: "results" | "passport") =>
     request<void>(`/patients/${id}/seen`, { method: "POST", body: json({ what }), pid: id }),
   patchPatient: (id: number, body: { allergies?: string[]; emergency_contact_name?: string | null;
-    emergency_contact_phone?: string | null; visit_questions?: string[]; family_email?: string | null; email_opt_in?: boolean; sex?: "female" | "male" | null }) =>
+    emergency_contact_phone?: string | null; visit_questions?: string[]; family_email?: string | null; email_opt_in?: boolean; sex?: "female" | "male" | null;
+    missed_whatsapp?: boolean; missed_email?: boolean; missed_telegram_chat?: string | null }) =>
     request<Patient>(`/patients/${id}`, { method: "PATCH", body: json(body), pid: id }),
   emergencyToken: (id: number) => request<{ token: string | null }>(`/patients/${id}/emergency`, { pid: id }),
   enableEmergency: (id: number) => request<{ token: string }>(`/patients/${id}/emergency`, { method: "POST", pid: id }),
@@ -275,6 +283,7 @@ export const api = {
     unsubscribe: (id: number, endpoint: string) =>
       request<void>(`/patients/${id}/push`, { method: "DELETE", pid: id, body: json({ endpoint }) }),
   },
+  missedAlerts: (id: number) => request<MissedAlerts>(`/patients/${id}/missed-alerts`, { pid: id }),
   library: {
     list: () => request<{ generic_info: LibraryInfo[]; images: LibraryImage[] }>("/library"),
     putInfo: (generic: string, body: { used_for_bn: string; used_for_en: string; source_url: string; review_by?: string }) =>

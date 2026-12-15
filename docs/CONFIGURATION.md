@@ -103,6 +103,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | `WHATSAPP_VERIFY_TOKEN` (secret) | unset | any long random string; enter the same in the app's webhook settings |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | unset | only for backend/scripts/create_whatsapp_template.py |
 | `WHATSAPP_TEMPLATE` | unset | optional: approved template name (default oushodh_daily_checkin) |
+| `WHATSAPP_MISSED_TEMPLATE` | unset | optional: approved missed-dose utility template (default oushodh_missed_dose; Stage F, off until the family turns it on) |
 | `WHATSAPP_API_VERSION` | unset | optional: Graph API version (default v27.0) |
 
 ## Sathi (in-app helper)

@@ -65,6 +65,10 @@ class Patient(PatientIn):
     consent_at: datetime | None = None
     consent_version: str | None = None
     sex: Literal["female", "male"] | None = None  # needed for eGFR (CKD-EPI 2021); optional
+    missed_grace_min: int = 120
+    missed_whatsapp: bool = False
+    missed_email: bool = False
+    missed_telegram_chat: str | None = None
 
 
 class PatientPatch(BaseModel):
@@ -77,6 +81,9 @@ class PatientPatch(BaseModel):
     family_email: str | None = Field(default=None, max_length=254, pattern=EMAIL_PATTERN)
     email_opt_in: bool | None = None
     sex: Literal["female", "male"] | None = None
+    missed_whatsapp: bool | None = None  # missed-dose messages (Stage F), off until the family turns them on
+    missed_email: bool | None = None
+    missed_telegram_chat: str | None = Field(default=None, max_length=24, pattern=r"^-?\d{5,20}$")
 
 
 class MedicineItemIn(BaseModel):

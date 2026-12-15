@@ -20,6 +20,7 @@ from tests.test_clinical import TOKEN
 
 MESSAGES = Path(__file__).resolve().parents[2] / "frontend" / "messages"
 APPROVED = "2026-11-14T00:00:00+00:00"  # before every slot the tests check
+PHONE_KEY = Fernet.generate_key().decode()  # one key, so every household's number stays readable
 
 
 def setup(client, store, slots=("morning", "night")):
@@ -123,7 +124,7 @@ def _vapid(monkeypatch):
 
 
 def _whatsapp_ready(monkeypatch, store, pid):
-    monkeypatch.setenv("PHONE_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("PHONE_ENCRYPTION_KEY", PHONE_KEY)
     for k in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET"):
         monkeypatch.setenv(k, "x")
     store.set_call_schedule(pid, "19:30", "daughter", phone.encrypt("+8801711000000"), keep_phone=False)

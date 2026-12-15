@@ -195,6 +195,10 @@ ADDED_COLUMNS = {
         "sex": "TEXT",                     # female | male, for eGFR; optional
         "family_id": "{ref}",              # the account family that holds this patient (Stage B); NULL = family-key only
         "claimed_at": "TEXT",              # when an old family-key household moved into a family
+        "missed_grace_min": "INTEGER NOT NULL DEFAULT 120",  # Stage F: set by the pharmacist
+        "missed_whatsapp": "INTEGER NOT NULL DEFAULT 0",     # missed-dose channels the family turned on
+        "missed_email": "INTEGER NOT NULL DEFAULT 0",
+        "missed_telegram_chat": "TEXT",
     },
     "reviewers": {  # Prompt 22, Step 2: a reviewer is a user account; this row is their profile and checks
         "user_id": "{ref}",                # set when they accept the invite and choose a password
@@ -483,15 +487,17 @@ class Store:
         d["allergies"] = json.loads(r.get("allergies") or "[]")
         d["visit_questions"] = json.loads(r.get("visit_questions") or "[]")
         d["is_demo"] = bool(r["is_demo"])
-        d["email_opt_in"] = bool(r.get("email_opt_in"))
+        for col in ("email_opt_in", "missed_whatsapp", "missed_email"):
+            d[col] = bool(r.get(col))
         return Patient(**d)
 
     def update_patient(self, pid: int, **fields) -> Patient | None:
         for col in ("allergies", "visit_questions"):
             if col in fields:
                 fields[col] = json.dumps(fields[col], ensure_ascii=False)
-        if "email_opt_in" in fields:
-            fields["email_opt_in"] = int(bool(fields["email_opt_in"]))
+        for col in ("email_opt_in", "missed_whatsapp", "missed_email"):
+            if col in fields:
+                fields[col] = int(bool(fields[col]))
         if fields:
             sets = ", ".join(f"{k} = ?" for k in fields)
             self._exec(f"UPDATE patients SET {sets} WHERE id = ?", (*fields.values(), pid))
@@ -1006,6 +1012,12 @@ class Store:
         n = self._exec("INSERT INTO notifications (patient_id, kind, period, sent_at) VALUES (?,?,?,?) "
                        "ON CONFLICT (patient_id, kind, period) DO NOTHING", (pid, kind, period, now()))
         return n > 0
+
+    def count_notifications(self, kind_like: str, period_like: str, pid: int | None = None) -> int:
+        q, args = "SELECT COUNT(*) AS n FROM notifications WHERE kind LIKE ? AND period LIKE ?", [kind_like, period_like]
+        if pid is not None:
+            q, args = q + " AND patient_id = ?", [*args, pid]
+        return self._all(q, tuple(args))[0]["n"]
 
     # ---- cache ----------------------------------------------------------
     def cache_get(self, key: str) -> str | None:

@@ -34,7 +34,7 @@ from .voice_calls import provider as call_provider  # noqa: E402
 from .voice_calls import service as calls  # noqa: E402
 from .voice_calls import tts  # noqa: E402
 from .voice_calls.twilio import twiml as twilio_twiml  # noqa: E402
-from . import push  # noqa: E402
+from . import missed, push  # noqa: E402
 from .whatsapp_checkin import cloud as wa_cloud  # noqa: E402
 from .whatsapp_checkin import service as wa  # noqa: E402
 from . import adherence_risk, asr, llm_router, notify  # noqa: E402
@@ -1777,6 +1777,29 @@ def get_adherence(pid: int, store: Store = Depends(get_store)) -> dict:
     return adherence_summary(store, pid)
 
 
+# ---- Stage F: missed doses ------------------------------------------------------------------
+
+@app.get("/patients/{pid}/missed-alerts", dependencies=[Depends(family_access)])
+def get_missed_alerts(pid: int, store: Store = Depends(get_store)) -> dict:
+    """The family's missed-dose channels and the WhatsApp ceiling for its plan. Never percentages."""
+    return missed.settings(store, _patient_or_404(store, pid))
+
+
+class GraceIn(BaseModel):
+    minutes: int = Field(ge=missed.GRACE_RANGE[0], le=missed.GRACE_RANGE[1])
+
+
+@app.post("/patients/{pid}/missed-grace")
+def set_missed_grace(pid: int, body: GraceIn, rev: ReviewerAccount = Depends(current_reviewer),
+                     store: Store = Depends(get_store)) -> dict:
+    """The pharmacist decides how long after a dose time a slot counts as missed for this household."""
+    _own(rev, "pharmacist")
+    _patient_or_404(store, pid)
+    p = store.update_patient(pid, missed_grace_min=body.minutes)
+    store.audit(who(rev), "missed_grace", f"patient:{pid}", {"minutes": body.minutes})
+    return missed.settings(store, p)
+
+
 # ---- 12E: Bangla voice input (Whisper large-v3 via NVIDIA) --------------------------------
 
 @app.post("/sathi/transcribe", dependencies=[Depends(limit_sathi)])
@@ -2249,6 +2272,7 @@ def _due_tasks(store: Store) -> list[tuple[str, Callable[[], dict]]]:
         ("call_audio", lambda: tts.ensure_all()),
         ("calls", lambda: calls.run_due(store, call_provider(), _callback_url())),
         ("push", lambda: push.run_due(store, calls.dhaka_now())),
+        ("missed", lambda: missed.run_due(store, calls.dhaka_now())),
         ("whatsapp", lambda: wa.run_due(store, calls.dhaka_now())),
         ("weekly_email", lambda: weekly_if_due(store)),
         ("email_queue", lambda: notify.flush_queue(store)),

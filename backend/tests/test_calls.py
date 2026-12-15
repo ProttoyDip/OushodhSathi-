@@ -126,8 +126,8 @@ def test_run_due_quiet_hours_retry_and_cap(client, store, monkeypatch):
     client.put(f"/patients/{pid}/calls/settings", json=CONSENT)  # 19:30
     prov = SimulatorProvider()
     assert service.run_due(store, prov, "x", at(19, 0))["placed"] == 0            # not yet
-    assert service.run_due(store, prov, "x", at(21, 30))["skipped"] == {"quiet_hours": 1}
-    assert service.run_due(store, prov, "x", at(7, 59, "2026-11-16"))["skipped"] == {"quiet_hours": 1}
+    assert service.run_due(store, prov, "x", at(22, 30))["skipped"] == {"quiet_hours": 1}
+    assert service.run_due(store, prov, "x", at(6, 59, "2026-11-16"))["skipped"] == {"quiet_hours": 1}
 
     clock = {"now": at(19, 30)}
     monkeypatch.setattr("app.store.now", lambda: clock["now"].isoformat(timespec="seconds"))
@@ -135,12 +135,9 @@ def test_run_due_quiet_hours_retry_and_cap(client, store, monkeypatch):
     assert service.run_due(store, prov, "x", clock["now"])["placed"] == 0          # idempotent
     clock["now"] = at(19, 46)
     r = service.run_due(store, prov, "x", clock["now"])
-    assert r["marked_no_answer"] == 1 and r["retried"] == 1                         # one retry after 15 min
-    clock["now"] = at(20, 2)
-    r = service.run_due(store, prov, "x", clock["now"])
-    assert r["marked_no_answer"] == 1 and r["skipped"] == {"daily_cap": 1}
+    assert r["marked_no_answer"] == 1 and r["retried"] == 0                         # one call per slot: no retry
     statuses = [a["status"] for a in store.list_call_attempts(pid)]
-    assert statuses == ["no_answer", "no_answer"]
+    assert statuses == ["no_answer"]
 
 
 def test_run_due_endpoint_needs_a_signed_in_admin(client):
@@ -192,9 +189,9 @@ def test_bangladeshi_mobile_numbers_only(raw, ok):
 
 
 def test_call_time_window():
-    assert service.valid_call_time("08:00") and service.valid_call_time("20:45")
-    assert not service.valid_call_time("20:46") and not service.valid_call_time("07:59")
-    assert service.quiet(at(21, 0)) and service.quiet(at(7, 59)) and not service.quiet(at(8, 0))
+    assert service.valid_call_time("07:00") and service.valid_call_time("21:59")
+    assert not service.valid_call_time("22:00") and not service.valid_call_time("06:59")
+    assert service.quiet(at(22, 0)) and service.quiet(at(6, 59)) and not service.quiet(at(7, 0))
     assert service.DHAKA.utcoffset(None) == timedelta(hours=6)
 
 

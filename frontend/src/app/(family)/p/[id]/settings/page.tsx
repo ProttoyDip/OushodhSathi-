@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { CallSettingsCard } from "@/components/calls/CallSettingsCard";
+import { PushCard } from "@/components/PushCard";
 import { buttonStyles, FamilyHeader, familyWidth } from "@/components/Chrome";
 import { ErrorState, Skeleton } from "@/components/States";
 import { api } from "@/lib/api";
@@ -40,6 +41,7 @@ export default function SettingsPage() {
           <div className="mt-6 grid max-w-[640px] gap-6">
             <EmailCard pid={pid} email={patient.data.family_email ?? ""} optIn={!!patient.data.email_opt_in} />
             <SexCard pid={pid} sex={patient.data.sex ?? null} />
+            <PushCard pid={pid} />
             <CallSettingsCard pid={pid} />
             <LinkCard pid={pid} />
             <ExportCard pid={pid} />

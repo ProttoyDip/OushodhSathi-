@@ -268,6 +268,13 @@ export const api = {
 
   // admin (Prompt 22, Step 2): a signed-in admin account. ADMIN_TOKEN is sent only once, to make the first admin.
   /** Stage D: the team medicine library (admin or pharmacist; the server checks every call). */
+  push: {
+    key: () => request<{ key: string }>("/push/key"),
+    subscribe: (id: number, sub: PushSubscriptionJSON) =>
+      request<{ subscribed: boolean }>(`/patients/${id}/push`, { method: "POST", pid: id, body: json(sub) }),
+    unsubscribe: (id: number, endpoint: string) =>
+      request<void>(`/patients/${id}/push`, { method: "DELETE", pid: id, body: json({ endpoint }) }),
+  },
   library: {
     list: () => request<{ generic_info: LibraryInfo[]; images: LibraryImage[] }>("/library"),
     putInfo: (generic: string, body: { used_for_bn: string; used_for_en: string; source_url: string; review_by?: string }) =>

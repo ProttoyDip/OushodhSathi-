@@ -10,6 +10,17 @@ import type { CallAttempt, CallTurn } from "@/lib/types";
 
 const TIMEOUT_MS = 10_000; // like a real call: no key in 10 seconds counts as no answer to that question
 
+function speak(text: string): Promise<void> {
+  return new Promise((done) => {
+    if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) return done();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "bn-BD";
+    u.onend = () => done();
+    u.onerror = () => done();
+    window.speechSynthesis.speak(u);
+  });
+}
+
 /** The daily check-in call in the browser: the same prompts and keys (1 / 2 / 9) as the phone call.
  * Audio files are played when they exist in /audio/call/; the words are always on screen too. */
 export function CallSimulator({ pid }: { pid: number }) {
@@ -43,8 +54,10 @@ export function CallSimulator({ pid }: { pid: number }) {
         await new Promise<void>((done) => {
           const a = new Audio(`/audio/call/${id}.mp3`);
           a.onended = () => done();
-          a.onerror = () => { setNoAudio(true); done(); };
-          a.play().catch(() => { setNoAudio(true); done(); });
+          // no recording: the device's own Bangla voice reads the same fixed prompt, and the words stay on screen
+          const fallback = () => { setNoAudio(true); speak(turn.prompts[id]?.bn ?? "").then(done); };
+          a.onerror = fallback;
+          a.play().catch(fallback);
         });
       }
     })();

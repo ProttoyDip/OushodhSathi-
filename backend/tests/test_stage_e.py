@@ -65,7 +65,7 @@ def _twilio_env(monkeypatch):
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tw-secret")
     monkeypatch.setenv("TWILIO_FROM", "+15550001111")
     monkeypatch.setenv("PUBLIC_API_URL", "https://api.example.org")
-    monkeypatch.setenv("PUBLIC_SITE_URL", "https://site.example.org")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://site.example.org")
 
 
 def _sign(url: str, params: dict, token: str = "tw-secret") -> str:
@@ -104,10 +104,9 @@ def test_twilio_places_a_call_with_the_callback(monkeypatch):
 def test_twilio_webhook_answers_in_twiml_with_the_recorded_prompts(client, store, monkeypatch):
     _twilio_env(monkeypatch)
     pid, _ = approved_household(client)
-    aid = store._insert(
-        "INSERT INTO call_attempts (patient_id, day, attempt_no, provider, provider_call_id, status, steps, answers, seq, "
-        "created_at, updated_at) VALUES (?, '2026-11-15', 1, 'twilio', 'CA9', 'ringing', ?, '{}', 0, ?, ?)",
-        (pid, json.dumps(script.steps_for(["morning", "night"])), "2026-11-15T19:30:00+06:00", "2026-11-15T19:30:00+06:00"))
+    aid = store.add_call_attempt(pid, "2026-11-15", "2026-11-15T19:30+06:00", 1, "twilio",
+                                 script.steps_for(["morning", "night"]))
+    store.update_call_attempt(aid, provider_call_id="CA9")
     url = "http://testserver/calls/webhook/twilio"
     params = {"CallSid": "CA9", "CallStatus": "in-progress"}
     bad = client.post("/calls/webhook/twilio", data=params, headers={"X-Twilio-Signature": "nope"})
@@ -130,7 +129,7 @@ def test_the_cache_key_is_script_voice_model():
 
 
 def test_without_elevenlabs_the_recorded_file_is_used(monkeypatch):
-    monkeypatch.setenv("PUBLIC_SITE_URL", "https://site.example.org")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://site.example.org")
     assert not tts.configured()
     assert tts.audio_url("greeting") == "https://site.example.org/audio/call/greeting.mp3"
     assert tts.ensure_all() == {"configured": False}
@@ -257,9 +256,9 @@ def test_the_tick_runs_reminders_and_call_audio():
 
 def test_vapid_key_script_and_env_example_names_only():
     root = Path(__file__).resolve().parents[1]
-    assert (root / "scripts" / "vapid_keys.py").exists()
+    assert (root / "scripts" / "make_vapid_keys.py").exists()
     ex = (root / ".env.example").read_text(encoding="utf-8")
     for name in ("VAPID_PUBLIC_KEY=", "VAPID_PRIVATE_KEY=", "VAPID_SUBJECT=", "CALLS_DAILY_CAP=", "TWILIO_ACCOUNT_SID=",
-                 "TWILIO_AUTH_TOKEN=", "TWILIO_FROM=", "ELEVENLABS_API_KEY=", "ELEVENLABS_VOICE_ID=", "PUBLIC_SITE_URL="):
+                 "TWILIO_AUTH_TOKEN=", "TWILIO_FROM=", "ELEVENLABS_API_KEY=", "ELEVENLABS_VOICE_ID=", "PUBLIC_APP_URL="):
         line = next(x for x in ex.splitlines() if x.startswith(name))
-        assert line.split("=", 1)[1].strip() in ("", "20"), line
+        assert line.split("=", 1)[1].split("#")[0].strip() in ("", "20"), line  # names only, no secrets

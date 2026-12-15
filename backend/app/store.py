@@ -23,7 +23,7 @@ from .models import (
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
 REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
-TABLES = ("password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("push_subscription", "password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -159,6 +159,10 @@ CREATE TABLE IF NOT EXISTS medicine_image (
 );
 CREATE TABLE IF NOT EXISTS email_queue (
   id {id}, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subscription (
+  id {id}, patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL
 );
 """
 
@@ -380,6 +384,23 @@ class Store:
         t = int(datetime.now(timezone.utc).timestamp())
         rows = self._all("SELECT count FROM rate_counter WHERE key = ? AND window_start = ?", (key, t - t % window))
         return rows[0]["count"] if rows else 0
+
+    # ---- Web Push devices (one row per browser endpoint) ----------------
+    def push_add(self, pid: int, endpoint: str, p256dh: str, auth: str) -> None:
+        self._exec("INSERT INTO push_subscription (patient_id, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?) "
+                   "ON CONFLICT (endpoint) DO UPDATE SET patient_id = excluded.patient_id, p256dh = excluded.p256dh, "
+                   "auth = excluded.auth", (pid, endpoint, p256dh, auth, now()))
+
+    def push_remove(self, endpoint: str, pid: int | None = None) -> None:
+        if pid is None:
+            self._exec("DELETE FROM push_subscription WHERE endpoint = ?", (endpoint,))
+        else:
+            self._exec("DELETE FROM push_subscription WHERE endpoint = ? AND patient_id = ?", (endpoint, pid))
+
+    def push_subscriptions(self, pid: int | None = None) -> list[dict]:
+        if pid is None:
+            return self._all("SELECT * FROM push_subscription ORDER BY patient_id, id")
+        return self._all("SELECT * FROM push_subscription WHERE patient_id = ? ORDER BY id", (pid,))
 
     # ---- emails waiting for tomorrow's cap ------------------------------
     def email_queue_add(self, to: str, subject: str, body: str) -> None:
@@ -807,6 +828,10 @@ class Store:
             args.append(day)
         return [self._attempt(r) for r in self._all(sql + " ORDER BY id", tuple(args))]
 
+    def count_call_attempts(self, day: str) -> int:
+        """Calls on this day across all households (CALLS_DAILY_CAP)."""
+        return self._all("SELECT COUNT(*) AS n FROM call_attempts WHERE day = ?", (day,))[0]["n"]
+
     @staticmethod
     def _attempt(row: dict) -> dict:
         return {**row, "steps": json.loads(row["steps"] or "[]"), "answers": json.loads(row["answers"] or "{}")}
@@ -870,6 +895,7 @@ class Store:
             ("DELETE FROM wa_messages WHERE checkin_id IN (SELECT id FROM wa_checkins WHERE patient_id = ?)", (pid,)),
             ("DELETE FROM wa_checkins WHERE patient_id = ?", (pid,)),
             ("DELETE FROM call_schedules WHERE patient_id = ?", (pid,)),
+            ("DELETE FROM push_subscription WHERE patient_id = ?", (pid,)),
             ("DELETE FROM items WHERE patient_id = ?", (pid,)),
             ("DELETE FROM bp_readings WHERE patient_id = ?", (pid,)),
             ("DELETE FROM questions WHERE patient_id = ?", (pid,)),

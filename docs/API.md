@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-96 endpoints.
+101 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -79,6 +79,8 @@ Webhook routes check the provider's signature themselves.
 | `DELETE` | `/patients/{pid}/calls/settings` | family link | Stop the calls at any time; the number is erased at once. |
 | `POST` | `/patients/{pid}/calls/test` | family link | "Call now (test)". |
 | `GET` | `/patients/{pid}/calls/current` | family link | The simulator page: the call that is ringing or in progress now, if any. |
+| `POST` | `/patients/{pid}/push` | family link | This device gets the household's medicine-time reminders (no medicine named in them). |
+| `DELETE` | `/patients/{pid}/push` | family link |  |
 | `GET` | `/patients/{pid}/calls` | reviewer | Reviewer only: recent check-in calls and the answer rate (95% Wilson interval). |
 | `POST` | `/patients/{pid}/whatsapp/test` | family link | "Send now (test)". |
 | `GET` | `/patients/{pid}/whatsapp/current` | family link |  |
@@ -172,6 +174,9 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/questions` | reviewer |  |
 | `POST` | `/questions/{qid}/reply` | reviewer |  |
 | `GET` | `/ramadan/requests` | reviewer | Fasting reviews waiting for a pharmacist or doctor, oldest first. |
+| `GET` | `/voice/{name}` | public | ElevenLabs audio of one fixed call prompt (public: the phone provider fetches it). |
+| `GET` | `/push/key` | public | The VAPID public key the browser subscribes with; 404 when reminders are off. |
+| `POST` | `/push/taken` | public | "Mark taken" on a reminder. |
 | `GET` | `/ping` | public | Instant: no database, no AI, no files. |
 | `GET` | `/ping/db` | public | One trivial query, once a day: a free Supabase project pauses after a week without activity. |
 | `POST` | `/jobs/tick` | public | Runs all due work within ~20 s (free cron services stop waiting at 30). |

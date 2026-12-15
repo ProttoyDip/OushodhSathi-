@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Literal
 
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 import httpx
 from dotenv import load_dotenv
@@ -32,6 +32,9 @@ from .ratelimit import limit_auth, limit_new_patient, limit_sathi, limit_scan, l
 from .voice_calls import phone as phones  # noqa: E402
 from .voice_calls import provider as call_provider  # noqa: E402
 from .voice_calls import service as calls  # noqa: E402
+from .voice_calls import tts  # noqa: E402
+from .voice_calls.twilio import twiml as twilio_twiml  # noqa: E402
+from . import push  # noqa: E402
 from .whatsapp_checkin import cloud as wa_cloud  # noqa: E402
 from .whatsapp_checkin import service as wa  # noqa: E402
 from . import adherence_risk, asr, llm_router, notify  # noqa: E402
@@ -2021,8 +2024,8 @@ def calls_run_due(store: Store = Depends(get_store)) -> dict:
     return {**calls.run_due(store, call_provider(), _callback_url()), "whatsapp": wa.run_due(store, calls.dhaka_now())}
 
 
-@app.post("/calls/webhook/{name}", dependencies=[Depends(limit_writes)])
-async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store = Depends(get_store)) -> dict:
+@app.post("/calls/webhook/{name}", dependencies=[Depends(limit_writes)], response_model=None)
+async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store = Depends(get_store)) -> dict | Response:
     """Provider callbacks. Signature checked first; unknown calls are refused; `seq` (sent back in the
     callback URL) makes repeated deliveries harmless."""
     prov = call_provider()
@@ -2040,11 +2043,79 @@ async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store 
         return {"attempt_id": a["id"], "status": store.get_call_attempt(a["id"])["status"], "done": True}  # type: ignore[index]
     try:
         if a["status"] == "ringing":
-            return calls.answer(store, a)
-        return calls.press(store, a, ev.digits if ev.digits in ("1", "2", "9") else None, seq,
-                           lambda p: _notify_emergency(p, "call_emergency"))
+            turn = calls.answer(store, a)
+        else:
+            turn = calls.press(store, a, ev.digits if ev.digits in ("1", "2", "9") else None, seq,
+                               lambda p: _notify_emergency(p, "call_emergency"))
     except ValueError as e:
         raise HTTPException(409, str(e)) from None
+    if prov.name == "twilio":  # Twilio reads the next part of the call as TwiML
+        return Response(twilio_twiml(turn, _callback_url()), media_type="application/xml")
+    return turn
+
+
+@app.get("/voice/{name}")
+def call_voice(name: str) -> Response:
+    """ElevenLabs audio of one fixed call prompt (public: the phone provider fetches it). Nothing else."""
+    sha = name.removesuffix(".mp3")
+    if not name.endswith(".mp3") or sha not in tts.known_keys() or (data := tts.load(sha)) is None:
+        raise HTTPException(404, "Not Found")
+    return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=604800"})
+
+
+# ---- Web Push reminders (Prompt 22, Stage E) ---------------------------------------------------------
+class PushKeysIn(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=200)
+    auth: str = Field(min_length=1, max_length=100)
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(max_length=1000, pattern=r"^https://")
+    keys: PushKeysIn
+
+
+class PushEndpointIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+class PushTakenIn(BaseModel):
+    pid: int
+    slot: Literal["morning", "noon", "night"]
+    day: date
+    token: str = Field(max_length=100)
+
+
+@app.get("/push/key")
+def push_key() -> dict:
+    """The VAPID public key the browser subscribes with; 404 when reminders are off."""
+    if not push.configured():
+        raise HTTPException(404, "Push reminders are off on this server")
+    return {"key": _env("VAPID_PUBLIC_KEY")}
+
+
+@app.post("/patients/{pid}/push", status_code=201, dependencies=[Depends(family_access), Depends(limit_writes)])
+def push_subscribe(pid: int, body: PushSubIn, store: Store = Depends(get_store)) -> dict:
+    """This device gets the household's medicine-time reminders (no medicine named in them)."""
+    _patient_or_404(store, pid)
+    if not push.configured():
+        raise HTTPException(503, "Push reminders are off on this server")
+    store.push_add(pid, body.endpoint, body.keys.p256dh, body.keys.auth)
+    return {"subscribed": True}
+
+
+@app.delete("/patients/{pid}/push", status_code=204, dependencies=[Depends(family_access), Depends(limit_writes)])
+def push_unsubscribe(pid: int, body: PushEndpointIn, store: Store = Depends(get_store)) -> Response:
+    store.push_remove(body.endpoint, pid)
+    return Response(status_code=204)
+
+
+@app.post("/push/taken", dependencies=[Depends(limit_writes)])
+def push_taken(body: PushTakenIn, store: Store = Depends(get_store)) -> dict:
+    """"Mark taken" on a reminder. The token is signed for this household, slot and day only."""
+    if not push.valid(body.token, body.pid, body.slot, body.day.isoformat()):
+        raise HTTPException(403, "This reminder link is not valid")
+    _patient_or_404(store, body.pid)
+    return {"recorded": push.mark_taken(store, body.pid, body.slot, body.day.isoformat())}
 
 
 @app.get("/patients/{pid}/calls", dependencies=[Depends(require_reviewer)])
@@ -2175,7 +2246,9 @@ def _due_tasks(store: Store) -> list[tuple[str, Callable[[], dict]]]:
     """Every job that is due on a tick, in order. Each is idempotent. Reminders and missed-dose checks join this
     list in Prompt 20 Stages E and F."""
     return [
+        ("call_audio", lambda: tts.ensure_all()),
         ("calls", lambda: calls.run_due(store, call_provider(), _callback_url())),
+        ("push", lambda: push.run_due(store, calls.dhaka_now())),
         ("whatsapp", lambda: wa.run_due(store, calls.dhaka_now())),
         ("weekly_email", lambda: weekly_if_due(store)),
         ("email_queue", lambda: notify.flush_queue(store)),

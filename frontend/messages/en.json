@@ -1595,7 +1595,7 @@
           "p": [
             "If you turn on the daily call in Settings, we record who agreed and when, the time you chose, and each call's answers (taken, not taken, or 9 for an emergency). Answers are saved as medicine ticks for the pharmacist.",
             "When a real phone service is switched on, the mobile number is stored encrypted and is shared only with that phone-call provider, never with an AI model. Until then the call runs only as a simulator in your browser and no number is collected.",
-            "No calls between 21:00 and 08:00. You can stop the calls any time in Settings; the number is deleted at once. Calls are included in your data export and removed when you delete the household.",
+            "No calls between 22:00 and 07:00. You can stop the calls any time in Settings; the number is deleted at once. Calls are included in your data export and removed when you delete the household.",
             "If you choose the WhatsApp message instead, the number is shared only with WhatsApp (Meta) to deliver one message a day with buttons. Typed replies are not stored or read by anyone or any AI; only emergency words trigger the fixed 999 reply."
           ]
         },
@@ -1727,12 +1727,12 @@
       "on": "On, every day at {time}",
       "try": "Try the call",
       "stop": "Stop the calls",
-      "time": "Time (between 08:00 and 20:45)",
+      "time": "Time (between 07:00 and 21:59)",
       "who": "Who is agreeing?",
       "whoHint": "e.g. daughter, son, the patient",
       "phone": "Mobile number for the call",
       "consentSim": "For now the call runs as a simulator in the browser: no phone rings and no number is collected. Your answers are saved as medicine ticks for the pharmacist. You can stop it any time.",
-      "consentPhone": "We will call this number once a day at the time above (never between 21:00 and 08:00; one more try 15 minutes later if there is no answer). The number is stored encrypted and shared only with the phone-call provider, never with an AI model. Answers are saved as medicine ticks for the pharmacist. You can stop the calls any time, and the number is deleted at once.",
+      "consentPhone": "We will call this number once a day at the time above (never between 22:00 and 07:00; one call only, no second try). The number is stored encrypted and shared only with the phone-call provider, never with an AI model. Answers are saved as medicine ticks for the pharmacist. You can stop the calls any time, and the number is deleted at once.",
       "agree": "I have read this and agree to the daily call.",
       "turnOn": "Turn on the daily call",
       "saved": "Saved",
@@ -1741,7 +1741,7 @@
       "channelWhatsapp": "WhatsApp message",
       "onWhatsapp": "On, a WhatsApp message every day at {time}",
       "consentWhatsappSim": "For now the WhatsApp message runs as a simulator in the browser: nothing is sent to WhatsApp and no number is collected. Your answers are saved as medicine ticks for the pharmacist. You can stop it any time.",
-      "consentWhatsapp": "We will send one WhatsApp message to this number each day at the time above (never between 21:00 and 08:00), with buttons to tap. The number is stored encrypted and shared only with WhatsApp (Meta) to deliver the messages, never with an AI model. Typed messages are not read by anyone or any AI, except that emergency words get the 999 reply. You can stop it any time, and the number is deleted at once."
+      "consentWhatsapp": "We will send one WhatsApp message to this number each day at the time above (never between 22:00 and 07:00), with buttons to tap. The number is stored encrypted and shared only with WhatsApp (Meta) to deliver the messages, never with an AI model. Typed messages are not read by anyone or any AI, except that emergency words get the 999 reply. You can stop it any time, and the number is deleted at once."
     },
     "review": {
       "title": "Check-in calls",
@@ -1894,5 +1894,15 @@
     "full": "The library is full: the database holds 500 photos.",
     "brandId": "In the brand list: {name}",
     "noBrandId": "Not found in the brand list"
+  },
+  "push": {
+    "title": "Medicine-time reminders",
+    "intro": "At the times the pharmacist approved (08:00, 13:00, 21:00) this phone or computer gets a notification. It never names a medicine or a dose. You can tap \"Taken\" right on it.",
+    "on": "Turn on for this device",
+    "off": "Turn off for this device",
+    "enabled": "Reminders are on for this device.",
+    "unsupported": "This browser cannot show notifications. On an iPhone, add the site to the Home Screen first.",
+    "denied": "Notifications are blocked. Allow them in the browser settings.",
+    "serverOff": "Reminders are not switched on for this server yet."
   }
 }

@@ -87,7 +87,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `CALL_PROVIDER` | unset | simulator (default); a real adapter is added once a provider is chosen |
+| `CALL_PROVIDER` | unset | simulator (default) or twilio (paid; needs the TWILIO_* settings below) |
 | `PUBLIC_API_URL` | unset | this API's public URL, for the provider's callback (webhook) address |
 | `PHONE_ENCRYPTION_KEY` (secret) | unset | Fernet key (python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())") |
 | `AZURE_SPEECH_KEY` (secret) | unset | optional: generate the call prompts with Azure bn-BD voices (backend/scripts/make_call_audio.py) |
@@ -135,6 +135,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
+| `CALLS_DAILY_CAP` | `20` | calls a day across all households; one per household per slot, never 22:00-07:00 |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
 | `ORIGIN_SECRET` (secret) | unset | long random string; Vercel adds it to every /api request (frontend/vercel.ts). When set, requests without it get 404, except /ping, /ping/db, /health, /jobs/tick and the provider webhooks. Blank = no gate (local work). Same value in Vercel. |
 | `TICK_SECRET` (secret) | unset | long random string; cron-job.org and GitHub Actions send it to POST /jobs/tick (docs/KEEP_AWAKE.md) |

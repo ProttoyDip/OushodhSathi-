@@ -16,3 +16,4 @@ nvidia-riva-client==2.28.0  # Whisper large-v3 speech to text via NVIDIA (app/as
 networkx==3.7  # in-memory medicine knowledge graph (app/medgraph.py)
 cryptography==50.0.2  # phone numbers encrypted at rest for check-in calls (app/voice_calls/phone.py)
 argon2-cffi==25.1.0  # Argon2id password hashes for family and reviewer accounts (app/accounts.py)
+pywebpush==2.5.0  # Web Push reminders (app/push.py), off unless VAPID keys are set

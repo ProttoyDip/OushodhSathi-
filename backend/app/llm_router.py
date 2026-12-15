@@ -55,6 +55,7 @@ def _env(name: str) -> str:
 _auto_models: dict[str, list[str]] = {}
 OPENROUTER_FALLBACK = "openrouter/free"  # OpenRouter's own router across whatever is free today
 AUTO_LIMIT = 3
+PROBE_LIMIT = 8  # free models probed per kind at start-up (one token each)
 
 # The user's chosen model per task ("vision" | "text"), as (provider, model). Loaded from the
 # store by the API at startup and whenever it changes; moves that model to the front.
@@ -74,14 +75,16 @@ def preferred(kind: str) -> tuple[str, str] | None:
     return _preferred.get(kind)
 
 
-def _probe(model: str, key: str, client: httpx.Client) -> bool:
-    """One-token call: free models come and go (some are agent-app only), so test before trusting."""
+def _probe(model: str, key: str, client: httpx.Client) -> float | None:
+    """One-token call: free models come and go (some are agent-app only), so test before trusting.
+    Seconds it took, or None when it did not answer."""
+    t = time.monotonic()
     try:
         r = client.post(f"{OPENROUTER_BASE}/chat/completions", headers={"Authorization": f"Bearer {key}"},
                         json={"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]})
-        return r.status_code == 200
     except httpx.HTTPError:
-        return False
+        return None
+    return time.monotonic() - t if r.status_code == 200 else None
 
 
 def free_openrouter_candidates(kind: Literal["vision", "text"], client: httpx.Client | None = None) -> list[str]:
@@ -112,20 +115,19 @@ def free_openrouter_candidates(kind: Literal["vision", "text"], client: httpx.Cl
 
 def pick_free_openrouter_models(kind: Literal["vision", "text"], key: str = "",
                                 client: httpx.Client | None = None) -> list[str]:
-    """Up to AUTO_LIMIT free models that actually answer, then openrouter/free as the last resort.
+    """The AUTO_LIMIT fastest of up to PROBE_LIMIT free models that actually answer, then openrouter/free as
+    the last resort. Latency counts in 50 ms steps, so near-ties keep the larger-context model first.
     Probed once per process and cached."""
     if kind in _auto_models:
         return _auto_models[kind]
     c = client or httpx.Client(timeout=20)
-    working: list[str] = []
-    for model in free_openrouter_candidates(kind, c):
-        if model == OPENROUTER_FALLBACK:
-            continue
-        if not key or _probe(model, key, c):
-            working.append(model)
-        if len(working) >= AUTO_LIMIT:
-            break
-    picked = working + [OPENROUTER_FALLBACK]
+    timed: list[tuple[int, int, str]] = []
+    candidates = [m for m in free_openrouter_candidates(kind, c) if m != OPENROUTER_FALLBACK][:PROBE_LIMIT]
+    for i, model in enumerate(candidates):
+        took = _probe(model, key, c) if key else 0.0
+        if took is not None:
+            timed.append((int(took / 0.05), i, model))
+    picked = [m for _, _, m in sorted(timed)[:AUTO_LIMIT]] + [OPENROUTER_FALLBACK]
     _auto_models[kind] = picked
     log.info("free OpenRouter %s models (probed): %s", kind, ", ".join(picked))
     return picked

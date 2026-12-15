@@ -106,6 +106,26 @@ def test_autopick_probes_and_skips_models_that_refuse():
     llm_router._auto_models.clear()
 
 
+def test_autopick_keeps_the_fastest_free_models_that_answer():
+    import time as _t
+    delay = {"free/slow": 0.2, "free/mid": 0.08, "free/fast": 0.0, "free/quick": 0.01, "free/broken": 0.0}
+    models = {"data": [{"id": m, "pricing": {"prompt": "0", "completion": "0"},
+                        "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]},
+                        "context_length": 1000 - i} for i, m in enumerate(delay)]}
+
+    def handler(request: httpx.Request):
+        if request.method == "GET":
+            return httpx.Response(200, json=models)
+        model = json.loads(request.content)["model"]
+        _t.sleep(delay[model])
+        return httpx.Response(429 if model == "free/broken" else 200, json={"choices": [{"message": {"content": "o"}}]})
+
+    llm_router._auto_models.clear()
+    picked = llm_router.pick_free_openrouter_models("text", "k", httpx.Client(transport=httpx.MockTransport(handler)))
+    assert picked == ["free/fast", "free/quick", "free/mid", llm_router.OPENROUTER_FALLBACK]  # slow and broken dropped
+    llm_router._auto_models.clear()
+
+
 def test_chosen_model_goes_first_and_the_rest_stay_as_fallback(two_providers):
     before = [(p.name, p.model) for p in llm_router.configured_providers("text")]
     assert before == [("openrouter", "first/model"), ("nararouter", "second/model")]

@@ -70,7 +70,7 @@ export function CallSettingsCard({ pid }: { pid: number }) {
             </div>
             <label className="grid gap-1 text-ink">
               {t("time")}
-              <input type="time" min="08:00" max="20:45" value={localTime} onChange={(e) => setTime(e.target.value)}
+              <input type="time" min="07:00" max="21:59" value={localTime} onChange={(e) => setTime(e.target.value)}
                 className="block h-12 w-full rounded-md border border-rule-strong bg-paper-raised px-3 text-lg text-ink" />
             </label>
             <label className="grid gap-1 text-ink">

@@ -5,10 +5,15 @@ SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set, otherwise in the database ro
 from __future__ import annotations
 
 import base64
+import csv
+import json
 import os
+import re
 import uuid
 from datetime import date
+from functools import lru_cache
 from io import BytesIO
+from pathlib import Path
 from typing import Callable
 
 import httpx
@@ -17,12 +22,64 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 
 from . import accounts
+from .brands import normalise
 from .store import Store
 
 MAX_BYTES = 200 * 1024
 MAX_SIDE = 800  # pack photos are shown small; this keeps every WebP well under the limit
 BUCKET = "medicine-images"
 DATA_PREFIX = "data:image/webp;base64,"
+DB_PHOTO_CAP = 500  # while photos live in the database: the free Postgres is 500 MB
+BRANDS_FULL = Path(__file__).resolve().parent.parent / "data" / "brands_full.csv"
+# short forms seen on Bangladeshi packs and prescriptions; strength is never part of the key
+ABBREVIATIONS = {"ext": "extend", "extn": "extend", "xtnd": "extend", "extnd": "extend", "frt": "forte",
+                 "fort": "forte", "pls": "plus", "mx": "max"}
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
+def photo_key(name: str) -> str:
+    """"Napa Ext." == "NAPA-EXTEND" == "napa extend 665 mg": lowercase, no punctuation, strength and form words
+    dropped (brands.normalise), single spaces, common short forms written out."""
+    words = normalise((name or "").replace("+", " plus ")).split()
+    return " ".join(ABBREVIATIONS.get(w, w) for w in words)
+
+
+def norm_strength(s: str | None) -> str:
+    return re.sub(r"\s+", "", (s or "").translate(_BN_DIGITS).lower())
+
+
+@lru_cache(maxsize=1)
+def _brand_ids() -> dict[str, str]:
+    """photo key -> the brand as registered in brands_full.csv (names there are unique, so the name is the id)."""
+    if not BRANDS_FULL.exists():
+        return {}
+    with BRANDS_FULL.open(encoding="utf-8", newline="") as f:
+        return {photo_key(r["brand"]): r["brand"].strip() for r in csv.DictReader(f) if r.get("brand")}
+
+
+def brand_id(name: str) -> str | None:
+    """Exact key match only: a fuzzy match can pick the wrong brand ("napa ext" is not Napa Extra)."""
+    return _brand_ids().get(photo_key(name))
+
+
+def match_image(store: Store, brand: str, strength: str | None) -> int | None:
+    """The approved photo for this brand AND strength, or none. A medicine whose strength was not read gets no
+    photo: another strength's pack would be a wrong photo."""
+    s = norm_strength(strength)
+    if not s or not brand:
+        return None
+    key, bid = photo_key(brand), brand_id(brand)
+    for img in store.approved_images():
+        if norm_strength(img["strength"]) != s:
+            continue
+        keys = {img["brand_key"], *(photo_key(a) for a in json.loads(img["aliases"] or "[]"))}
+        if key in keys or (bid is not None and img["brand_id"] == bid):
+            return img["id"]
+    return None
+
+
+class AliasesIn(BaseModel):
+    aliases: list[str] = Field(max_length=20)
 
 
 class GenericInfoIn(BaseModel):
@@ -135,15 +192,38 @@ def make_router(get_store: Callable[[], Store], reviewer_from: Callable, limit_w
 
     @r.post("/library/images", status_code=201, dependencies=[Depends(limit_writes)])
     async def upload(file: UploadFile = File(...), brand: str = Form(min_length=1, max_length=80),
+                     strength: str = Form(min_length=1, max_length=40),
                      source: str = Form(min_length=3, max_length=200), licence: str = Form(min_length=3, max_length=200),
                      who: tuple = Depends(editor), store: Store = Depends(get_store)):
+        if _supabase() is None and store.photo_usage()["photos"] >= DB_PHOTO_CAP:
+            raise HTTPException(507, f"The library holds {DB_PHOTO_CAP} photos while they are kept in the database. "
+                                     "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to add more.")
         raw = await file.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise HTTPException(413, "Photos must be 200 KB or less")
         stored = save(to_webp(raw))
-        iid = store.image_add(brand.strip(), stored, source.strip(), licence.strip(), who[0])
-        store.audit(who[0], "medicine_image.upload", f"medicine_image:{iid}", {"brand": brand.strip()})
+        b = brand.strip()
+        iid = store.image_add(b, stored, source.strip(), licence.strip(), who[0], brand_key=photo_key(b),
+                              brand_id=brand_id(b), strength=strength.strip())
+        store.audit(who[0], "medicine_image.upload", f"medicine_image:{iid}", {"brand": b, "strength": strength.strip()})
         return {"id": iid, "approved": False}
+
+    @r.put("/library/images/{iid}/aliases", dependencies=[Depends(limit_writes)])
+    def aliases(iid: int, body: AliasesIn, who: tuple = Depends(editor), store: Store = Depends(get_store)):
+        """Other names this pack is known by. They decide which families see the photo, so a pharmacist edits them."""
+        if who[1] != "pharmacist":
+            raise HTTPException(403, "Only a pharmacist edits the names a photo is matched by")
+        clean = list(dict.fromkeys(a.strip()[:80] for a in body.aliases if a.strip()))
+        if not store.image_set_aliases(iid, clean):
+            raise HTTPException(404, "Photo not found")
+        store.audit(who[0], "medicine_image.aliases", f"medicine_image:{iid}", {"aliases": clean})
+        return {"id": iid, "aliases": clean}
+
+    @r.get("/library/usage")
+    def usage(_: tuple = Depends(editor), store: Store = Depends(get_store)):
+        u = store.photo_usage()
+        return {"photos": u["photos"], "bytes": u["chars"] * 3 // 4,  # base64 text -> bytes, roughly
+                "cap": None if _supabase() else DB_PHOTO_CAP, "storage": "supabase" if _supabase() else "database"}
 
     @r.post("/library/images/{iid}/approve", dependencies=[Depends(limit_writes)])
     def approve_image(iid: int, who: tuple = Depends(editor), store: Store = Depends(get_store)):

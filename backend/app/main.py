@@ -417,7 +417,7 @@ def list_items(pid: int, store: Store = Depends(get_store)):
         info = store.generic_info_shown(it.generic.strip().lower(), demo) if it.generic else None
         if info:
             it.used_for_bn, it.used_for_en, it.used_for_source = info["used_for_bn"], info["used_for_en"], info["source_url"]
-        it.image_id = store.approved_image_for(it.brand)
+        it.image_id = library.match_image(store, it.brand, it.strength)
     return items
 
 

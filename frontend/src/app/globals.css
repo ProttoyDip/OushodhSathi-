@@ -233,6 +233,16 @@ body {
   min-height: 100dvh;
 }
 
+/* room under the last card for the floating Sathi button (Sathi.tsx sets data-sathi): its offset, height, a gap, the safe area */
+body[data-sathi] {
+  padding-bottom: calc(var(--sathi-offset, 20px) + 56px + 12px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  body[data-sathi] {
+    padding-bottom: calc(var(--sathi-offset, 20px) + 72px + 12px + env(safe-area-inset-bottom));
+  }
+}
+
 :lang(bn) {
   line-height: 1.6;
 }

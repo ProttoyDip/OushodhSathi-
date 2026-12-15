@@ -11,13 +11,13 @@ from app.demo_seed import seed_demo
 from tests.conftest import DOCTOR, PHARMACIST, admin_login
 
 INFO = {"used_for_bn": "পরীক্ষার লেখা", "used_for_en": "test text", "source_url": "https://example.org/source"}
-META = {"brand": "Napa", "source": "photographed by the pharmacist", "licence": "own photo, CC BY 4.0"}
+META = {"brand": "Napa", "strength": "500 mg", "source": "photographed by the pharmacist", "licence": "own photo, CC BY 4.0"}
 
 
 def household(client):
     r = client.post("/patients", json={"name": "Card Home", "age": 70, "consent": True})
     pid, h = r.json()["id"], {"X-Family-Key": r.json()["family_key"]}
-    assert client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": "Napa", "frequency": "1+0+1"},
+    assert client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": "Napa", "strength": "500 mg", "frequency": "1+0+1"},
                        headers=h).status_code == 201
     return pid, h
 
@@ -33,8 +33,8 @@ def image(size=(80, 80), noise=False, fmt="PNG") -> bytes:
     return buf.getvalue()
 
 
-def upload(client, data: bytes, headers=PHARMACIST, name="pack.png", ctype="image/png"):
-    return client.post("/library/images", data=META, files={"file": (name, data, ctype)}, headers=headers)
+def upload(client, data: bytes, headers=PHARMACIST, name="pack.png", ctype="image/png", **meta):
+    return client.post("/library/images", data={**META, **meta}, files={"file": (name, data, ctype)}, headers=headers)
 
 
 # ---- "What it's for": never shown before a pharmacist approves it ---------------------------------------------
@@ -165,3 +165,72 @@ def test_photos_go_to_private_supabase_storage_when_configured(client, monkeypat
     client.post(f"/library/images/{iid}/approve", headers=PHARMACIST)
     got = client.get(f"/medicine-images/{iid}")  # served through the API: the bucket stays private
     assert got.status_code == 200 and got.content == kept["bytes"]
+
+
+# ---- photo matching: normalised names, aliases, brand id, and never across strengths -------------------------
+
+def add(client, h, pid, brand, strength):
+    r = client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": brand, "strength": strength}, headers=h)
+    assert r.status_code == 201
+    return r.json()["id"]
+
+
+def photo_of(client, pid, h, item_id):
+    return next(i for i in client.get(f"/patients/{pid}/items", headers=h).json() if i["id"] == item_id)["image_id"]
+
+
+def approved(client, **meta) -> int:
+    iid = upload(client, image(), **meta).json()["id"]
+    assert client.post(f"/library/images/{iid}/approve", headers=PHARMACIST).status_code == 200
+    return iid
+
+
+def test_spelling_variants_find_the_same_photo(client):
+    from app import library
+    assert library.photo_key("Napa Ext.") == library.photo_key("NAPA-EXTEND") == library.photo_key("napa  extend 665 mg")
+    assert library.brand_id("Napa Ext") == library.brand_id("napa extend") != library.brand_id("Napa Extra")
+    pid, h = household(client)
+    iid = approved(client, brand="Napa Extend", strength="665 mg")
+    for spelling in ("napa ext", "NAPA-EXTEND", "Napa  Extend."):
+        assert photo_of(client, pid, h, add(client, h, pid, spelling, "665mg")) == iid
+
+
+def test_two_strengths_never_share_a_photo(client):
+    pid, h = household(client)
+    five = approved(client, brand="Seclo", strength="20 mg")
+    assert photo_of(client, pid, h, add(client, h, pid, "Seclo", "40 mg")) is None  # no 40 mg photo: none, not the 20 mg one
+    assert photo_of(client, pid, h, add(client, h, pid, "Seclo", "20mg")) == five
+    assert photo_of(client, pid, h, add(client, h, pid, "Seclo", "")) is None       # strength unread: no photo
+
+
+def test_a_pharmacist_edits_the_also_known_as_list(client, store):
+    pid, h = household(client)
+    iid = approved(client, brand="Seclo", strength="20 mg")
+    item = add(client, h, pid, "Seklo", "20 mg")  # a spelling no rule knows
+    assert photo_of(client, pid, h, item) is None
+    assert client.put(f"/library/images/{iid}/aliases", json={"aliases": ["Seklo"]}, headers=admin_login(client)).status_code == 403
+    assert client.put(f"/library/images/{iid}/aliases", json={"aliases": ["Seklo"]}, headers=DOCTOR).status_code == 403
+    r = client.put(f"/library/images/{iid}/aliases", json={"aliases": ["Seklo", " "]}, headers=PHARMACIST)
+    assert r.status_code == 200 and r.json()["aliases"] == ["Seklo"]
+    assert photo_of(client, pid, h, item) == iid
+    assert "medicine_image.aliases" in {r["action"] for r in store._all("SELECT action FROM audit_log")}
+
+
+def test_upload_needs_a_strength(client):
+    r = client.post("/library/images", data={k: v for k, v in META.items() if k != "strength"},
+                    files={"file": ("p.png", image(), "image/png")}, headers=PHARMACIST)
+    assert r.status_code == 422
+
+
+# ---- storage guard while photos live in the database ----------------------------------------------------------
+
+def test_the_library_stops_at_500_photos_in_the_database_and_reports_its_size(client, monkeypatch):
+    from app import library
+    monkeypatch.setattr(library, "DB_PHOTO_CAP", 2)
+    assert upload(client, image()).status_code == 201
+    assert upload(client, image()).status_code == 201
+    r = upload(client, image())
+    assert r.status_code == 507
+    use = client.get("/library/usage", headers=admin_login(client)).json()
+    assert use["photos"] == 2 and use["cap"] == 2 and use["storage"] == "database" and use["bytes"] > 0
+    assert client.get("/library/usage").status_code == 401

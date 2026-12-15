@@ -110,6 +110,11 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<StepCode>();
   const fabRef = useRef<HTMLButtonElement>(null);
+  // pads the page bottom (globals.css body[data-sathi]) so the button never covers the last card
+  useEffect(() => {
+    document.body.dataset.sathi = "";
+    return () => { delete document.body.dataset.sathi; };
+  }, []);
   const fab = useDraggable();
   // where Sathi's eyes look comes from what the chat is doing (lib/sathiGaze.ts)
   const [typing, setTyping] = useState(false);
@@ -146,6 +151,13 @@ function SathiHelper({ pid }: { pid: number | null }) {
     cycle(greetedOnce.current ? GREET_EVERY_MS : GREET_FIRST_MS);
     return () => timers.forEach(clearTimeout);
   }, [open]);
+  // the greeting never sits over what the user is reading: scrolling puts it away
+  useEffect(() => {
+    if (!greet) return;
+    const hide = () => setGreet(false);
+    window.addEventListener("scroll", hide, { passive: true, once: true });
+    return () => window.removeEventListener("scroll", hide);
+  }, [greet]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);

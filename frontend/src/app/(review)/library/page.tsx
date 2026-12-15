@@ -53,7 +53,7 @@ export default function LibraryPage() {
       ) : lib.data ? (
         <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-12">
           <Texts rows={lib.data.generic_info} pharmacist={pharmacist} reload={lib.reload} />
-          <Photos rows={lib.data.images} reload={lib.reload} />
+          <Photos rows={lib.data.images} pharmacist={pharmacist} reload={lib.reload} />
         </div>
       ) : null}
     </main>
@@ -166,9 +166,9 @@ function Texts({ rows, pharmacist, reload }: { rows: LibraryInfo[]; pharmacist: 
   );
 }
 
-function Photos({ rows, reload }: { rows: LibraryImage[]; reload: () => void }) {
+function Photos({ rows, pharmacist, reload }: { rows: LibraryImage[]; pharmacist: boolean; reload: () => void }) {
   const t = useTranslations("library");
-  const [meta, setMeta] = useState({ brand: "", source: "", licence: "" });
+  const [meta, setMeta] = useState({ brand: "", strength: "", source: "", licence: "" });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -182,14 +182,14 @@ function Photos({ rows, reload }: { rows: LibraryImage[]; reload: () => void }) 
     setBusy(true);
     setError(undefined);
     try {
-      await api.library.upload(file, { brand: meta.brand.trim(), source: meta.source.trim(), licence: meta.licence.trim() });
-      setMeta({ brand: "", source: "", licence: "" });
+      await api.library.upload(file, { brand: meta.brand.trim(), strength: meta.strength.trim(), source: meta.source.trim(), licence: meta.licence.trim() });
+      setMeta({ brand: "", strength: "", source: "", licence: "" });
       setFile(null);
       form.reset();
       reload();
     } catch (err) {
       const s = err instanceof ApiError ? err.status : 0;
-      setError(s === 413 ? t("tooBig") : s === 415 ? t("notImage") : t("error"));
+      setError(s === 413 ? t("tooBig") : s === 415 ? t("notImage") : s === 507 ? t("full") : t("error"));
     } finally {
       setBusy(false);
     }
@@ -215,6 +215,9 @@ function Photos({ rows, reload }: { rows: LibraryImage[]; reload: () => void }) 
       <form className="mt-5 grid gap-4 rounded-card border border-rule bg-paper-raised p-5 sm:grid-cols-2" onSubmit={submit}>
         <label className="block font-medium text-ink">{t("brand")}
           <input required maxLength={80} value={meta.brand} onChange={set("brand")} className={cx(field, "h-11")} />
+        </label>
+        <label className="block font-medium text-ink">{t("strength")}
+          <input required maxLength={40} placeholder="500 mg" value={meta.strength} onChange={set("strength")} className={cx(field, "h-11")} />
         </label>
         <label className="block font-medium text-ink">{t("source")}
           <input required minLength={3} maxLength={200} value={meta.source} onChange={set("source")} className={cx(field, "h-11")} />
@@ -242,7 +245,8 @@ function Photos({ rows, reload }: { rows: LibraryImage[]; reload: () => void }) 
               <img src={`${API_URL}/library/images/${r.id}`} alt={t("photoAlt", { brand: r.brand })}
                 className="h-20 w-20 shrink-0 rounded-md border border-rule object-cover" />
               <div className="min-w-0 flex-1">
-                <p className="text-lg font-semibold text-ink">{r.brand}</p>
+                <p className="text-lg font-semibold text-ink">{r.brand} <span className="tabular font-medium text-ink-soft">{r.strength}</span></p>
+                <p className="text-sm text-ink-soft">{r.brand_id ? t("brandId", { name: r.brand_id }) : t("noBrandId")}</p>
                 <p className="break-words text-sm text-ink-soft">{r.source} · {r.licence}</p>
                 <div className="mt-2"><Status approvedBy={r.approved_by} /></div>
                 {!r.approved_by && (
@@ -250,12 +254,38 @@ function Photos({ rows, reload }: { rows: LibraryImage[]; reload: () => void }) 
                     <Check aria-hidden size={18} /> {t("approve")}
                   </button>
                 )}
+                <Aliases row={r} editable={pharmacist} onSaved={reload} />
               </div>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** "Also known as": other spellings this pack is matched by. A pharmacist edits them (the server checks). */
+function Aliases({ row, editable, onSaved }: { row: LibraryImage; editable: boolean; onSaved: () => void }) {
+  const t = useTranslations("library");
+  const saved: string[] = JSON.parse(row.aliases || "[]");
+  const [text, setText] = useState(saved.join(", "));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  if (!editable) return saved.length ? <p className="mt-2 text-sm text-ink-soft">{t("aliases")}: {saved.join(", ")}</p> : null;
+  return (
+    <form className="mt-3 grid gap-2" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setError(false);
+      try { await api.library.setAliases(row.id, text.split(",").map((a) => a.trim()).filter(Boolean)); onSaved(); }
+      catch { setError(true); } finally { setBusy(false); }
+    }}>
+      <label className="block text-sm font-medium text-ink">{t("aliases")}
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder={t("aliasesHint")} className={cx(field, "h-11")} />
+      </label>
+      <button type="submit" disabled={busy} className={cx(button, "w-fit border border-rule text-ink")}>{t("saveAliases")}</button>
+      {error && <p role="alert" className="text-sm text-red">{t("error")}</p>}
+    </form>
   );
 }
 

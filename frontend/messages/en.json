@@ -1547,7 +1547,10 @@
       "via": "Sent through {sender}",
       "queued": "{n} waiting for tomorrow",
       "off": "No email sender is set up: emails are not sent, only logged."
-    }
+    },
+    "storageTitle": "Pack photos",
+    "storageDb": "{n} of {cap} photos · {size} in the database",
+    "storageSupabase": "{n} photos in Supabase Storage"
   },
   "legal": {
     "back": "Back to home",
@@ -1883,6 +1886,13 @@
     "error": "That did not work. Try again.",
     "empty": "Nothing here yet.",
     "photoAlt": "Pack photo of {brand}",
-    "open": "Medicine library"
+    "open": "Medicine library",
+    "strength": "Strength (as printed)",
+    "aliases": "Also known as",
+    "aliasesHint": "Other spellings, separated by commas",
+    "saveAliases": "Save names",
+    "full": "The library is full: the database holds 500 photos.",
+    "brandId": "In the brand list: {name}",
+    "noBrandId": "Not found in the brand list"
   }
 }

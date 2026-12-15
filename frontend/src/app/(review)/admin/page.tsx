@@ -155,6 +155,7 @@ function Panel() {
         <BookOpen aria-hidden size={18} /> {tl("open")}
       </Link>
       <EmailToday />
+      <PhotoStorage />
       <Later />
       {error && <p role="alert" className="text-red">{t("error")}</p>}
     </div>
@@ -419,6 +420,29 @@ function AuditLog({ reloadKey }: { reloadKey: number }) {
 const SENDER = { resend: "Resend", gmail_api: "Gmail API", smtp: "SMTP" } as const;
 
 /** Today's emails against EMAIL_DAILY_CAP; over it they wait for tomorrow (counts only, never addresses). */
+/** Pack photos in the library: while they live in the database, a count against the cap and their size
+ * (the free Postgres holds 500 MB). */
+function PhotoStorage() {
+  const t = useTranslations("admin");
+  const locale = useLocale();
+  const [u, setU] = useState<Awaited<ReturnType<typeof api.library.usage>>>();
+  useEffect(() => {
+    api.library.usage().then(setU).catch(() => setU(undefined));
+  }, []);
+  if (!u) return null;
+  const size = u.bytes >= 1024 * 1024 ? `${num(u.bytes / 1024 / 1024, locale, 1)} MB` : `${num(Math.ceil(u.bytes / 1024), locale)} KB`;
+  return (
+    <section>
+      <h2 className="text-xl font-semibold text-ink">{t("storageTitle")}</h2>
+      <p className="mt-3 rounded-card border border-rule bg-paper-raised p-4 text-lg font-semibold tabular text-ink">
+        {u.storage === "database" && u.cap
+          ? t("storageDb", { n: num(u.photos, locale), cap: num(u.cap, locale), size })
+          : t("storageSupabase", { n: num(u.photos, locale) })}
+      </p>
+    </section>
+  );
+}
+
 function EmailToday() {
   const t = useTranslations("admin.mail");
   const locale = useLocale();

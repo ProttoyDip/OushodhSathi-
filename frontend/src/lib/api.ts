@@ -274,13 +274,16 @@ export const api = {
       request<{ generic: string }>(`/library/generic-info/${encodeURIComponent(generic)}`, { method: "PUT", body: json(body) }),
     approveInfo: (generic: string) =>
       request<{ generic: string }>(`/library/generic-info/${encodeURIComponent(generic)}/approve`, { method: "POST" }),
-    upload: (file: File, meta: { brand: string; source: string; licence: string }) => {
+    upload: (file: File, meta: { brand: string; strength: string; source: string; licence: string }) => {
       const fd = new FormData();
       Object.entries(meta).forEach(([k, v]) => fd.append(k, v));
       fd.append("file", file);
       return request<{ id: number }>("/library/images", { method: "POST", body: fd });
     },
     approveImage: (id: number) => request<{ id: number }>(`/library/images/${id}/approve`, { method: "POST" }),
+    setAliases: (id: number, aliases: string[]) =>
+      request<{ id: number; aliases: string[] }>(`/library/images/${id}/aliases`, { method: "PUT", body: json({ aliases }) }),
+    usage: () => request<{ photos: number; bytes: number; cap: number | null; storage: "database" | "supabase" }>("/library/usage"),
   },
   admin: {
     setup: (adminToken: string, body: { email: string; password: string; name: string }) =>
@@ -347,7 +350,7 @@ export type FamilyRole = "owner" | "caregiver" | "viewer";
 export interface AccountUser { id: number; email: string; name: string; locale: "bn" | "en";
   role: "family" | "admin" | "reviewer_pharmacist" | "reviewer_doctor" }
 export interface LibraryInfo { generic: string; used_for_bn: string; used_for_en: string; source_url: string | null; written_by: string; written_at: string; approved_by: string | null; approved_at: string | null; review_by: string | null; is_demo: number }
-export interface LibraryImage { id: number; brand: string; source: string; licence: string; uploaded_by: string; uploaded_at: string; approved_by: string | null; approved_at: string | null }
+export interface LibraryImage { id: number; brand: string; strength: string | null; aliases: string | null; brand_id: string | null; source: string; licence: string; uploaded_by: string; uploaded_at: string; approved_by: string | null; approved_at: string | null }
 export interface AuditLogRow { id: number; at: string; actor: string; action: string; target: string | null; detail: string }
 export interface AccountFamily { id: number; name: string; role: FamilyRole; patients: { id: number; name: string }[] }
 export interface FamilyDetail extends AccountFamily {

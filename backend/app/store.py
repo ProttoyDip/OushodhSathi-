@@ -164,6 +164,8 @@ CREATE TABLE IF NOT EXISTS email_queue (
 
 # Columns added after the first release. Applied to fresh and existing databases alike.
 ADDED_COLUMNS = {
+    # Stage D photo matching: normalised name, brands_full.csv brand, strength, and the pharmacist's aliases
+    "medicine_image": {"brand_key": "TEXT", "brand_id": "TEXT", "strength": "TEXT", "aliases": "TEXT"},
     "patients": {
         "family_key": "TEXT",
         "results_seen_at": "TEXT",        # family opened confirmed results
@@ -421,9 +423,24 @@ class Store:
             return None
         return r
 
-    def image_add(self, brand: str, file: str, source: str, licence: str, by: str) -> int:
-        return self._insert("INSERT INTO medicine_image (brand, file, source, licence, uploaded_by, uploaded_at)"
-                            " VALUES (?, ?, ?, ?, ?, ?)", (brand, file, source, licence, by, now()))
+    def image_add(self, brand: str, file: str, source: str, licence: str, by: str, *, brand_key: str,
+                  brand_id: str | None, strength: str) -> int:
+        return self._insert("INSERT INTO medicine_image (brand, file, source, licence, uploaded_by, uploaded_at,"
+                            " brand_key, brand_id, strength, aliases) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]')",
+                            (brand, file, source, licence, by, now(), brand_key, brand_id, strength))
+
+    def image_set_aliases(self, iid: int, aliases: list[str]) -> bool:
+        return self._exec("UPDATE medicine_image SET aliases = ? WHERE id = ?",
+                          (json.dumps(aliases, ensure_ascii=False), iid)) > 0
+
+    def approved_images(self) -> list[dict]:
+        """Matching data only (no bytes), newest approval first."""
+        return self._all("SELECT id, brand_key, brand_id, strength, aliases FROM medicine_image"
+                         " WHERE approved_by IS NOT NULL ORDER BY approved_at DESC, id DESC")
+
+    def photo_usage(self) -> dict:
+        r = self._all("SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(file)), 0) AS chars FROM medicine_image")[0]
+        return {"photos": int(r["n"]), "chars": int(r["chars"])}
 
     def image_approve(self, iid: int, by: str) -> bool:
         return self._exec("UPDATE medicine_image SET approved_by = ?, approved_at = ? WHERE id = ?", (by, now(), iid)) > 0
@@ -432,15 +449,10 @@ class Store:
         rows = self._all("SELECT * FROM medicine_image WHERE id = ?", (iid,))
         return rows[0] if rows else None
 
-    def approved_image_for(self, brand: str) -> int | None:
-        rows = self._all("SELECT id FROM medicine_image WHERE LOWER(brand) = ? AND approved_by IS NOT NULL"
-                         " ORDER BY approved_at DESC, id DESC LIMIT 1", (brand.strip().lower(),))
-        return rows[0]["id"] if rows else None
-
     def library(self) -> dict:
         """Everything, approved or not, for the team's library page (no image bytes)."""
         return {"generic_info": self._all("SELECT * FROM generic_info ORDER BY generic"),
-                "images": self._all("SELECT id, brand, source, licence, uploaded_by, uploaded_at, approved_by, approved_at"
+                "images": self._all("SELECT id, brand, strength, aliases, brand_id, source, licence, uploaded_by, uploaded_at, approved_by, approved_at"
                                     " FROM medicine_image ORDER BY id DESC")}
 
     # ---- patients -------------------------------------------------------

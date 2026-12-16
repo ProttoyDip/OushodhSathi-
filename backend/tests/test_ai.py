@@ -5,7 +5,7 @@ import pytest
 
 from app import llm_router
 from app.agent import ExtractedItem, Extraction, _extract_plain
-from app.explain import SAFETY_SENTENCE, explain_flag, is_safe, template
+from app.explain import SAFETY_SENTENCE, explain_flag, is_safe, last_resort, template
 from app.llm_router import NoProviderAvailable, Router
 from app.models import MedicineItem, StoredFlag
 
@@ -172,7 +172,7 @@ def test_explanation_guard_blocks_dosing_and_stop_text(bad):
 def test_explanation_falls_back_to_template_when_llm_gives_dosing(two_providers):
     router = _router(lambda r: _reply("নাপা ও এস দুটোই প্যারাসিটামল। এখন থেকে দিনে ২ টি খাবেন।"))
     text, how = explain_flag(_flag(), ITEMS, "seen", router)
-    assert how == "template" and text == template(_flag(), ITEMS)
+    assert how == "template" and text == last_resort(_flag(), ITEMS)
     assert text.endswith(SAFETY_SENTENCE) and is_safe(text)
 
 
@@ -286,7 +286,7 @@ def test_every_template_is_good_bangla():
 def test_malformed_llm_bangla_falls_back_to_template(two_providers):
     router = _router(lambda r: _reply("নাপা এবং আেস দুটির মধ্যে একই উপাদান প্যারাসিটামোল আছে।"))
     text, how = explain_flag(_flag(), ITEMS, "seen", router)
-    assert how == "template" and text == template(_flag(), ITEMS)
+    assert how == "template" and text == last_resort(_flag(), ITEMS)
 
 
 

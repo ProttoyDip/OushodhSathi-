@@ -20,8 +20,10 @@ from .tables import load_generics_bn
 log = logging.getLogger("oushodh.explain")
 
 SAFETY_SENTENCE = "ডাক্তারের সাথে কথা না বলে কোনো ওষুধ বন্ধ বা পরিবর্তন করবেন না।"
-# the explanation chain's final step: every fixed template ends with it ("a pharmacist will explain this")
+# Only in EXPLAIN_CHAIN's last resort (no model answered), naming whoever reviewed the finding:
+# "the pharmacist / the doctor will explain this". A doctor's finding is never sent on to the pharmacist.
 PHARMACIST_EXPLAINS = "ফার্মাসিস্ট আপনাকে বিষয়টি বুঝিয়ে বলবেন।"
+DOCTOR_EXPLAINS = "ডাক্তার আপনাকে বিষয়টি বুঝিয়ে বলবেন।"
 
 # digits (Latin or Bangla) followed by a dose unit/count, or stop/skip instructions
 _DOSE = re.compile(r"[0-9০-৯]+(?:[.,][0-9০-৯]+)?\s*(?:mg|ml|mcg|মিগ্রা|মিলিগ্রাম|মিলি|টি|টা|বার)", re.I)
@@ -128,7 +130,14 @@ def template(flag: StoredFlag, items: list[MedicineItem]) -> str:
             text = f"{brands} ওষুধটির মেয়াদ শীঘ্রই শেষ হবে। {reviewer} বিষয়টি দেখেছেন।"
     else:
         text = f"{reviewer} একটি বিষয় দেখেছেন।"
-    return with_safety_sentence(" ".join(f"{text} {PHARMACIST_EXPLAINS}".split()))
+    return with_safety_sentence(" ".join(text.split()))
+
+
+def last_resort(flag: StoredFlag, items: list[MedicineItem]) -> str:
+    """EXPLAIN_CHAIN's final step: the fixed template, plus who will explain it."""
+    explains = DOCTOR_EXPLAINS if flag.routed_to == "doctor" else PHARMACIST_EXPLAINS
+    body = template(flag, items).replace(SAFETY_SENTENCE, "").strip()
+    return with_safety_sentence(f"{body} {explains}")
 
 
 def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
@@ -140,9 +149,8 @@ def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
     """
     if flag.status != "confirmed":
         raise ValueError("explanations are only written for confirmed flags")
-    fallback = template(flag, items)
     if router is None:
-        return fallback, "template"
+        return template(flag, items), "template"
     finding = "\n".join([
         f"Finding: {flag.code} ({flag.severity})",
         "Medicines: " + "; ".join(f"{it.brand} = {it.generic or 'unknown'}" for it in items),
@@ -164,7 +172,7 @@ def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
     try:
         result = router.chat("explain_bn", messages, temperature=0.2, validate=check, redact=redact or [])
         text = result.value if isinstance(result.value, str) else check(result.text)
-    except (NoProviderAvailable, ValueError) as e:  # the chain's final step: the fixed template
+    except (NoProviderAvailable, ValueError) as e:  # the chain's final step: fixed text naming the reviewer
         log.info("explanation via template (%s)", type(e).__name__)
-        return fallback, "template"
+        return last_resort(flag, items), "template"
     return text, f"llm:{result.provider}/{result.model}"

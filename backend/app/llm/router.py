@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import os
+import threading
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -139,6 +140,28 @@ def pick_free_openrouter_models(kind: Literal["vision", "text"], key: str = "",
     return picked
 
 
+_probing: set[str] = set()
+_probe_lock = threading.Lock()
+
+
+def free_models_now(kind: Literal["vision", "text"], key: str, client: httpx.Client | None = None) -> list[str]:
+    """For a request: the probed free models if the probe has run, else OpenRouter's own free router while the
+    probe runs in the background. A family never waits for the probe (up to PROBE_LIMIT test calls)."""
+    if kind in _auto_models:
+        return _auto_models[kind]
+    with _probe_lock:
+        start = kind not in _probing
+        _probing.add(kind)
+    if start:
+        def run() -> None:
+            try:
+                pick_free_openrouter_models(kind, key, client)
+            finally:
+                _probing.discard(kind)
+        threading.Thread(target=run, name=f"probe-{kind}", daemon=True).start()
+    return [OPENROUTER_FALLBACK]
+
+
 def pick_free_openrouter_model(kind: Literal["vision", "text"], client: httpx.Client | None = None) -> str | None:
     """Back-compat: the first auto-picked model."""
     models = pick_free_openrouter_models(kind, "", client)
@@ -159,6 +182,16 @@ def router_model(prefix: str, task: Task) -> str:
 
 # OpenRouter request field: route only to providers that do not store or train on prompts
 NO_DATA_COLLECTION = {"provider": {"data_collection": "deny"}}
+# "openrouter-zdr": every request forces Zero Data Retention endpoints (docs/DECISIONS.md quotes OpenRouter's
+# docs). Only with this in the body is OpenRouter allowed to see patient content.
+ZDR_ROUTING = {"provider": {"zdr": True, "data_collection": "deny"}}
+# the one free ZDR chat endpoint on OpenRouter's list (Dec 2026); OPENROUTER_ZDR_MODEL picks another
+OPENROUTER_ZDR_MODEL = "z-ai/glm-5.3:free"
+
+
+def zdr_forced(body: dict) -> bool:
+    provider = body.get("provider") or {}
+    return provider.get("zdr") is True and provider.get("data_collection") == "deny"
 
 
 def private_vision() -> bool:
@@ -194,7 +227,7 @@ def configured_providers(task: Task, client: httpx.Client | None = None) -> list
         out.append(Provider("nvidia", (_env("NVIDIA_BASE_URL") or NVIDIA_BASE).rstrip("/"), key, model))
     if (key := _env("OPENROUTER_API_KEY")) and (allowed is None or "openrouter" in allowed):
         env_model = _env("OPENROUTER_VISION_MODEL" if kind == "vision" else "OPENROUTER_TEXT_MODEL")
-        models = ([env_model] if env_model else []) + pick_free_openrouter_models(kind, key, client)
+        models = ([env_model] if env_model else []) + free_models_now(kind, key, client)
         for m in dict.fromkeys(models):  # keep order, drop repeats
             out.append(Provider("openrouter", OPENROUTER_BASE, key, m))
     for prefix in ("NARAROUTER", "EXPLAB", "AGENTROUTER"):
@@ -230,6 +263,8 @@ def _provider_names(task: Task) -> list[str]:
         names.append("nvidia")
     if _env("OPENROUTER_API_KEY"):
         names.append("openrouter")
+        if "openrouter-zdr" in chain_names(chain_spec(task)):
+            names.append("openrouter-zdr")
     names += [p.lower() for p in ("NARAROUTER", "EXPLAB", "AGENTROUTER")
               if _env(f"{p}_BASE_URL") and _env(f"{p}_API_KEY") and router_model(p, task)]
     if _env("OLLAMA_BASE_URL") and (_env("OLLAMA_VISION_MODEL") if task == "vision" else _env("OLLAMA_MODEL")) \
@@ -256,8 +291,9 @@ class ChainSpec:
 
 
 CHAINS = {
-    # a family is waiting: 8 s in all, the first provider gets 6 s, the rest 3 s each
-    "sathi": ChainSpec("sathi", "SATHI_CHAIN", "nvidia,nararouter,explab,ollama", 8, 6, 3),
+    # a family is waiting: 8 s in all, the first provider gets 6 s, the rest 3 s each (the only allowed one: all 8).
+    # Patient content: nvidia, openrouter-zdr, then the fixed answer (nararouter and explab may keep prompts).
+    "sathi": ChainSpec("sathi", "SATHI_CHAIN", "nvidia,openrouter-zdr,nararouter,explab,ollama", 8, 6, 3),
     "explain": ChainSpec("explain", "EXPLAIN_CHAIN", "nvidia,ollama", 60, 45, 30),
     "vision": ChainSpec("vision", "VISION_CHAIN", "nvidia", 90, 60, 60),
     "text": ChainSpec("text", "TEXT_CHAIN", "", 120, 60, 60),
@@ -266,13 +302,14 @@ TASK_CHAIN = {"sathi": "sathi", "explain_bn": "explain", "clinical": "explain", 
 
 # Who may keep what we send. NVIDIA (build.nvidia.com hosted API) is treated as not keeping prompts: the
 # pilot already sends it photos. Its trial terms are unclear, so NVIDIA_PRIVACY=may_log turns that off.
-# OpenRouter and the free routers may keep prompts. Ollama runs locally. <NAME>_PRIVACY overrides each.
-PRIVACY = {"nvidia": "no_retention", "openrouter": "may_log", "nararouter": "may_log", "explab": "may_log",
-           "agentrouter": "may_log", "ollama": "local"}
+# OpenRouter and the free routers may keep prompts; openrouter-zdr forces ZDR in every request (and a request
+# with patient content is refused unless it does). Ollama runs locally. <NAME>_PRIVACY overrides each.
+PRIVACY = {"nvidia": "no_retention", "openrouter": "may_log", "openrouter-zdr": "no_retention",
+           "nararouter": "may_log", "explab": "may_log", "agentrouter": "may_log", "ollama": "local"}
 
 
 def privacy(name: str) -> fallback.Privacy:
-    value = _env(f"{name.upper()}_PRIVACY").lower()
+    value = _env(f"{name.upper().replace('-', '_')}_PRIVACY").lower()
     if value in ("no_retention", "may_log", "local"):
         return value  # type: ignore[return-value]
     return PRIVACY.get(name, "may_log")  # type: ignore[return-value]
@@ -282,16 +319,29 @@ def chain_spec(task: str) -> ChainSpec:
     return CHAINS[TASK_CHAIN.get(task, "text")]
 
 
+def chain_names(spec: ChainSpec) -> list[str]:
+    return [n.strip().lower() for n in (_env(spec.env) or spec.default).split(",") if n.strip()]
+
+
 def _order(providers: list[Provider], spec: ChainSpec) -> list[Provider]:
-    names = [n.strip().lower() for n in (_env(spec.env) or spec.default).split(",") if n.strip()]
+    names = chain_names(spec)
     if not names:
         return providers
     return sorted((p for p in providers if p.name in names), key=lambda p: names.index(p.name))
 
 
+def zdr_providers(spec: ChainSpec) -> list[Provider]:
+    """OpenRouter with ZDR forced: only in a chain that names "openrouter-zdr", and never for photos."""
+    key = _env("OPENROUTER_API_KEY")
+    if not key or spec.name == "vision" or "openrouter-zdr" not in chain_names(spec):
+        return []
+    return [Provider("openrouter-zdr", OPENROUTER_BASE, key, _env("OPENROUTER_ZDR_MODEL") or OPENROUTER_ZDR_MODEL)]
+
+
 def chain_providers(task: Task, client: httpx.Client | None = None) -> list[Provider]:
     """Configured providers (a missing key or base URL drops one quietly), in the chain's order."""
-    return _order(configured_providers(task, client), chain_spec(task))
+    spec = chain_spec(task)
+    return _order(configured_providers(task, client) + zdr_providers(spec), spec)
 
 
 def photo_providers(providers: list[Provider]) -> list[Provider]:
@@ -325,7 +375,8 @@ class Router:
         cached: set[str] = set()
         keys: dict[str, str] = {}
         steps = [fallback.Provider(name=n, kind="vision" if spec.name == "vision" else "text",
-                                   call=self._caller(n, p, task, json_mode, temperature, cached, keys),
+                                   call=self._caller(n, p, task, json_mode, temperature, cached, keys,
+                                                     patient or spec.name == "vision"),
                                    timeout_s=spec.first_timeout_s if i == 0 else spec.other_timeout_s,
                                    privacy=privacy(p.name), model=p.model)
                  for i, (n, p) in enumerate(zip(names, providers))]
@@ -349,7 +400,7 @@ class Router:
         return RouterResult(out.text, p.name, p.model, cached=hit, value=out.value)
 
     def _caller(self, name: str, p: Provider, task: str, json_mode: bool, temperature: float,
-                cached: set[str], keys: dict[str, str]) -> Callable[[list[dict], float], str]:
+                cached: set[str], keys: dict[str, str], patient: bool) -> Callable[[list[dict], float], str]:
         def call(messages: list[dict], timeout_s: float) -> str:
             key = keys[name] = cache_key(task, p.model, messages)
             if self.store is not None and (hit := self.store.cache_get(key)) is not None:
@@ -360,6 +411,10 @@ class Router:
                 body["response_format"] = {"type": "json_object"}
             if p.name == "openrouter":
                 body.update(NO_DATA_COLLECTION)
+            elif p.name == "openrouter-zdr":
+                body.update(ZDR_ROUTING)
+            if patient and p.base_url == OPENROUTER_BASE and not zdr_forced(body):
+                raise fallback.ProviderError("refused:privacy")  # never sent: OpenRouter sees patient content only with ZDR
             try:
                 r = self.client.post(f"{p.base_url}/chat/completions", json=body,
                                      headers={"Authorization": f"Bearer {p.api_key}"}, timeout=timeout_s)

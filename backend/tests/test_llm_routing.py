@@ -7,11 +7,12 @@ import httpx
 import pytest
 
 from app import clinical, guard, llm_router, sathi
-from app.explain import PHARMACIST_EXPLAINS, explain_flag, template
+from app.explain import DOCTOR_EXPLAINS, PHARMACIST_EXPLAINS, SAFETY_SENTENCE, explain_flag, last_resort, template
 from app.llm_router import NoProviderAvailable, Router, chain_providers, photo_providers
 from app.models import MedicineItem, Patient, StoredFlag
 
-HOSTS = {"integrate.api.nvidia.com": "nvidia", "nara.example": "nararouter", "explab.example": "explab"}
+HOSTS = {"integrate.api.nvidia.com": "nvidia", "nara.example": "nararouter", "explab.example": "explab",
+         "openrouter.ai": "openrouter"}
 SAFE_BN = "পাসপোর্ট পাতায় গিয়ে প্রিন্ট বোতাম চাপুন।"
 
 
@@ -214,10 +215,29 @@ ITEMS = [MedicineItem(id=1, patient_id=1, brand="Napa", generic="paracetamol"),
          MedicineItem(id=2, patient_id=1, brand="Ace", generic="paracetamol")]
 
 
-def test_explanation_final_is_the_fixed_template(three):
-    text, how = explain_flag(FLAG, ITEMS, None, make_router({"nvidia": "ওষুধটা বন্ধ করুন।"}, []))
-    assert (text, how) == (template(FLAG, ITEMS), "template")
-    assert PHARMACIST_EXPLAINS in text  # "a pharmacist will explain this"
+@pytest.mark.parametrize("reviewer", ["pharmacist", "doctor"])
+def test_fixed_explanations_have_no_last_resort_line(reviewer):
+    for code in ("DUPLICATE_GENERIC", "INTERACTION", "BEERS_65", "EXPIRED", "SOMETHING_NEW"):
+        text = template(FLAG.model_copy(update={"code": code, "routed_to": reviewer}), ITEMS)
+        assert PHARMACIST_EXPLAINS not in text and DOCTOR_EXPLAINS not in text, code
+        assert "বুঝিয়ে বলবেন" not in text and text.endswith(SAFETY_SENTENCE)
+
+
+def test_explain_chain_last_resort_names_the_pharmacist(three):
+    flag = FLAG.model_copy(update={"routed_to": "pharmacist"})
+    text, how = explain_flag(flag, ITEMS, None, make_router({"nvidia": "ওষুধটা বন্ধ করুন।"}, []))
+    assert (text, how) == (last_resort(flag, ITEMS), "template")
+    assert PHARMACIST_EXPLAINS in text and DOCTOR_EXPLAINS not in text and text.endswith(SAFETY_SENTENCE)
+
+
+def test_explain_chain_last_resort_for_a_doctors_finding_names_the_doctor(three):
+    text, how = explain_flag(FLAG, ITEMS, None, make_router({}, []))  # FLAG is routed to the doctor
+    assert (text, how) == (last_resort(FLAG, ITEMS), "template")
+    assert DOCTOR_EXPLAINS in text and "ফার্মাসিস্ট" not in text  # never sent on to the pharmacist
+
+
+def test_no_router_gives_the_plain_template():
+    assert explain_flag(FLAG, ITEMS, None, None) == (template(FLAG, ITEMS), "template")
 
 
 def test_clinical_summary_final_is_no_summary(three):
@@ -233,3 +253,86 @@ def test_bp_photo_final_is_needs_confirmation(three):
     out = clinical.read_bp_photo(buf.getvalue(), make_router({}, []))
     assert out["model"] == "final" and out["confidence"] == 0
     assert out["needs_check"] is True and out["readable"] is False
+
+
+# ---- OpenRouter with zero data retention forced in every request ------------------------------
+
+ZDR = {"zdr": True, "data_collection": "deny"}
+
+
+@pytest.fixture
+def zdr(three, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or")
+
+
+def test_default_sathi_chain_tries_openrouter_zdr_second(zdr):
+    assert names(chain_providers("sathi")) == ["nvidia", "openrouter-zdr", "nararouter", "explab"]
+
+
+def test_patient_question_falls_through_to_openrouter_with_zdr_in_the_body(zdr):
+    hits = []
+    out = make_router({"nvidia": 503, "openrouter": SAFE_BN}, hits).chat("sathi", MSG)
+    assert out.provider == "openrouter-zdr" and out.model == "z-ai/glm-5.3:free"
+    assert names_hit(hits) == ["nvidia", "openrouter"]
+    assert hits[1]["body"]["provider"] == ZDR
+
+
+def test_patient_content_to_openrouter_is_refused_without_zdr_in_the_body(zdr, monkeypatch):
+    monkeypatch.setattr(llm_router, "ZDR_ROUTING", {"provider": {"data_collection": "deny"}})
+    hits = []
+    with pytest.raises(NoProviderAvailable):
+        make_router({"nvidia": 503, "openrouter": SAFE_BN}, hits).chat("sathi", MSG)
+    assert names_hit(hits) == ["nvidia"]  # never sent
+
+
+def test_plain_openrouter_marked_private_by_env_is_still_refused_for_patient_content(zdr, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_PRIVACY", "no_retention")
+    monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "some/model")
+    monkeypatch.setenv("SATHI_CHAIN", "openrouter")
+    hits = []
+    router = make_router({"openrouter": SAFE_BN}, hits)
+    with pytest.raises(NoProviderAvailable):
+        router.chat("sathi", MSG)
+    assert hits == []
+    assert router.chat("sathi", MSG, patient=False).provider == "openrouter"  # a general question may go
+
+
+@pytest.mark.parametrize("body, ok", [
+    ({"provider": {"zdr": True, "data_collection": "deny"}}, True),
+    ({"provider": {"data_collection": "deny"}}, False),
+    ({"provider": {"zdr": True}}, False),
+    ({"provider": {"zdr": "true", "data_collection": "deny"}}, False),
+    ({}, False),
+])
+def test_zdr_body_check(body, ok):
+    assert llm_router.zdr_forced(body) is ok
+
+
+def test_openrouter_zdr_model_comes_from_env(zdr, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_ZDR_MODEL", "z-ai/glm-5.3-flash")
+    assert [p.model for p in chain_providers("sathi") if p.name == "openrouter-zdr"] == ["z-ai/glm-5.3-flash"]
+
+
+def test_the_only_allowed_provider_gets_the_whole_budget(three):
+    hits = []
+    make_router({"nvidia": SAFE_BN}, hits).chat("sathi", MSG)  # patient content: only NVIDIA is allowed
+    assert [h["name"] for h in hits] == ["nvidia"] and hits[0]["timeout"] == pytest.approx(8, abs=0.1)
+
+
+def test_free_model_probe_never_holds_up_a_request(monkeypatch):
+    """The first request after Render wakes must not wait for the free-model probe (up to 8 test calls)."""
+    import time
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or")
+    monkeypatch.setattr(llm_router, "_auto_models", {})
+    monkeypatch.setattr(llm_router, "free_openrouter_candidates", lambda kind, c=None: time.sleep(2) or ["slow/model"])
+    monkeypatch.setattr(llm_router, "_probe", lambda model, key, client: None)  # no network in tests: nothing answers
+    start = time.monotonic()
+    models = [p.model for p in llm_router.configured_providers("text") if p.name == "openrouter"]
+    assert time.monotonic() - start < 0.5
+    assert models == [llm_router.OPENROUTER_FALLBACK]  # OpenRouter's own free router until the probe is done
+    import threading
+    for t in threading.enumerate():  # let the probe finish before this test's patches are undone
+        if t.name == "probe-text":
+            t.join(5)
+    assert llm_router._auto_models["text"] == ["openrouter/free"]  # the probe ran and filled the list

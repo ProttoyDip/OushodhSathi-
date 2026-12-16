@@ -304,3 +304,13 @@ def test_only_one_request_makes_the_test_call():
     assert breaker.is_open("a") is True   # others keep skipping while it runs
     breaker.succeeded("a")
     assert breaker.is_open("a") is False and breaker.is_open("a") is False
+
+
+def test_patient_ok_names_may_log_providers_a_request_may_still_use():
+    seen = []
+    providers = [make("nara", answers("demo answer", seen), privacy="may_log"),
+                 make("other", answers("x"), privacy="may_log")]
+    out = chain(providers).invoke("redacted", patient_content=True, patient_ok={"nara"})
+    assert out.provider == "nara" and seen == ["redacted"]
+    out = chain(providers[1:]).invoke("redacted", patient_content=True, patient_ok={"nara"})
+    assert out.provider == "final"

@@ -38,7 +38,7 @@ from . import missed, push  # noqa: E402
 from .whatsapp_checkin import cloud as wa_cloud  # noqa: E402
 from .whatsapp_checkin import service as wa  # noqa: E402
 from . import adherence_risk, asr, llm_router, notify  # noqa: E402
-from .llm_router import NoProviderAvailable, Router, _env, configured_providers, provider_names  # noqa: E402
+from .llm_router import NoProviderAvailable, Router, _env, configured_providers, mode_line, ollama_headers, provider_names  # noqa: E402
 from .models import (  # noqa: E402
     ClinicalPatch, MedicineItem, MedicineItemIn, MedicineItemPatch, Patient, PatientCreate, PatientPatch,
     ReviewerAccount, ReviewIn, RuleItem, StoredFlag,
@@ -85,6 +85,7 @@ async def _lifespan(_app: FastAPI):
         raise
     if kind == "temporary":
         logging.getLogger("oushodh").warning("storage is temporary (SQLite file): demo data resets when the server sleeps")
+    logging.getLogger("oushodh").warning(mode_line())  # which privacy rule is in force, in every start-up log
     yield
 
 
@@ -297,7 +298,8 @@ def health(store: Store = Depends(get_store)) -> dict:
     ollama_up = False
     if base := _env("OLLAMA_BASE_URL"):
         try:
-            ollama_up = httpx.get(base.rstrip("/").removesuffix("/v1") + "/api/tags", timeout=1.5).status_code == 200
+            ollama_up = httpx.get(base.rstrip("/").removesuffix("/v1") + "/api/tags", headers=ollama_headers(),
+                                  timeout=1.5).status_code == 200
         except httpx.HTTPError:
             ollama_up = False
     tests_dir = Path(__file__).resolve().parent.parent / "tests"

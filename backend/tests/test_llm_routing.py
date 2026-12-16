@@ -12,8 +12,14 @@ from app.llm_router import NoProviderAvailable, Router, chain_providers, photo_p
 from app.models import MedicineItem, Patient, StoredFlag
 
 HOSTS = {"integrate.api.nvidia.com": "nvidia", "nara.example": "nararouter", "explab.example": "explab",
-         "openrouter.ai": "openrouter"}
+         "openrouter.ai": "openrouter", "laptop.trycloudflare.com": "ollama"}
 SAFE_BN = "পাসপোর্ট পাতায় গিয়ে প্রিন্ট বোতাম চাপুন।"
+
+
+@pytest.fixture
+def pilot(monkeypatch):
+    """DEMO_MODE off: real families, the strict privacy rule."""
+    monkeypatch.setenv("DEMO_MODE", "0")
 
 
 @pytest.fixture
@@ -36,7 +42,8 @@ def make_router(replies, hits):
     def handler(request):
         name = HOSTS[request.url.host]
         body = json.loads(request.content)
-        hits.append({"name": name, "timeout": request.extensions.get("timeout", {}).get("read"), "body": body})
+        hits.append({"name": name, "timeout": request.extensions.get("timeout", {}).get("read"), "body": body,
+                     "headers": dict(request.headers)})
         r = replies.get(name, 503)
         if isinstance(r, int):
             return httpx.Response(r, json={"error": "x"})
@@ -65,7 +72,7 @@ def test_ollama_is_skipped_quietly_on_render(three, monkeypatch):
     monkeypatch.setenv("OLLAMA_DISABLED", "")
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen")
-    assert names(chain_providers("sathi"))[-1] == "ollama"
+    assert names(chain_providers("sathi")) == ["nvidia", "ollama", "nararouter", "explab"]  # demo default order
     monkeypatch.setenv("RENDER", "true")
     assert "ollama" not in names(chain_providers("sathi"))
 
@@ -97,7 +104,8 @@ def test_all_providers_failing_raises_for_the_callers_fixed_text(three):
 
 # ---- privacy routing ------------------------------------------------------------------------
 
-def test_patient_content_never_reaches_a_may_log_provider(three):
+def test_patient_content_never_reaches_a_may_log_provider(three, pilot, monkeypatch):
+    monkeypatch.setenv("SATHI_CHAIN", "nvidia,nararouter,explab")  # may_log providers in the chain: privacy must block
     hits = []
     router = make_router({"nvidia": 503, "nararouter": SAFE_BN, "explab": SAFE_BN}, hits)
     with pytest.raises(NoProviderAvailable):
@@ -116,9 +124,10 @@ def answer_json(body):
     return json.dumps({"answer": SAFE_BN, "guide_ids": [], "language": "bn"}, ensure_ascii=False)
 
 
-def test_sathi_routing_a_patient_question_vs_a_general_how_to_question(three):
-    """On a patient's page the question carries the patient's state: NVIDIA (no retention) or the
+def test_sathi_routing_a_patient_question_vs_a_general_how_to_question(three, pilot, monkeypatch):
+    """Pilot: on a patient's page the question carries the patient's state: NVIDIA (no retention) or the
     fixed guide answer only. The general helper (no patient) may also use NaraRouter and ExpLab."""
+    monkeypatch.setenv("SATHI_CHAIN", "nvidia,nararouter,explab")
     hits = []
     router = make_router({"nvidia": 503, "nararouter": answer_json, "explab": answer_json}, hits)
     sathi.ask("passport print kora jay?", "bn", 1, router, state="HAS_ITEMS")
@@ -265,11 +274,14 @@ def zdr(three, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "or")
 
 
-def test_default_sathi_chain_tries_openrouter_zdr_second(zdr):
-    assert names(chain_providers("sathi")) == ["nvidia", "openrouter-zdr", "nararouter", "explab"]
+def test_default_sathi_chains_pilot_and_demo(zdr, tunnel, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "0")
+    assert names(chain_providers("sathi")) == ["nvidia", "ollama", "openrouter-zdr"]
+    monkeypatch.setenv("DEMO_MODE", "1")
+    assert names(chain_providers("sathi")) == ["nvidia", "ollama", "nararouter", "explab", "openrouter-zdr"]
 
 
-def test_patient_question_falls_through_to_openrouter_with_zdr_in_the_body(zdr):
+def test_patient_question_falls_through_to_openrouter_with_zdr_in_the_body(zdr, pilot):
     hits = []
     out = make_router({"nvidia": 503, "openrouter": SAFE_BN}, hits).chat("sathi", MSG)
     assert out.provider == "openrouter-zdr" and out.model == "z-ai/glm-5.3:free"
@@ -277,7 +289,7 @@ def test_patient_question_falls_through_to_openrouter_with_zdr_in_the_body(zdr):
     assert hits[1]["body"]["provider"] == ZDR
 
 
-def test_patient_content_to_openrouter_is_refused_without_zdr_in_the_body(zdr, monkeypatch):
+def test_patient_content_to_openrouter_is_refused_without_zdr_in_the_body(zdr, pilot, monkeypatch):
     monkeypatch.setattr(llm_router, "ZDR_ROUTING", {"provider": {"data_collection": "deny"}})
     hits = []
     with pytest.raises(NoProviderAvailable):
@@ -313,7 +325,7 @@ def test_openrouter_zdr_model_comes_from_env(zdr, monkeypatch):
     assert [p.model for p in chain_providers("sathi") if p.name == "openrouter-zdr"] == ["z-ai/glm-5.3-flash"]
 
 
-def test_the_only_allowed_provider_gets_the_whole_budget(three):
+def test_the_only_allowed_provider_gets_the_whole_budget(three, pilot):
     hits = []
     make_router({"nvidia": SAFE_BN}, hits).chat("sathi", MSG)  # patient content: only NVIDIA is allowed
     assert [h["name"] for h in hits] == ["nvidia"] and hits[0]["timeout"] == pytest.approx(8, abs=0.1)
@@ -336,3 +348,102 @@ def test_free_model_probe_never_holds_up_a_request(monkeypatch):
         if t.name == "probe-text":
             t.join(5)
     assert llm_router._auto_models["text"] == ["openrouter/free"]  # the probe ran and filled the list
+
+
+# ---- demo mode: made-up patients may reach nararouter and explab, after redaction --------------
+
+PATIENT_MSG = [{"role": "user", "content": "Rahima Begum (01712345678) asks how to print the passport"}]
+
+
+def test_demo_mode_lets_patient_questions_reach_nararouter_after_redaction(three, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "1")
+    hits = []
+    out = make_router({"nvidia": 503, "nararouter": SAFE_BN}, hits).chat("sathi", PATIENT_MSG, redact=["Rahima Begum"])
+    assert out.provider == "nararouter"
+    sent = json.dumps(hits[1]["body"]["messages"], ensure_ascii=False)
+    assert "Rahima" not in sent and "01712345678" not in sent and "রোগী" in sent
+
+
+def test_pilot_mode_keeps_patient_questions_from_nararouter_and_explab(three, pilot):
+    hits = []
+    with pytest.raises(NoProviderAvailable):
+        make_router({"nvidia": 503, "nararouter": SAFE_BN, "explab": SAFE_BN}, hits).chat("sathi", PATIENT_MSG)
+    assert names_hit(hits) == ["nvidia"]
+
+
+def test_photos_never_reach_may_log_even_in_demo_mode(three, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "1")
+    monkeypatch.setenv("VISION_CHAIN", "nvidia,nararouter")
+    monkeypatch.setenv("PRIVATE_VISION", "0")  # even with the photo allow-list off
+    hits = []
+    with pytest.raises(NoProviderAvailable):
+        make_router({"nvidia": 503, "nararouter": "{}"}, hits).chat("vision", MSG)
+    assert names_hit(hits) == ["nvidia"]
+
+
+def test_demo_mode_does_not_open_plain_openrouter_to_patient_content(zdr, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "1")
+    monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "some/model")
+    monkeypatch.setenv("SATHI_CHAIN", "openrouter")
+    hits = []
+    with pytest.raises(NoProviderAvailable):
+        make_router({"openrouter": SAFE_BN}, hits).chat("sathi", MSG)
+    assert hits == []
+
+
+@pytest.mark.parametrize("demo, words", [("1", "demo"), ("0", "pilot")])
+def test_startup_line_names_the_mode(monkeypatch, demo, words):
+    monkeypatch.setenv("DEMO_MODE", demo)
+    line = llm_router.mode_line()
+    assert line.startswith(f"mode: {words}")
+    assert ("nararouter" in line) is (demo == "1")
+
+
+# ---- Ollama on the laptop through a Cloudflare quick tunnel --------------------------------------
+
+@pytest.fixture
+def tunnel(monkeypatch):
+    monkeypatch.setenv("OLLAMA_DISABLED", "")
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "https://laptop.trycloudflare.com/v1")
+    monkeypatch.setenv("OLLAMA_MODEL", "gemma3:4b")
+    monkeypatch.setenv("OLLAMA_TUNNEL_TOKEN", "tunnel-secret")
+
+
+def test_tunnel_ollama_is_used_on_render_with_its_token(three, tunnel, pilot):
+    hits = []
+    out = make_router({"nvidia": 503, "ollama": SAFE_BN}, hits).chat("sathi", MSG)  # patient content: ollama is local
+    assert out.provider == "ollama"
+    assert hits[1]["headers"]["x-ollama-token"] == "tunnel-secret"
+    assert llm_router.privacy("ollama") == "local"
+
+
+def test_token_goes_only_to_ollama(three, tunnel):
+    hits = []
+    make_router({"nvidia": SAFE_BN}, hits).chat("sathi", MSG)
+    assert "x-ollama-token" not in hits[0]["headers"]
+
+
+@pytest.mark.parametrize("env", [{"OLLAMA_TUNNEL_TOKEN": ""}, {"OLLAMA_BASE_URL": "http://laptop.trycloudflare.com/v1"}])
+def test_a_tunnel_without_token_or_https_is_skipped_quietly(three, tunnel, monkeypatch, env):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert "ollama" not in names(chain_providers("sathi"))
+
+
+def test_a_local_ollama_url_is_still_skipped_on_render(three, tunnel, monkeypatch):
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+    assert "ollama" not in names(chain_providers("sathi"))
+
+
+def test_an_unreachable_tunnel_is_skipped_and_counts_for_the_breaker(three, tunnel, pilot):
+    def handler(request):
+        if request.url.host == "laptop.trycloudflare.com":
+            raise httpx.ConnectError("tunnel down")
+        return httpx.Response(503, json={})
+    router = Router(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    for _ in range(3):
+        with pytest.raises(NoProviderAvailable, match="ollama: connection"):
+            router.chat("sathi", MSG)
+    with pytest.raises(NoProviderAvailable, match="ollama: skipped:breaker"):
+        router.chat("sathi", MSG)

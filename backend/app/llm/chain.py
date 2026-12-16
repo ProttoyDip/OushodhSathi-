@@ -21,7 +21,7 @@ import time
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Collection, Literal
 
 import httpx
 
@@ -160,20 +160,24 @@ class FallbackChain:
         self.breaker, self.clock = breaker, clock
 
     def invoke(self, payload: Any, *, validate: Callable[[str], Any] | None = None, patient_content: bool = True,
-               redact: Callable[[Any], Any] | None = None) -> ChainResult:
+               redact: Callable[[Any], Any] | None = None, patient_ok: Collection[str] = ()) -> ChainResult:
         """patient_content defaults to True: only a caller that knows the request carries no patient
-        data may open the chain to may_log providers."""
+        data may open the chain to may_log providers. patient_ok names may_log providers that may still
+        get this (redacted) patient content: the demo instance's made-up patients only."""
         if redact is not None:
             payload = redact(payload)  # once, so every provider sees the same redacted input
         start = self.clock()
         attempts: list[Attempt] = []
         tried: set[str] = set()
-        allowed = {p.name for p in self.providers if p.enabled and not (patient_content and p.privacy == "may_log")}
+        def blocked(p: Provider) -> bool:
+            return patient_content and p.privacy == "may_log" and p.name not in patient_ok
+
+        allowed = {p.name for p in self.providers if p.enabled and not blocked(p)}
         for p in self.providers:
             if not p.enabled or p.name in tried:
                 continue
             tried.add(p.name)
-            if patient_content and p.privacy == "may_log":
+            if blocked(p):
                 attempts.append(Attempt(p.name, "skipped:privacy"))
                 continue
             left = self.total_budget_s - (self.clock() - start)

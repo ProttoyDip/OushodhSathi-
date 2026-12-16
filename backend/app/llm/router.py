@@ -212,9 +212,41 @@ def vision_allowed() -> set[str] | None:
     return {x.strip().lower() for x in (_env("VISION_PROVIDERS") or "nvidia,ollama").split(",") if x.strip()}
 
 
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal")
+
+
 def ollama_off() -> bool:
-    """Ollama runs on a laptop, not on Render (RENDER is set there): skip it quietly."""
-    return _env("OLLAMA_DISABLED").lower() in ("1", "true") or bool(_env("RENDER"))
+    """Skip Ollama quietly when it cannot be used from here: a localhost URL on Render (RENDER is set
+    there), or a tunnel to the laptop (docs/OLLAMA_TUNNEL.md) that is not https or has no OLLAMA_TUNNEL_TOKEN,
+    which the gate in front of Ollama requires. An unreachable tunnel fails like any provider (breaker)."""
+    if _env("OLLAMA_DISABLED").lower() in ("1", "true"):
+        return True
+    url = httpx.URL(_env("OLLAMA_BASE_URL") or "http://localhost:11434")
+    if url.host in _LOCAL_HOSTS:
+        return bool(_env("RENDER"))
+    return url.scheme != "https" or not _env("OLLAMA_TUNNEL_TOKEN")
+
+
+def ollama_headers() -> dict[str, str]:
+    """The tunnel gate's header (scripts/ollama_gate.py); sent to Ollama only, never to another provider."""
+    token = _env("OLLAMA_TUNNEL_TOKEN")
+    return {"X-Ollama-Token": token} if token else {}
+
+
+def demo_mode() -> bool:
+    """The demo instance (made-up patients only). Off = a pilot with real families."""
+    return _env("DEMO_MODE").lower() in ("1", "true", "yes")
+
+
+# demo instance only: may_log providers that may get patient-page questions, after redaction (never photos)
+DEMO_PATIENT_OK = frozenset({"nararouter", "explab"})
+
+
+def mode_line() -> str:
+    if demo_mode():
+        return ("mode: demo (made-up patients): patient-page questions may also go to nararouter and explab, "
+                "after redaction; photos only to no_retention or local providers")
+    return "mode: pilot (real families): patient content only to no_retention or local providers"
 
 
 def configured_providers(task: Task, client: httpx.Client | None = None) -> list[Provider]:
@@ -288,12 +320,15 @@ class ChainSpec:
     budget_s: float
     first_timeout_s: float
     other_timeout_s: float
+    demo_default: str = ""  # the default on the demo instance, when it differs
 
 
 CHAINS = {
     # a family is waiting: 8 s in all, the first provider gets 6 s, the rest 3 s each (the only allowed one: all 8).
-    # Patient content: nvidia, openrouter-zdr, then the fixed answer (nararouter and explab may keep prompts).
-    "sathi": ChainSpec("sathi", "SATHI_CHAIN", "nvidia,openrouter-zdr,nararouter,explab,ollama", 8, 6, 3),
+    # Pilot: nvidia, ollama (the laptop, through the tunnel), openrouter-zdr, then the fixed answer.
+    # Demo (made-up patients): nararouter and explab join before openrouter-zdr.
+    "sathi": ChainSpec("sathi", "SATHI_CHAIN", "nvidia,ollama,openrouter-zdr", 8, 6, 3,
+                       demo_default="nvidia,ollama,nararouter,explab,openrouter-zdr"),
     "explain": ChainSpec("explain", "EXPLAIN_CHAIN", "nvidia,ollama", 60, 45, 30),
     "vision": ChainSpec("vision", "VISION_CHAIN", "nvidia", 90, 60, 60),
     "text": ChainSpec("text", "TEXT_CHAIN", "", 120, 60, 60),
@@ -320,7 +355,8 @@ def chain_spec(task: str) -> ChainSpec:
 
 
 def chain_names(spec: ChainSpec) -> list[str]:
-    return [n.strip().lower() for n in (_env(spec.env) or spec.default).split(",") if n.strip()]
+    default = spec.demo_default if spec.demo_default and demo_mode() else spec.default
+    return [n.strip().lower() for n in (_env(spec.env) or default).split(",") if n.strip()]
 
 
 def _order(providers: list[Provider], spec: ChainSpec) -> list[Provider]:
@@ -389,7 +425,8 @@ class Router:
         out = fallback.FallbackChain(spec.name, steps, spec.budget_s if budget_s is None else budget_s,
                                      final=lambda: None).invoke(
             messages, validate=check, patient_content=patient or spec.name == "vision",
-            redact=lambda m: redact_messages(m, redact))
+            redact=lambda m: redact_messages(m, redact),
+            patient_ok=DEMO_PATIENT_OK if demo_mode() and spec.name != "vision" else ())
         if out.provider == "final":
             raise NoProviderAvailable("all providers failed: " + "; ".join(
                 f"{a.provider}: {a.outcome}" for a in out.attempts))
@@ -415,9 +452,9 @@ class Router:
                 body.update(ZDR_ROUTING)
             if patient and p.base_url == OPENROUTER_BASE and not zdr_forced(body):
                 raise fallback.ProviderError("refused:privacy")  # never sent: OpenRouter sees patient content only with ZDR
+            headers = {"Authorization": f"Bearer {p.api_key}", **(ollama_headers() if p.name == "ollama" else {})}
             try:
-                r = self.client.post(f"{p.base_url}/chat/completions", json=body,
-                                     headers={"Authorization": f"Bearer {p.api_key}"}, timeout=timeout_s)
+                r = self.client.post(f"{p.base_url}/chat/completions", json=body, headers=headers, timeout=timeout_s)
             except httpx.TimeoutException as e:
                 raise fallback.ProviderError("timeout") from e
             except httpx.HTTPError as e:  # connection refused (e.g. Ollama not running), TLS, ...

@@ -10,7 +10,7 @@ from tests.conftest import DOCTOR
 from app.models import MedicineItem
 from app.savings import NOTICE_BN, find_savings
 
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 APPROVED = "2026-10-01T00:00:00+00:00"
 
 
@@ -111,7 +111,7 @@ def test_only_a_reviewer_approves_a_ramadan_plan(client):
     assert [m["brand"] for m in ram["sehri"]] == ["Comet"]
     assert sorted(m["brand"] for m in ram["iftar"]) == ["Angilock", "Comet"]
     assert [m["brand"] for m in ram["not_in_plan"]] == ["Atova"]  # nothing disappears silently
-    assert ram["approved_by"] == "Dr. R" and r["ramadan_status"] == "approved"
+    assert ram["approved_by"] == "Test doctor" and r["ramadan_status"] == "approved"
     assert client.get("/ramadan/requests", headers=TOKEN).json() == []
     # the family ends it after Ramadan: back to the usual times
     client.delete(f"/patients/{pid}/ramadan")

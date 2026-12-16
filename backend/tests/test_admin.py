@@ -100,7 +100,7 @@ def test_an_invite_is_shown_once_and_stored_hashed(client, store, admin):
     assert "/review/invite/" in body["invite_url"]
     assert body["token"] not in str(store._all("SELECT * FROM reviewers"))
     listed = client.get("/admin/reviewers", headers=admin).json()
-    assert body["token"] not in str(listed) and listed[0]["email"] == DOCTOR_IN["email"]
+    assert body["token"] not in str(listed) and DOCTOR_IN["email"] in [r["email"] for r in listed]
     assert "reviewer.invite" in actions(store)
 
 

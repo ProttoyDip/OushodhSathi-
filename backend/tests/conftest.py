@@ -36,6 +36,7 @@ def _isolated_env(monkeypatch):
     monkeypatch.setenv("ADMIN_SETUP_TOKEN", "test-admin")
     monkeypatch.delenv("ADMIN_TOKEN", raising=False)
     monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.delenv("SYNTHETIC_DATA_ONLY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from app import ratelimit
     ratelimit.windows.reset()
@@ -46,16 +47,29 @@ def _isolated_env(monkeypatch):
 
 
 DOCTOR_SESSION = "test-doctor-session"
+PHARMACIST_SESSION = "test-pharmacist-session"
+
+
+def _real_reviewer(s, role: str, session: str) -> None:
+    """A checked, active reviewer account (is_demo=0) with a known session: tests review real households with it.
+    The demo logins open demo households only (tests/test_demo_scope.py)."""
+    from app.store import now, token_hash
+    name = "Test pharmacist" if role == "pharmacist" else "Test doctor"
+    uid = s._insert("INSERT INTO users (email, password_hash, name, locale, role, created_at) VALUES (?, '!', ?, 'bn', ?, ?)",
+                    (f"test-{role}@example.org", name, f"reviewer_{role}", now()))
+    s._insert("INSERT INTO reviewers (name, role, email, token_hash, status, is_demo, user_id, checked_on, created_at) "
+              "VALUES (?, ?, ?, ?, 'active', 0, ?, '2026-12-01', ?)",
+              (name, role, f"test-{role}@example.org", token_hash(session + "-unused"), uid, now()))
+    s._insert("INSERT INTO sessions (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
+              (uid, token_hash(session), now(), "2999-01-01T00:00:00+00:00"))
 
 
 @pytest.fixture
 def store(tmp_path):
-    from app.store import Store, now, token_hash
+    from app.store import Store
     s = Store(tmp_path / "test.db")
-    # the demo doctor signs in with a session (the +doctor token is gone); tests reuse one known session
-    uid = s.demo_reviewer("doctor")
-    s._insert("INSERT INTO sessions (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
-              (uid, token_hash(DOCTOR_SESSION), now(), "2999-01-01T00:00:00+00:00"))
+    _real_reviewer(s, "doctor", DOCTOR_SESSION)
+    _real_reviewer(s, "pharmacist", PHARMACIST_SESSION)
     return s
 
 
@@ -80,12 +94,13 @@ def _reset_embedding_pause():
 
 # ---- reviewer logins by role (Prompt 20, Stage C: no cross-reviewing) -----------------------------------------
 ORIGIN = "http://localhost:3000"
-PHARMACIST = {"X-Reviewer-Token": "test-token"}
+PHARMACIST = {"Cookie": f"__Host-session={PHARMACIST_SESSION}", "Origin": ORIGIN}
 DOCTOR = {"Cookie": f"__Host-session={DOCTOR_SESSION}", "Origin": ORIGIN}
+DEMO_TOKEN = {"X-Reviewer-Token": "test-token"}  # the shared demo pharmacist: demo households only
 
 
 def owner_of(client, flag_id: int) -> dict:
-    """The demo login of the role this finding is routed to: only that role may decide, undo, open or explain it."""
+    """The reviewer login of the role this finding is routed to: only that role may decide, undo, open or explain it."""
     for headers in (PHARMACIST, DOCTOR):
         r = client.get(f"/flags/{flag_id}/why", headers=headers)
         if r.status_code != 403:

@@ -7,7 +7,7 @@ from app.next_step import StepContext, next_step
 from app.stats import wilson
 from app.triage import household_risk
 
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 
 
 def home(client, approve=True):

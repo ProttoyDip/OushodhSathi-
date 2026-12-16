@@ -177,7 +177,7 @@ Set these on Render. Names only here; values go in Render's environment, never i
 | Public pack check | `TURNSTILE_SECRET_KEY` on Render and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on Vercel, `PUBLIC_CHECK_DAILY_BUDGET` | Turnstile is skipped without keys; limits still apply |
 | Photo storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes: photos stay in the database, capped at 500 |
 | Due work | `TICK_SECRET` for the `/jobs/tick` cron | the tick is refused without it |
-| Model fallback chains | `SATHI_CHAIN` (blank = pilot `nvidia,ollama,openrouter-zdr`; demo `nvidia,ollama,nararouter,explab,openrouter-zdr`), `EXPLAIN_CHAIN=nvidia,ollama`, `VISION_CHAIN=nvidia`, `TEXT_CHAIN` (blank = every configured provider), `NVIDIA_PRIVACY` (blank = no_retention; `may_log` keeps patient content and photos away from NVIDIA), `OPENROUTER_ZDR_MODEL` (blank = `z-ai/glm-5.3:free`; used by `openrouter-zdr`, which forces zero data retention in every request and needs `OPENROUTER_API_KEY`). Reorder the lists to change who answers first, no code change. Ollama is skipped on Render by itself unless `OLLAMA_BASE_URL` is an https tunnel with `OLLAMA_TUNNEL_TOKEN` set ([OLLAMA_TUNNEL.md](OLLAMA_TUNNEL.md)). See [LLM_FALLBACK.md](LLM_FALLBACK.md) | the defaults above apply |
+| Model fallback chains | `SATHI_CHAIN` (blank = `nvidia,ollama,nararouter,openrouter-zdr`, where nararouter answers general how-to questions only; with `SYNTHETIC_DATA_ONLY=1`, `nvidia,ollama,nararouter,explab,openrouter-zdr`), `EXPLAIN_CHAIN=nvidia,ollama`, `VISION_CHAIN=nvidia`, `TEXT_CHAIN` (blank = every configured provider), `NVIDIA_PRIVACY` (blank = no_retention; `may_log` keeps patient content and photos away from NVIDIA), `OPENROUTER_ZDR_MODEL` (blank = `z-ai/glm-5.3:free`; used by `openrouter-zdr`, which forces zero data retention in every request and needs `OPENROUTER_API_KEY`). Reorder the lists to change who answers first, no code change. Ollama is skipped on Render by itself unless `OLLAMA_BASE_URL` is an https tunnel with `OLLAMA_TUNNEL_TOKEN` set ([OLLAMA_TUNNEL.md](OLLAMA_TUNNEL.md)). See [LLM_FALLBACK.md](LLM_FALLBACK.md) | the defaults above apply |
 
 The `/jobs/tick` cron (cron-job.org, `POST /jobs/tick` with header `X-Tick-Secret`) runs reminders, missed doses,
 check-in calls, WhatsApp check-ins, the weekly email and the email queue (`_due_tasks` in `backend/app/main.py`;
@@ -185,6 +185,11 @@ check-in calls, WhatsApp check-ins, the weekly email and the email queue (`_due_
 deleted on this branch.
 
 > **Set TICK_SECRET on Render and the cron-job.org job before merging, or this work stops.**
+
+> **`SYNTHETIC_DATA_ONLY=1` is for the demo API (`oushodhsathi-demo-api`) only. Never set it on the pilot.** It is the
+> only switch that lets patient-page questions reach providers that may keep prompts (nararouter, explab), after
+> names and phone numbers are redacted; `DEMO_MODE` alone does not. Photos never go to them. The API refuses to start
+> if it is set and any household in the database is real (`is_demo=0`). The start-up log shows both settings.
 
 WhatsApp template text for Meta: [WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md). What each path costs: [COSTS.md](COSTS.md).
 

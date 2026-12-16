@@ -7,9 +7,9 @@ timing plan is the doctor's. The wrong role gets 403 with a plain message; the d
 """
 import pytest
 
-from tests.conftest import DOCTOR, admin_login
+from tests.conftest import DEMO_TOKEN, DOCTOR, ORIGIN, admin_login, session_headers
+from tests.conftest import PHARMACIST as PHARM
 
-PHARM = {"X-Reviewer-Token": "test-token"}
 DOC = DOCTOR
 FOR_DOCTOR = "This case is for a doctor"
 FOR_PHARMACIST = "This case is for a pharmacist"
@@ -120,10 +120,12 @@ def test_an_admin_reassigns_a_finding_with_a_reason(client, case):
 
 
 def test_the_demo_doctor_login_is_refused_on_the_pilot(client, monkeypatch):
-    assert client.get("/flags", headers=DOC).status_code == 200      # demo instance: the demo doctor account works
+    demo_doc = session_headers(client.post("/auth/demo-reviewer", json={"role": "doctor"}, headers={"Origin": ORIGIN}))
+    assert client.get("/flags", headers=demo_doc).status_code == 200  # demo instance: the demo doctor account works
     monkeypatch.setenv("DEMO_MODE", "false")
-    assert client.get("/flags", headers=DOC).status_code == 401      # pilot: no shared logins at all
-    assert client.get("/flags", headers=PHARM).status_code == 401
+    assert client.get("/flags", headers=demo_doc).status_code == 401  # pilot: no shared logins at all
+    assert client.get("/flags", headers=DEMO_TOKEN).status_code == 401
+    assert client.get("/flags", headers=DOC).status_code == 200  # a real, checked account still works
 
 
 def test_a_reassignment_is_written_to_the_audit_log(client, store, case):

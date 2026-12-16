@@ -113,7 +113,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `SATHI_CHAIN` | unset | blank = pilot nvidia,ollama,openrouter-zdr; demo nvidia,ollama,nararouter,explab,openrouter-zdr (8 s; docs/LLM_FALLBACK.md) |
+| `SATHI_CHAIN` | unset | blank = nvidia,ollama,nararouter,openrouter-zdr (nararouter: general questions only); SYNTHETIC_DATA_ONLY=1 adds explab (8 s; docs/LLM_FALLBACK.md) |
 | `SATHI_INTENT_MODEL` | `off` | escalate-only intent classifier; turn on only after eval/run_intent_eval.py passes (200+ human held-out examples) |
 | `EMBEDDINGS_DISABLED` | unset | 1 = never call the embeddings API (Sathi uses keyword search only) |
 | `HELP_INDEX_ON_START` | unset | 1 = build Sathi's vector index at start-up if it is empty (needs NVIDIA_API_KEY) |
@@ -140,6 +140,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
+| `SYNTHETIC_DATA_ONLY` | unset | 1 on the DEMO API only: patient-page questions may reach nararouter/explab (redacted); refuses to start if any household is real |
 | `EXPLAIN_CHAIN` | `nvidia,ollama` | explanations and clinical summaries; final = the fixed template |
 | `VISION_CHAIN` | `nvidia` | photos; never a may_log provider; final = needs confirmation |
 | `TEXT_CHAIN` | unset | intent check and brand research; blank = every configured provider |

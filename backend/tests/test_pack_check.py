@@ -2,7 +2,7 @@ from tests.conftest import owner_of
 """Counterfeit awareness: a reviewer-only pack checklist and a help-guide entry. No verdicts."""
 from pathlib import Path
 
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 HELP = Path(__file__).resolve().parents[2] / "docs" / "help"
 
 

@@ -10,7 +10,7 @@ from app.rules import kidney_dose, kidney_test_due, run_rules
 from app.tables import load_rule_tables
 
 TODAY = date(2026, 11, 14)
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 
 
 def item(i, brand):

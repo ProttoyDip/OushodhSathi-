@@ -8,7 +8,7 @@ from app import clinical
 from app.llm_router import NoProviderAvailable, RouterResult
 from app.models import MedicineItem, Patient
 
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 
 
 class FakeRouter:
@@ -125,7 +125,7 @@ def test_purpose_and_stopped_are_reviewer_only(client):
     body = {"purpose": "Pain or fever", "purpose_bn": "ব্যথা বা জ্বর", "stopped": True, "reviewer": "Pharm"}
     assert client.patch(f"/items/{item['id']}/clinical", json=body).status_code == 401
     r = client.patch(f"/items/{item['id']}/clinical", json=body, headers=TOKEN).json()
-    assert r["purpose_bn"] == "ব্যথা বা জ্বর" and r["stopped"] and r["stopped_by"] == "Pharm"
+    assert r["purpose_bn"] == "ব্যথা বা জ্বর" and r["stopped"] and r["stopped_by"] == "Test pharmacist"
     # the family cannot write these through the normal item patch
     client.patch(f"/items/{item['id']}", json={"purpose": "x", "stopped": False})
     assert client.get(f"/patients/{pid}/items").json()[0]["stopped"] is True
@@ -167,7 +167,7 @@ def test_allergies_need_the_pharmacist_again_after_an_edit(client):
     pid = household(client)
     client.patch(f"/patients/{pid}", json={"allergies": ["Penicillin"]})
     client.post(f"/patients/{pid}/allergies/confirm", json={"reviewer": "Pharm"}, headers=TOKEN)
-    assert client.get(f"/patients/{pid}/passport").json()["allergies_confirmed_by"] == "Pharm"
+    assert client.get(f"/patients/{pid}/passport").json()["allergies_confirmed_by"] == "Test pharmacist"
     client.patch(f"/patients/{pid}", json={"allergies": ["Penicillin", "Sulfa"]})
     assert client.get(f"/patients/{pid}/passport").json()["allergies_confirmed_by"] is None
 
@@ -198,7 +198,7 @@ def test_passport_lists_prescribers_and_last_review(client):
     client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "confirmed", "reviewer": "Dr. R", "note": "ok"})
     p = client.get(f"/patients/{pid}/passport").json()
     assert {x["name"] for x in p["prescribers"]} == {"Local drug shop", "Village doctor"}
-    assert p["last_reviewed"]["by"] == "Dr. R" and p["last_reviewed"]["role"] == "doctor"
+    assert p["last_reviewed"]["by"] == "Test doctor" and p["last_reviewed"]["role"] == "doctor"
 
 
 # ---- FHIR --------------------------------------------------------------------------------

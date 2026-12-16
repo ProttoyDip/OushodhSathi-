@@ -62,7 +62,7 @@ MSG = [{"role": "user", "content": "how do I print the passport?"}]
 # ---- chains from env ------------------------------------------------------------------------
 
 def test_default_chains(three):
-    assert names(chain_providers("sathi")) == ["nvidia", "nararouter", "explab"]  # ollama is off in tests
+    assert names(chain_providers("sathi")) == ["nvidia", "nararouter"]  # ollama is off in tests; explab: synthetic only
     assert names(chain_providers("explain_bn")) == ["nvidia"]
     assert names(chain_providers("clinical")) == ["nvidia"]
     assert names(chain_providers("vision")) == ["nvidia"]
@@ -72,7 +72,7 @@ def test_ollama_is_skipped_quietly_on_render(three, monkeypatch):
     monkeypatch.setenv("OLLAMA_DISABLED", "")
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen")
-    assert names(chain_providers("sathi")) == ["nvidia", "ollama", "nararouter", "explab"]  # demo default order
+    assert names(chain_providers("sathi")) == ["nvidia", "ollama", "nararouter"]  # default order
     monkeypatch.setenv("RENDER", "true")
     assert "ollama" not in names(chain_providers("sathi"))
 
@@ -275,10 +275,23 @@ def zdr(three, monkeypatch):
 
 
 def test_default_sathi_chains_pilot_and_demo(zdr, tunnel, monkeypatch):
+    pilot_chain = ["nvidia", "ollama", "nararouter", "openrouter-zdr"]  # nararouter: general questions only
     monkeypatch.setenv("DEMO_MODE", "0")
-    assert names(chain_providers("sathi")) == ["nvidia", "ollama", "openrouter-zdr"]
-    monkeypatch.setenv("DEMO_MODE", "1")
+    assert names(chain_providers("sathi")) == pilot_chain
+    monkeypatch.setenv("DEMO_MODE", "1")  # DEMO_MODE alone changes nothing here
+    assert names(chain_providers("sathi")) == pilot_chain
+    monkeypatch.setenv("SYNTHETIC_DATA_ONLY", "1")
     assert names(chain_providers("sathi")) == ["nvidia", "ollama", "nararouter", "explab", "openrouter-zdr"]
+
+
+def test_pilot_default_chain_general_question_may_use_nararouter_patient_question_may_not(three, pilot):
+    hits = []
+    router = make_router({"nvidia": 503, "nararouter": SAFE_BN, "explab": SAFE_BN}, hits)
+    assert router.chat("sathi", MSG, patient=False).provider == "nararouter"
+    hits.clear()
+    with pytest.raises(NoProviderAvailable):
+        router.chat("sathi", PATIENT_MSG)
+    assert names_hit(hits) == ["nvidia"]
 
 
 def test_patient_question_falls_through_to_openrouter_with_zdr_in_the_body(zdr, pilot):
@@ -350,13 +363,18 @@ def test_free_model_probe_never_holds_up_a_request(monkeypatch):
     assert llm_router._auto_models["text"] == ["openrouter/free"]  # the probe ran and filled the list
 
 
-# ---- demo mode: made-up patients may reach nararouter and explab, after redaction --------------
+# ---- SYNTHETIC_DATA_ONLY: made-up patients may reach nararouter and explab, after redaction ------
 
 PATIENT_MSG = [{"role": "user", "content": "Rahima Begum (01712345678) asks how to print the passport"}]
 
 
-def test_demo_mode_lets_patient_questions_reach_nararouter_after_redaction(three, monkeypatch):
+@pytest.fixture
+def synthetic(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "1")
+    monkeypatch.setenv("SYNTHETIC_DATA_ONLY", "1")
+
+
+def test_synthetic_data_lets_patient_questions_reach_nararouter_after_redaction(three, synthetic):
     hits = []
     out = make_router({"nvidia": 503, "nararouter": SAFE_BN}, hits).chat("sathi", PATIENT_MSG, redact=["Rahima Begum"])
     assert out.provider == "nararouter"
@@ -371,8 +389,16 @@ def test_pilot_mode_keeps_patient_questions_from_nararouter_and_explab(three, pi
     assert names_hit(hits) == ["nvidia"]
 
 
-def test_photos_never_reach_may_log_even_in_demo_mode(three, monkeypatch):
-    monkeypatch.setenv("DEMO_MODE", "1")
+def test_demo_mode_alone_keeps_patient_questions_from_nararouter_and_explab(three, monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "1")  # SYNTHETIC_DATA_ONLY unset: the strict rule stays
+    monkeypatch.setenv("SATHI_CHAIN", "nvidia,nararouter,explab")
+    hits = []
+    with pytest.raises(NoProviderAvailable):
+        make_router({"nvidia": 503, "nararouter": SAFE_BN, "explab": SAFE_BN}, hits).chat("sathi", PATIENT_MSG)
+    assert names_hit(hits) == ["nvidia"]
+
+
+def test_photos_never_reach_may_log_even_with_synthetic_data(three, synthetic, monkeypatch):
     monkeypatch.setenv("VISION_CHAIN", "nvidia,nararouter")
     monkeypatch.setenv("PRIVATE_VISION", "0")  # even with the photo allow-list off
     hits = []
@@ -381,8 +407,7 @@ def test_photos_never_reach_may_log_even_in_demo_mode(three, monkeypatch):
     assert names_hit(hits) == ["nvidia"]
 
 
-def test_demo_mode_does_not_open_plain_openrouter_to_patient_content(zdr, monkeypatch):
-    monkeypatch.setenv("DEMO_MODE", "1")
+def test_synthetic_data_does_not_open_plain_openrouter_to_patient_content(zdr, synthetic, monkeypatch):
     monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "some/model")
     monkeypatch.setenv("SATHI_CHAIN", "openrouter")
     hits = []
@@ -391,12 +416,13 @@ def test_demo_mode_does_not_open_plain_openrouter_to_patient_content(zdr, monkey
     assert hits == []
 
 
-@pytest.mark.parametrize("demo, words", [("1", "demo"), ("0", "pilot")])
-def test_startup_line_names_the_mode(monkeypatch, demo, words):
+@pytest.mark.parametrize("demo, syn", [("1", "1"), ("1", "0"), ("0", "0")])
+def test_startup_line_shows_both_settings(monkeypatch, demo, syn):
     monkeypatch.setenv("DEMO_MODE", demo)
+    monkeypatch.setenv("SYNTHETIC_DATA_ONLY", syn)
     line = llm_router.mode_line()
-    assert line.startswith(f"mode: {words}")
-    assert ("nararouter" in line) is (demo == "1")
+    assert f"DEMO_MODE={demo}" in line and f"SYNTHETIC_DATA_ONLY={syn}" in line
+    assert ("explab" in line) is (syn == "1")  # who may get patient-page questions
 
 
 # ---- Ollama on the laptop through a Cloudflare quick tunnel --------------------------------------

@@ -1,5 +1,5 @@
 from tests.conftest import owner_of
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 
 
 def make_patient(client, age=68):
@@ -73,7 +73,7 @@ def test_rerunning_check_keeps_review_decisions(client):
     flags = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()
     dup = [f for f in flags if f["code"] == "DUPLICATE_GENERIC"]
     assert len(dup) == 1 and dup[0]["id"] == fid
-    assert dup[0]["status"] == "confirmed" and dup[0]["reviewer"] == "Dr"
+    assert dup[0]["status"] == "confirmed" and dup[0]["reviewer"] == "Test doctor" # a personal login records its own name
 
 
 def test_undo_returns_flag_to_pending_and_hides_it_from_family(client):

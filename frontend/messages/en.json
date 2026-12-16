@@ -1459,7 +1459,7 @@
       "whatsapp": "Tell us on WhatsApp (the check-in number)",
       "whatsappEstimate": "At most {n} messages a month, about ${usd}.",
       "whatsappOff": "WhatsApp is not set up on this server.",
-      "email": "A summary by email the next morning",
+      "email": "An email when a time is not marked, and a summary the next morning",
       "emailNeeds": "Add an email address above first.",
       "telegram": "Telegram chat ID (optional)",
       "telegramHelp": "Your family Telegram group's chat ID. Leave it empty to keep Telegram off.",

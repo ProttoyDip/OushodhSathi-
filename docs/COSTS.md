@@ -12,7 +12,7 @@ path on.
 | API | Render free | Sleeps after 15 idle minutes; first request after that takes up to about a minute | "Starting up" notice; [KEEP_AWAKE.md](KEEP_AWAKE.md) |
 | Database | Supabase Postgres free | 500 MB | `/admin` storage line; photos capped at 500 in the database (`DB_PHOTO_CAP`) |
 | Photos | Supabase Storage free | 1 GB | `/admin` storage line |
-| Email | Gmail API (or SMTP) | `EMAIL_DAILY_CAP`, default 400 a day; the rest waits for the next day | `/admin` email line |
+| Email | Gmail API (or SMTP) | `EMAIL_DAILY_CAP`, default 400 a day; digests and weekly emails over it wait for the next day, missed-dose alerts never do (below) | `/admin` email line |
 | Push reminders | Web Push (VAPID) | Free | - |
 | Telegram alerts | Telegram Bot API | Free | - |
 | Bot check on `/check` | Cloudflare Turnstile | Free | - |
@@ -36,7 +36,8 @@ Assumes three medicine times a day, a weekly email per family, and the defaults 
 | --- | --- | --- | --- |
 | Hosting | $0 (Render free) | $0, or $7 so the API never sleeps | $7 (Render Starter) |
 | Weekly family email | about 2 a day | about 15 a day | about 143 a day, under the 400 cap |
-| Missed-dose email digest (families who turn it on) | at most 10 a day | at most 100 a day | at most 1,000 a day: over the 400 cap, so the rest go out the next day. Raise `EMAIL_DAILY_CAP` only if the sending account allows it |
+| Missed-dose email alert (families who turn it on) | at most 30 a day | at most 300 a day | up to 3,000 a day, over the 400 cap. Alerts go first and are never queued: at the cap an alert goes by push, then WhatsApp (if on), then the in-app feed, and one that cannot go out within 2 hours of its due time is dropped and logged. Raise `EMAIL_DAILY_CAP` only if the sending account allows it |
+| Missed-dose email digest (next morning) | at most 10 a day | at most 100 a day | at most 1,000 a day: after the alerts, so over the cap the rest wait for the next day |
 | WhatsApp missed-dose alerts | under the cap | the 300 cap can run out late in the month | the 300 cap covers few families; at most 90 a month per family (about $0.36) if you raise it |
 | Push reminders and Telegram | $0 | $0 | $0 |
 | Database | well under 500 MB | under 500 MB | watch the `/admin` storage line; Supabase Pro is $25 a month if it fills |

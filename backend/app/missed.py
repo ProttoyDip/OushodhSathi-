@@ -6,8 +6,11 @@ it). Only today's slots (Dhaka date) are checked, and only slots after the plan 
 slot is announced once a day (the notifications table).
 
 Channels: the in-app feed always; push to opted-in devices; WhatsApp to the number the family consented to for
-check-ins, Telegram to the family's chat, and a next-morning email digest only when the family turned each on.
-Between 22:00 and 07:00 only the feed is written. WhatsApp stops at WHATSAPP_MONTHLY_CAP sends a month in all.
+check-ins, Telegram to the family's chat, and email when the family turned each on. The email alert goes at once
+within EMAIL_DAILY_CAP and is never queued; at the cap the alert relies on push, then WhatsApp (if on), then the
+feed. A next-morning digest follows by email. Alerts are sent before digests (and, on the tick, before weekly
+emails). An alert that cannot go out within ALERT_WINDOW of its due time (a late tick, or 22:00-07:00 quiet
+hours) is dropped and logged; the feed still shows it. WhatsApp stops at WHATSAPP_MONTHLY_CAP sends a month.
 
 Wording: Bangla first, says only that a medicine was not marked as taken, and points to the pharmacist. It never
 tells anyone to take it now, that it is late, or to double up (tests/test_stage_f.py checks every channel).
@@ -21,7 +24,7 @@ from datetime import date, datetime, timedelta
 
 import httpx
 
-from . import push
+from . import notify, push
 from .store import Store
 from .voice_calls import phone
 from .voice_calls import service as calls
@@ -31,6 +34,7 @@ from .whatsapp_checkin.flow import TEMPLATE_LANGUAGE
 log = logging.getLogger("oushodh")
 
 DEFAULT_GRACE_MIN = 120
+ALERT_WINDOW = timedelta(hours=2)  # after slot time + grace; later than that, the alert is dropped
 GRACE_RANGE = (30, 360)
 WHATSAPP_MONTHLY_CAP = 300
 WHATSAPP_USD = 0.004  # one utility template message to Bangladesh, about
@@ -45,6 +49,8 @@ TEXTS = {
                  "OushodhSathi: a medicine has not been marked as taken. Questions? Ask the pharmacist."),
     "telegram": ("ওষুধসাথী: একটি ওষুধ এখনো 'খেয়েছি' চিহ্ন পায়নি। প্রশ্ন থাকলে ফার্মাসিস্টকে জিজ্ঞেস করুন।\n"
                  "OushodhSathi: a medicine has not been marked as taken. Questions? Ask the pharmacist."),
+    "email_alert": ("ওষুধসাথী: একটি ওষুধ এখনো 'খেয়েছি' চিহ্ন পায়নি। প্রশ্ন থাকলে ফার্মাসিস্টকে জিজ্ঞেস করুন।\n"
+                    "OushodhSathi: a medicine has not been marked as taken. Questions? Ask the pharmacist."),
     "email": ("গতকাল এই সময়ের ওষুধ 'খেয়েছি' চিহ্ন পায়নি। প্রশ্ন থাকলে ফার্মাসিস্টকে জিজ্ঞেস করুন।\n"
               "Yesterday these medicine times were not marked as taken. Questions? Ask the pharmacist."),
 }
@@ -60,6 +66,11 @@ def _approved_at(it) -> datetime:
 
 
 def missed_slots(store: Store, p, at: datetime) -> list[str]:
+    return [slot for slot, _ in missed_slots_due(store, p, at)]
+
+
+def missed_slots_due(store: Store, p, at: datetime) -> list[tuple[str, datetime]]:
+    """(slot, when it became missed: slot time + grace) for today's missed slots."""
     day = at.date()
     ds = day.isoformat()
     ticked = {(d["item_id"], d["slot"]) for d in store.list_doses(p.id, since=ds) if d["day"] == ds}
@@ -70,7 +81,7 @@ def missed_slots(store: Store, p, at: datetime) -> list[str]:
         if at < due + timedelta(minutes=p.missed_grace_min):
             continue
         if any(slot in it.schedule and _approved_at(it) <= due and (it.id, slot) not in ticked for it in items):
-            out.append(slot)
+            out.append((slot, due + timedelta(minutes=p.missed_grace_min)))
     return out
 
 
@@ -99,6 +110,12 @@ def _skip(out: dict, why: str) -> None:
 
 
 def _send(store: Store, p, slot: str, day: date, out: dict) -> None:
+    if p.missed_email and p.family_email and notify.configured():
+        subject = "ওষুধসাথী: ওষুধ চিহ্ন পায়নি · A medicine was not marked"
+        if notify.deliver(store, notify.Email(p.family_email, subject, TEXTS["email_alert"]), queue=False) == "sent":
+            out["emails"] += 1
+        else:  # the cap: never queued for tomorrow; push, WhatsApp (if on) and the feed carry it
+            _skip(out, "email_cap")
     if push.configured():
         payload = {"title": push.TITLE, "body": TEXTS["push"], "pid": p.id, "url": f"/p/{p.id}"}
         for d in store.push_subscriptions(p.id):
@@ -144,20 +161,25 @@ def _digest(store: Store, p, today: date, out: dict) -> None:
 def run_due(store: Store, at: datetime) -> dict:
     """Idempotent: each (household, slot, day) is announced once."""
     at = at.astimezone(calls.DHAKA)
-    out = {"missed": 0, "push": 0, "whatsapp": 0, "telegram": 0, "emails": 0, "skipped": {}}
+    out = {"missed": 0, "push": 0, "whatsapp": 0, "telegram": 0, "emails": 0, "dropped": 0, "skipped": {}}
     quiet = calls.quiet(at)
-    for p in store.list_patients():
-        if p.is_demo:
-            continue
-        if not quiet:
-            _digest(store, p, at.date(), out)
-        for slot in missed_slots(store, p, at):
+    patients = [p for p in store.list_patients() if not p.is_demo]
+    for p in patients:  # alerts first, every household, before any digest
+        for slot, due in missed_slots_due(store, p, at):
             if not store.notification_once(p.id, f"missed:{slot}", at.date().isoformat()):
                 continue
             out["missed"] += 1
             store.log_activity(p.id, f"missed_{slot}")
-            if not quiet:
+            why = "quiet hours" if quiet else "late" if at > due + ALERT_WINDOW else None
+            if why:
+                out["dropped"] += 1
+                log.info("missed alert dropped: pid=%s slot=%s %s (%d min after due)", p.id, slot, why,
+                         (at - due).total_seconds() // 60)
+            else:
                 _send(store, p, slot, at.date(), out)
+    if not quiet:
+        for p in patients:
+            _digest(store, p, at.date(), out)
     return out
 
 

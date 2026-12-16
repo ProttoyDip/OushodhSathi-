@@ -93,7 +93,7 @@ BANNED = ("এখনই", "দেরি", "দ্বিগুণ", "ডাবল
 
 def test_no_channel_says_take_it_now_late_or_double():
     texts = missed.TEXTS
-    assert set(texts) == {"push", "whatsapp", "telegram", "email"}
+    assert set(texts) == {"push", "whatsapp", "telegram", "email", "email_alert"}
     for channel, text in texts.items():
         low = text.lower()
         for word in BANNED:
@@ -215,3 +215,96 @@ def test_quiet_hours_keep_the_feed_but_send_nothing_outside(client, store, monke
     assert missed.run_due(store, at(23, 0))["missed"] == 1  # night slot 21:00 + 2 h
     assert feed(store, pid) == ["missed_night"]
     assert sent["push"] == [] and sent["whatsapp"] == []
+
+
+# ---- safety alerts never wait for tomorrow (item 3, Dec 2026) -------------------------------------------
+
+@pytest.fixture
+def mail(monkeypatch):
+    from app import notify
+    out = []
+    monkeypatch.setattr(notify, "configured", lambda: True)
+    monkeypatch.setattr(notify, "send", lambda email: out.append(email))
+    return out
+
+
+def _email_on(client, pid):
+    client.patch(f"/patients/{pid}", json={"family_email": "fam@example.org", "email_opt_in": True,
+                                          "missed_email": True})
+
+
+def test_the_email_alert_goes_out_at_once_never_queued(client, store, sent, mail):
+    pid, _ = setup(client, store)
+    _email_on(client, pid)
+    missed.run_due(store, at(10, 0))
+    assert [m.text for m in mail] == [missed.TEXTS["email_alert"]] and mail[0].to == "fam@example.org"
+    assert store.email_queue_count() == 0
+
+
+def test_over_the_email_cap_the_alert_goes_by_push_then_whatsapp_and_the_feed(client, store, monkeypatch,
+                                                                             sent, mail):
+    monkeypatch.setenv("EMAIL_DAILY_CAP", "0")
+    _vapid(monkeypatch)
+    pid, _ = setup(client, store)
+    _email_on(client, pid)
+    store.push_add(pid, "https://push.example.org/1", "p", "a")
+    _whatsapp_ready(monkeypatch, store, pid)
+    client.patch(f"/patients/{pid}", json={"missed_whatsapp": True})
+    out = missed.run_due(store, at(10, 0))
+    assert mail == [] and store.email_queue_count() == 0  # nothing waits for tomorrow
+    assert out["skipped"].get("email_cap") == 1
+    assert len(sent["push"]) == 1 and sent["whatsapp"] == [("+8801711000000", "morning")]
+    assert feed(store, pid) == ["missed_morning"]
+
+
+def test_alerts_go_before_digests_and_weekly_emails(client, store, monkeypatch, sent, mail):
+    from app import main
+    names = [n for n, _ in main._due_tasks(store)]
+    assert names.index("missed") < names.index("weekly_email") < names.index("email_queue")
+    order = []
+    monkeypatch.setattr(missed, "_digest", lambda *a: order.append("digest"))
+    monkeypatch.setattr(missed, "_send", lambda *a: order.append("alert"))
+    a, _ = setup(client, store)
+    b, _ = setup(client, store)
+    missed.run_due(store, at(10, 0))
+    assert order == ["alert", "alert", "digest", "digest"]
+
+
+def test_an_alert_more_than_two_hours_past_due_is_dropped_and_logged(client, store, monkeypatch, sent, caplog):
+    _vapid(monkeypatch)
+    pid, _ = setup(client, store)
+    store.push_add(pid, "https://push.example.org/1", "p", "a")
+    with caplog.at_level("INFO", logger="oushodh"):
+        out = missed.run_due(store, at(12, 1))  # morning 08:00 + 120 min grace = 10:00; 12:01 is past 2 h
+    assert sent["push"] == [] and out["dropped"] == 1
+    assert feed(store, pid) == ["missed_morning"]  # the family still sees it in the app
+    assert any("missed alert dropped" in r.getMessage() and f"pid={pid}" in r.getMessage() for r in caplog.records)
+    out = missed.run_due(store, at(12, 0, day="2026-11-16"))  # within 2 h: goes out
+    assert out["dropped"] == 0 and len(sent["push"]) == 1
+
+
+def test_quiet_hours_drop_is_logged(client, store, caplog, sent):
+    pid, _ = setup(client, store)
+    with caplog.at_level("INFO", logger="oushodh"):
+        missed.run_due(store, at(23, 0))
+    assert any("missed alert dropped" in r.getMessage() and "quiet" in r.getMessage() for r in caplog.records)
+
+
+def test_emergency_alerts_go_out_in_the_request_even_with_the_email_cap_reached(store, monkeypatch):
+    from app import main
+    monkeypatch.setenv("EMAIL_DAILY_CAP", "0")
+    monkeypatch.setenv("N8N_ALERT_WEBHOOK", "https://n8n.example.org/hook")
+    posted = []
+    monkeypatch.setattr(main.httpx, "post", lambda url, timeout, json: posted.append(json))
+
+    class Now:
+        def __init__(self, target, daemon):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(main.threading, "Thread", Now)
+    main._notify_emergency(7, "call_emergency")
+    assert posted == [{"patient_id": 7, "event": "call_emergency", "flags": []}]
+    assert store.email_queue_count() == 0

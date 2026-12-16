@@ -273,3 +273,32 @@ def test_push_endpoints_must_belong_to_a_browser_push_service(client, vapid):
     for good in ("https://fcm.googleapis.com/fcm/send/abc", "https://updates.push.services.mozilla.com/wpush/v2/x",
                  "https://web.push.apple.com/QH", "https://wns2-par02p.notify.windows.com/w/?token=x"):
         assert client.post(f"/patients/{pid}/push", json={**SUB, "endpoint": good}).status_code == 201, good
+
+
+
+# ---- the push allow-list, host by host (item 5, Dec 2026) -------------------------------------------------
+
+@pytest.mark.parametrize("url", [
+    "https://fcm.googleapis.com/fcm/send/abc",                       # Chrome, Edge (Android), Opera
+    "https://updates.push.services.mozilla.com/wpush/v2/gAAAA",       # Firefox
+    "https://web.push.apple.com/QHxyz",                               # Safari
+    "https://wns2-par02p.notify.windows.com/w/?token=x",              # Edge on Windows (*.notify.windows.com)
+])
+def test_each_browser_push_service_is_allowed(url):
+    assert push.allowed_endpoint(url), url
+
+
+@pytest.mark.parametrize("url", [
+    "https://169.254.169.254/latest/meta-data", "https://127.0.0.1/x", "https://localhost/x", "https://10.0.0.5/x",
+    "https://[::1]/x", "https://internal.render.local/x", "https://oushodhsathi-api.onrender.com/admin",
+    "http://fcm.googleapis.com/fcm/send/abc",                       # not https
+    "https://fcm.googleapis.com:8443/fcm/send/abc",                 # not 443
+    "https://user@fcm.googleapis.com/x",                            # userinfo
+    "https://fcm.googleapis.com.evil.example/x",                    # look-alike
+    "https://evil.fcm.googleapis.com/x",                            # not the exact host
+    "https://push.services.mozilla.com/x", "https://evil.push.services.mozilla.com/x",
+    "https://push.apple.com/x", "https://api.push.apple.com/x",     # APNs, not Web Push
+    "https://notify.windows.com/x", "https://evilnotify.windows.com/x",
+])
+def test_internal_and_other_addresses_are_refused(url):
+    assert not push.allowed_endpoint(url), url

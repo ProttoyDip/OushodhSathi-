@@ -85,6 +85,17 @@ Steps for Prottoy (by hand, in the dashboards):
 4. Optional, $7/month: switch **one** API service to Render **Starter**, which never sleeps. Reminders need a clock
    that is always on; without Starter, the free `/jobs/tick` schedule in GitHub Actions does the same job (Stage E).
 
+### Two sites: demo and pilot (Congress Day)
+
+| Site | API | Settings | Who uses it |
+| --- | --- | --- | --- |
+| <https://oushodhsathi-demo.vercel.app> | `oushodhsathi-demo-api` | `DEMO_MODE=true`, `SYNTHETIC_DATA_ONLY=1`, own database | Judges: the `/demo` walkthrough, the demo pharmacist and doctor sign-in, `/call-demo`, `/docs` |
+| <https://oushodhsathi.vercel.app> | `oushodhsathi-api` | `DEMO_MODE=0` (since 2026-12-17), `SYNTHETIC_DATA_ONLY` unset, Postgres | The pilot with real families: personal, checked reviewer accounts only |
+
+Send judges to the demo site only. On the pilot the shared demo token and the demo sign-in buttons are refused,
+and `/health` shows `"demo_mode": false` and `"reviewer_login": "personal accounts"`. Before the session, check
+`/health` on both APIs and `/api/ping` on both sites.
+
 ### Abuse limits
 
 Rate limits are counted per client IP (`CF-Connecting-IP`, which Cloudflare sets in

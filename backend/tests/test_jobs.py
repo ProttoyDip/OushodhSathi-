@@ -93,3 +93,25 @@ def test_a_failing_task_does_not_stop_the_others():
         raise RuntimeError("provider down")
     out = jobs.run([("calls", boom), ("whatsapp", lambda: {"sent": 3})], budget_s=20)
     assert out["ran"] == [{"job": "calls", "error": "RuntimeError"}, {"job": "whatsapp", "sent": 3}]
+
+
+
+# ---- the tick replaced the old GitHub Actions crons (item 6, Dec 2026) -----------------------------------
+
+def test_the_tick_covers_weekly_emails_and_check_in_calls(store, monkeypatch):
+    ran = []
+    monkeypatch.setattr(main, "weekly_if_due", lambda s: ran.append("weekly") or {})
+    monkeypatch.setattr(main.calls, "run_due", lambda *a: ran.append("calls") or {})
+    names = []
+    for name, job in main._due_tasks(store):
+        names.append(name)
+        if name in ("weekly_email", "calls"):
+            job()
+    assert {"calls", "weekly_email", "whatsapp", "missed", "push", "email_queue"} <= set(names)
+    assert sorted(ran) == ["calls", "weekly"]
+
+
+def test_the_old_cron_workflows_are_gone():
+    from pathlib import Path
+    wf = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    assert not (wf / "weekly-email.yml").exists() and not (wf / "check-in-calls.yml").exists()

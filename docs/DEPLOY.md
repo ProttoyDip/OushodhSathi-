@@ -178,8 +178,14 @@ Set these on Render. Names only here; values go in Render's environment, never i
 | Photo storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes: photos stay in the database, capped at 500 |
 | Due work | `TICK_SECRET` for the `/jobs/tick` cron | the tick is refused without it |
 
-The `/jobs/tick` cron now runs reminders, missed doses, calls and the email queue, so the old
-`.github/workflows/weekly-email.yml` and `check-in-calls.yml` can be deleted. What each path costs: [COSTS.md](COSTS.md).
+The `/jobs/tick` cron (cron-job.org, `POST /jobs/tick` with header `X-Tick-Secret`) runs reminders, missed doses,
+check-in calls, WhatsApp check-ins, the weekly email and the email queue (`_due_tasks` in `backend/app/main.py`;
+`backend/tests/test_jobs.py` checks it). The old `.github/workflows/weekly-email.yml` and `check-in-calls.yml` are
+deleted on this branch.
+
+> **Set TICK_SECRET on Render and the cron-job.org job before merging, or this work stops.**
+
+WhatsApp template text for Meta: [WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md). What each path costs: [COSTS.md](COSTS.md).
 
 ## 2. Frontend → Vercel
 

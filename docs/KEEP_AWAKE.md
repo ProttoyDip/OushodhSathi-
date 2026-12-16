@@ -16,7 +16,7 @@ it wakes in about a minute on its first visit.
 | Route | What it does | How often |
 |---|---|---|
 | `GET` / `HEAD /ping` | Answers at once: no database, no AI, no files. Never rate-limited, and kept out of the access log. | every 10 minutes |
-| `POST /jobs/tick` | Runs all due work (check-in calls and their retries, WhatsApp check-ins; reminders and missed-dose checks once they exist). Needs the header `X-Tick-Secret` equal to `TICK_SECRET`; without the setting it answers 503, with a wrong secret 404. At most one run a minute; finishes within about 20 seconds and leaves the rest for the next tick. Answers ids and counts only. | every 5 minutes |
+| `POST /jobs/tick` | Runs all due work: check-in calls and their retries, WhatsApp check-ins, push reminders, missed-dose alerts, the weekly email and the email queue (it replaced the old weekly-email and check-in-calls GitHub workflows). Needs the header `X-Tick-Secret` equal to `TICK_SECRET`; without the setting it answers 503, with a wrong secret 404. At most one run a minute; finishes within about 20 seconds and leaves the rest for the next tick. Answers ids and counts only. | every 5 minutes |
 | `GET /ping/db` | One trivial query, so a free Supabase project never counts as inactive (it pauses after a week). | once a day |
 
 `/health` stays as it is for people: it reads files and lists households, too heavy to call every few minutes.

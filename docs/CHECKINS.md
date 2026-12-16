@@ -29,7 +29,7 @@ greeting → for each approved slot: "সকালের ওষুধ খেয�
 ```
 
 - **Keys:** 1 is taken, 2 is not taken, 9 is emergency. With no key, the call repeats the question once, then moves on without recording anything.
-- **Scheduling:** `POST /calls/run-due` (admin token), called by the GitHub Actions workflow [`check-in-calls.yml`](../.github/workflows/check-in-calls.yml) every 15 minutes. That workflow stays off until the repository variable `CALLS_ENABLED=true` is set.
+- **Scheduling:** `POST /jobs/tick` (header `X-Tick-Secret` = `TICK_SECRET`), called by cron-job.org every 5 minutes, places the due calls among its other work (`_due_tasks` in `backend/app/main.py`). The old `check-in-calls.yml` workflow is gone.
   - One retry 15 minutes after an unanswered call, and at most two attempts a day.
   - Running it twice never places a call twice.
 - **Provider interface:** `place_call`, `parse_webhook` and `verify_signature`.
@@ -49,7 +49,7 @@ greeting → for each approved slot: "সকালের ওষুধ খেয�
    - Ask the provider about BTRC licensing and caller ID.
 2. **Add its adapter** next to `simulator.py`, implementing the three interface methods from the provider's current docs.
 3. **Set the configuration:** `CALL_PROVIDER`, the provider's keys, `PUBLIC_API_URL` and `PHONE_ENCRYPTION_KEY` on Render.
-4. **Switch on the cron:** set `CALLS_ENABLED=true` in the GitHub repository variables and `ADMIN_TOKEN` as a secret.
+4. **Check the tick:** `TICK_SECRET` is set on Render and the cron-job.org job sends it; calls stop at `CALLS_DAILY_CAP` a day.
 
 ## The WhatsApp message
 

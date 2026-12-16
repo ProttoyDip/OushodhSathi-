@@ -201,3 +201,11 @@ def test_admin_sees_todays_usage(client, reads, admin):
     body = u.json()
     assert body["photos_today"] == 1 and body["budget"] == 150 and body["reports"] == 0
     assert client.get("/admin/check-usage").status_code in (401, 403)
+
+
+def test_a_photo_with_huge_dimensions_is_refused_before_it_is_decoded(client, reads):
+    """A small file can declare tens of megapixels; decoding it whole would exhaust the server's memory."""
+    buf = io.BytesIO()
+    Image.new("1", (7000, 7000)).save(buf, "PNG")  # 49 megapixels, a few kB on disk
+    r = client.post("/check/photo", files={"photo": ("p.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 422 and reads == []

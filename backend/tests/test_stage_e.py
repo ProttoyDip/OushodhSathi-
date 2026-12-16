@@ -262,3 +262,14 @@ def test_vapid_key_script_and_env_example_names_only():
                  "TWILIO_AUTH_TOKEN=", "TWILIO_FROM=", "ELEVENLABS_API_KEY=", "ELEVENLABS_VOICE_ID=", "PUBLIC_APP_URL="):
         line = next(x for x in ex.splitlines() if x.startswith(name))
         assert line.split("=", 1)[1].split("#")[0].strip() in ("", "20"), line  # names only, no secrets
+
+
+def test_push_endpoints_must_belong_to_a_browser_push_service(client, vapid):
+    """The server POSTs to the endpoint on every tick: any other https host would be server-side request forgery."""
+    pid = household(client)
+    for bad in ("https://169.254.169.254/latest", "https://internal.render.local/x", "https://evil.example/push",
+                "https://fcm.googleapis.com.evil.example/x", "https://user@fcm.googleapis.com@evil.example/x"):
+        assert client.post(f"/patients/{pid}/push", json={**SUB, "endpoint": bad}).status_code == 422, bad
+    for good in ("https://fcm.googleapis.com/fcm/send/abc", "https://updates.push.services.mozilla.com/wpush/v2/x",
+                 "https://web.push.apple.com/QH", "https://wns2-par02p.notify.windows.com/w/?token=x"):
+        assert client.post(f"/patients/{pid}/push", json={**SUB, "endpoint": good}).status_code == 201, good

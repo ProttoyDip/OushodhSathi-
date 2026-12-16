@@ -294,6 +294,26 @@ What is not built or not measured yet, so nothing here is read as more than it i
 5. Partner pharmacies as scan points for families without a smartphone.
 6. Authenticity checks through DGDA (Bangladesh's drug regulator) or manufacturer verification codes. The app itself will never judge whether a pack is genuine.
 
+## Changes after the submission deadline
+
+The code as submitted for CloudCamp is tagged
+[`submission-2026-12-15`](https://github.com/ProttoyDip/OushodhSathi-/tree/submission-2026-12-15). Added since then:
+
+- **Families never disappear:** the pilot refuses to start without a database, rate limits survive restarts, and a demo without a database says its data resets.
+- **Accounts and families:** email and password sign-in, owner, caregiver and viewer roles, one-use invites, claiming a family-key household.
+- **Reviewer and admin accounts:** one-time admin setup, pharmacist and doctor invites with checks, an audit log, no cross-reviewing.
+- **The API behind the site's own address:** an origin secret, no caching, Origin checks on writes, and a scheduled `/jobs/tick` that keeps the free API awake.
+- **Medicine cards:** photo, generic name in Bangla and English, frequency, and "what it's for" text that only a pharmacist can approve.
+- **Reminders and calls:** quiet hours 22:00 to 07:00 Dhaka, one call per household per slot, a daily cap.
+- **Missed-dose alerts:** after 120 minutes, by WhatsApp, Telegram, email or push, within daily caps.
+- **Public pack check (`/check`):** a typed pack or one photo compared with the brand list and its registered maker.
+- **Email:** Resend, then the Gmail API, then SMTP, with a daily cap and a queue on `/admin`.
+- **Model fallback chain:** every model call tries providers in order within one deadline, with privacy rules, a Bangla guard and a breaker ([LLM_FALLBACK.md](docs/LLM_FALLBACK.md)).
+- **Zero-retention OpenRouter:** patient content reaches OpenRouter only with zero data retention forced in the request.
+- **Sathi within 8 seconds:** rules first, a short intent check, then the answer chain.
+- **Ollama through a tunnel:** a laptop model reachable from Render behind a token gate ([OLLAMA_TUNNEL.md](docs/OLLAMA_TUNNEL.md)).
+- **Security fixes:** push endpoints only on browser push services, phone numbers never reach a model, admin setup by a one-time token.
+
 ## Team
 
 | | Name | Role | GitHub |

@@ -37,7 +37,7 @@ def fails(reason, seen=None):
 def chain(providers, clock=None, budget=8.0, breaker=None):
     clock = clock or Clock()
     return FallbackChain("test", providers, total_budget_s=budget, final=lambda: "FIXED",
-                         breaker=breaker or Breaker(clock=clock), clock=clock)
+                         breaker=breaker or Breaker(clock=clock, cold_start_s=0), clock=clock)  # a warm process
 
 
 def outcomes(result):
@@ -211,8 +211,96 @@ def test_a_provider_that_overruns_its_timeout_is_cut_off_at_the_budget():
 
     start = time.monotonic()
     out = FallbackChain("test", [make("a", stuck, timeout=6), make("b", answers("too late"))],
-                        total_budget_s=1.5, final=lambda: "FIXED", breaker=Breaker()).invoke("q")
+                        total_budget_s=1.5, final=lambda: "FIXED", breaker=Breaker(cold_start_s=0)).invoke("q")
     took = time.monotonic() - start
     assert out.provider == "final" and out.value == "FIXED"
     assert took < 2.0
     assert outcomes(out)[0] == ("a", "timeout")
+
+
+# ---- the only allowed provider, cold starts, one test call after the breaker opens -------------
+
+def test_the_only_allowed_provider_gets_the_whole_budget():
+    given = []
+
+    def rec(payload, timeout_s):
+        given.append(timeout_s)
+        return "hi"
+    providers = [make("cloud", answers("x"), privacy="may_log", timeout=6), make("private", rec, timeout=6)]
+    out = chain(providers, budget=8).invoke("q", patient_content=True)
+    assert out.provider == "private" and given == [8]
+
+
+def test_two_allowed_providers_keep_their_own_timeouts():
+    given = []
+
+    def rec(payload, timeout_s):
+        given.append(timeout_s)
+        raise ProviderError("5xx")
+    chain([make("a", rec, timeout=6), make("b", rec, timeout=3)], budget=8).invoke("q")
+    assert given == [6, 3]  # each its own timeout (the fake clock does not move, so 8 s are always left)
+
+
+def test_timeouts_in_the_first_60_s_are_cold_start_misses():
+    clock = Clock()
+    breaker = Breaker(clock=clock)  # the process (Render waking up) starts now
+    seen = []
+    providers = [make("a", fails("timeout", seen)), make("b", answers("ok"))]
+    for _ in range(4):
+        out = chain(providers, clock, breaker=breaker).invoke("q")
+        assert ("a", "cold-start") in outcomes(out) and out.provider == "b"
+        clock.t += 14
+    assert len(seen) == 4  # never skipped: a slow start is not a failure
+    clock.t = 1061
+    for _ in range(3):
+        assert ("a", "timeout") in outcomes(chain(providers, clock, breaker=breaker).invoke("q"))
+        clock.t += 1
+    assert ("a", "skipped:breaker") in outcomes(chain(providers, clock, breaker=breaker).invoke("q"))
+
+
+def test_429_during_a_cold_start_still_counts():
+    clock = Clock()
+    breaker = Breaker(clock=clock)
+    providers = [make("a", fails("429")), make("b", answers("ok"))]
+    for _ in range(3):
+        chain(providers, clock, breaker=breaker).invoke("q")
+    assert ("a", "skipped:breaker") in outcomes(chain(providers, clock, breaker=breaker).invoke("q"))
+
+
+def test_an_open_breaker_lets_one_test_call_through_after_60_s():
+    clock = Clock()
+    breaker = Breaker(clock=clock)
+    up, seen = {"ok": False}, []
+
+    def flaky(payload, timeout_s):
+        seen.append(clock())
+        if not up["ok"]:
+            raise ProviderError("5xx")
+        return "back"
+    providers = [make("a", flaky), make("b", answers("ok"))]
+    for _ in range(3):
+        chain(providers, clock, breaker=breaker).invoke("q")
+    clock.t += 30
+    assert ("a", "skipped:breaker") in outcomes(chain(providers, clock, breaker=breaker).invoke("q"))
+    clock.t += 31  # 61 s after it opened: one test call
+    assert ("a", "5xx") in outcomes(chain(providers, clock, breaker=breaker).invoke("q"))
+    assert len(seen) == 4
+    clock.t += 30  # the test call failed: open for another 60 s
+    assert ("a", "skipped:breaker") in outcomes(chain(providers, clock, breaker=breaker).invoke("q"))
+    clock.t += 31
+    up["ok"] = True
+    assert chain(providers, clock, breaker=breaker).invoke("q").provider == "a"  # test call passed: closed
+    assert chain(providers, clock, breaker=breaker).invoke("q").provider == "a"
+
+
+def test_only_one_request_makes_the_test_call():
+    clock = Clock()
+    breaker = Breaker(clock=clock)
+    for _ in range(3):
+        breaker.failed("a")
+    assert breaker.is_open("a")
+    clock.t += 61
+    assert breaker.is_open("a") is False  # this request makes the test call
+    assert breaker.is_open("a") is True   # others keep skipping while it runs
+    breaker.succeeded("a")
+    assert breaker.is_open("a") is False and breaker.is_open("a") is False

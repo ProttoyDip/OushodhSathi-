@@ -16,7 +16,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `NVIDIA_ASR_FUNCTION_ID` | unset | Whisper large-v3 on build.nvidia.com: copy the function-id from https://build.nvidia.com/openai/whisper-large-v3/api (blank = voice uses the browser) |
 | `NVIDIA_ASR_SERVER` | unset | blank = grpc.nvcf.nvidia.com:443 (the hosted Riva gRPC endpoint) |
 | `OPENROUTER_API_KEY` (secret) | unset |  |
-| `OPENROUTER_VISION_MODEL` | unset | blank = auto-pick a free image model |
+| `OPENROUTER_VISION_MODEL` | unset | photos only if OPENROUTER_PRIVACY=no_retention; plain OpenRouter may log, so never |
 | `OPENROUTER_TEXT_MODEL` | unset | blank = auto-pick a free text model |
 | `OPENROUTER_ZDR_MODEL` | unset | openrouter-zdr (zero data retention forced): blank = z-ai/glm-5.3:free |
 | `NARAROUTER_BASE_URL` | unset | e.g. https://router.bynara.id/v1 |

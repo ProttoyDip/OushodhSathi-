@@ -343,7 +343,7 @@ def health(store: Store = Depends(get_store)) -> dict:
         "demo_mode": demo_mode(),
         "providers": {t: provider_names(t) for t in ("vision", "text", "explain_bn")},
         "models": {
-            "vision": _env("OPENROUTER_VISION_MODEL") or "auto (free OpenRouter image model)",
+            "vision": _env("NVIDIA_VISION_MODEL") or None,  # photos never go to a may_log provider
             "text": _env("OPENROUTER_TEXT_MODEL") or "auto (free OpenRouter text model)",
             "explain_bn_local": _env("OLLAMA_MODEL") or None,
         },

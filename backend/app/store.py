@@ -642,6 +642,7 @@ class Store:
         return self.get_item(item_id)
 
     def clear_items(self, pid: int) -> None:
+        self._exec("DELETE FROM dose_events WHERE patient_id = ?", (pid,))  # they point at the items
         self._exec("DELETE FROM items WHERE patient_id = ?", (pid,))
 
     def delete_item(self, item_id: int) -> bool:
@@ -944,6 +945,7 @@ class Store:
             ("DELETE FROM questions WHERE patient_id = ?", (pid,)),
             ("DELETE FROM sathi_events WHERE patient_id = ?", (pid,)),
             ("DELETE FROM activity WHERE patient_id = ?", (pid,)),
+            ("DELETE FROM notifications WHERE patient_id = ?", (pid,)),
             ("DELETE FROM kidney_tests WHERE patient_id = ?", (pid,)),
             ("UPDATE patients SET last_checked_at = NULL, results_seen_at = NULL, passport_seen_at = NULL, "
              "visit_questions = '[]', last_visit_at = NULL, ramadan_status = NULL, ramadan_requested_at = NULL, "

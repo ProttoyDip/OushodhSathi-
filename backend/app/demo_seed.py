@@ -15,9 +15,10 @@ the same every time. Safety flags still come only from rules.py.
 from __future__ import annotations
 
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal
 
+from . import missed, push
 from .agent import resolve_brand
 from .demo import (
     DEMO_ALLERGIES, DEMO_BP, DEMO_CONTACT, DEMO_CREATININE_MG_DL, DEMO_ITEMS, DEMO_KIDNEY_DAYS_AGO, DEMO_NOTES,
@@ -29,6 +30,7 @@ from .models import ReviewIn, RuleItem
 from .rules import run_rules
 from .store import Store, now
 from .tables import load_rule_tables
+from .voice_calls import service as calls
 
 Mode = Literal["judge", "pending", "reviewed"]
 DEMO_REVIEWER = "Demo pharmacist (invented)"
@@ -49,7 +51,34 @@ def demo_patient_id(store: Store) -> int | None:
     return found[0].id if found else None
 
 
-def seed_demo(store: Store, mode: Mode = "judge") -> dict:
+def _seed_missed_dose(store: Store, pid: int, seeded: datetime) -> None:
+    """One dose not taken, so the family feed already shows a missed-dose alert. Slots are fixed (push.SLOT_TIMES),
+    so it is the latest slot at least 2.5 h before seeding (today, else last night); every other due dose that
+    day is marked taken. The alert itself comes from the normal path, missed.announce."""
+    items = [it for it in store.list_items(pid, confirmed_only=True) if calls._tickable(it)]
+    target = seeded - timedelta(hours=2, minutes=30)
+    day, slot = target.date(), None
+    for d in (target.date(), target.date() - timedelta(days=1)):
+        due = [s for s, t in push.SLOT_TIMES.items()
+               if datetime.combine(d, t, calls.DHAKA) <= target and any(s in it.schedule for it in items)]
+        if due:
+            day, slot = d, due[-1]
+            break
+    if slot is None:
+        return
+    skip = next((it.id, slot) for it in items if slot in it.schedule)
+    for s, t in push.SLOT_TIMES.items():
+        if datetime.combine(day, t, calls.DHAKA) <= seeded:
+            for it in items:
+                if s in it.schedule and (it.id, s) != skip:
+                    store.record_dose(pid, it.id, day.isoformat(), s, "taken")
+    p = store.get_patient(pid)
+    at = datetime.combine(day, push.SLOT_TIMES[slot], calls.DHAKA) + timedelta(minutes=p.missed_grace_min)
+    missed.announce(store, p, at, missed.new_out())
+
+
+def seed_demo(store: Store, mode: Mode = "judge", at: datetime | None = None) -> dict:
+    seeded = (at or calls.dhaka_now()).astimezone(calls.DHAKA)
     pid = demo_patient_id(store)
     if pid is None:
         pid = store.create_patient(DEMO_PATIENT).id
@@ -63,10 +92,11 @@ def seed_demo(store: Store, mode: Mode = "judge") -> dict:
         store.add_bp(pid, day, sys_, dia)
     # what the demo pharmacist already did: purposes, approved times, allergy confirmed
     ts = now()
+    approved = (seeded - timedelta(days=2)).isoformat()  # before any slot the seeded miss can fall on
     for it in store.list_items(pid):
         purpose, purpose_bn = DEMO_PURPOSE.get(it.brand, (None, None))
         store.update_item(it.id, purpose=purpose, purpose_bn=purpose_bn,
-                          schedule_approved_by=DEMO_REVIEWER, schedule_approved_at=ts)
+                          schedule_approved_by=DEMO_REVIEWER, schedule_approved_at=approved)
     store.update_patient(pid, allergies=DEMO_ALLERGIES, allergies_confirmed_by=DEMO_REVIEWER,
                          allergies_confirmed_at=ts, emergency_contact_name=DEMO_CONTACT[0],
                          emergency_contact_phone=DEMO_CONTACT[1], sex=DEMO_SEX)
@@ -108,5 +138,6 @@ def seed_demo(store: Store, mode: Mode = "judge") -> dict:
     if confirmed:
         store.log_activity(pid, "finding_confirmed", confirmed)
     store.log_activity(pid, "schedule_approved", len(items))
+    _seed_missed_dose(store, pid, seeded)
     return {"patient_id": pid, "items": len(items), "flags": len(stored), "confirmed": confirmed,
             "pending": len(stored) - confirmed, "mode": mode}

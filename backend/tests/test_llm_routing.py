@@ -407,6 +407,37 @@ def test_photos_never_reach_may_log_even_with_synthetic_data(three, synthetic, m
     assert names_hit(hits) == ["nvidia"]
 
 
+@pytest.mark.parametrize("mode", [{"DEMO_MODE": "1"}, {"DEMO_MODE": "1", "SYNTHETIC_DATA_ONLY": "1"},
+                                  {"SYNTHETIC_DATA_ONLY": "1"}])
+def test_photo_chain_lists_no_may_log_provider_in_any_mode(zdr, monkeypatch, mode):
+    for k, v in mode.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("OPENROUTER_VISION_MODEL", "free/vision")  # the old demo fallback
+    monkeypatch.setenv("VISION_CHAIN", "nvidia,openrouter,nararouter")
+    assert names(llm_router.configured_providers("vision")) == ["nvidia"]
+    assert names(chain_providers("vision")) == ["nvidia"]
+    assert llm_router.provider_names("vision") == ["nvidia"]  # /health and /models show the same
+    hits = []
+    with pytest.raises(NoProviderAvailable):
+        make_router({"nvidia": 503, "openrouter": "{}", "nararouter": "{}"}, hits).chat("vision", MSG)
+    assert names_hit(hits) == ["nvidia"]
+
+
+def test_no_photo_provider_when_nvidia_may_log(zdr, synthetic, monkeypatch):
+    from app import ocr_check
+    monkeypatch.setenv("NVIDIA_PRIVACY", "may_log")
+    monkeypatch.setenv("OPENROUTER_VISION_MODEL", "free/vision")
+    assert llm_router.configured_providers("vision") == []  # the scan then refuses the photo (503)
+    assert llm_router.provider_names("vision") == []
+    assert not ocr_check.configured()  # the second OCR read goes to NVIDIA too
+
+
+def test_a_no_retention_router_may_read_photos_in_demo(three, synthetic, monkeypatch):
+    monkeypatch.setenv("NARAROUTER_PRIVACY", "no_retention")
+    monkeypatch.setenv("VISION_CHAIN", "nvidia,nararouter")
+    assert names(chain_providers("vision")) == ["nvidia", "nararouter"]
+
+
 def test_synthetic_data_does_not_open_plain_openrouter_to_patient_content(zdr, synthetic, monkeypatch):
     monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "some/model")
     monkeypatch.setenv("SATHI_CHAIN", "openrouter")

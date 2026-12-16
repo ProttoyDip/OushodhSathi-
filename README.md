@@ -152,9 +152,9 @@ code and covered by a test ([docs/SAFETY.md](docs/SAFETY.md)):
 
 | For | What they get |
 | --- | --- |
-| **Families** | Photo scanning with quality warnings; "Is it one of these?" for unknown brands; confirmed findings in plain Bangla; *Today's medicines* with pictures and a Listen button; a printable medicine passport with an emergency QR; a before-the-doctor-visit page; blood pressure from a photo; Ramadan medicine plans; a daily check-in by phone call or WhatsApp; export, link rotation and delete |
+| **Families** | Photo scanning with quality warnings; "Is it one of these?" for unknown brands; confirmed findings in plain Bangla; *Today's medicines* with pictures and a Listen button; a printable medicine passport with an emergency QR; a before-the-doctor-visit page; blood pressure from a photo; Ramadan medicine plans; a daily check-in by phone call or WhatsApp; push reminders with a "Taken" button; missed-dose alerts in the app, and by WhatsApp, Telegram or email when the family turns them on; family accounts with caregiver and viewer roles; export, link rotation and delete |
 | **Pharmacists and doctors** | A personal invite login; a queue ordered by an explainable risk score; evidence side by side with keyboard shortcuts; a "Why?" knowledge-graph path for every finding; a cited AI case summary; kidney-function (eGFR) checks; blood-pressure trend and adherence with confidence intervals |
-| **Everyone** | *Sathi* (সাথী, "companion"), an in-app helper that answers only from the app guide and passes every medical question to a person; Bangla ⇄ English and light ⇄ dark on every page |
+| **Everyone** | *Sathi* (সাথী, "companion"), an in-app helper that answers only from the app guide and passes every medical question to a person; Bangla ⇄ English and light ⇄ dark on every page; `/check`, a public pack check against the national brand list, its registered maker, the printed expiry, recall alerts and the reference price (it never says fake or genuine) |
 | **Judges and developers** | The `/demo` walkthrough, a resettable invented household, `/docs` with live numbers, `/models` showing which AI model answered, a read-only MCP server, and an evaluation for every model |
 
 Every feature, where it lives and whether it is live: [docs/FEATURES.md](docs/FEATURES.md).
@@ -264,6 +264,7 @@ cd frontend && npm run lint && npm run build
 | [Architecture](docs/ARCHITECTURE.md) | System, deployment, data model, code map |
 | [Data and licences](docs/DATA.md) | The reference tables, the national brand list, every licence |
 | [API](docs/API.md) · [Configuration](docs/CONFIGURATION.md) | All 96 endpoints and every setting (generated from the code) |
+| [Costs](docs/COSTS.md) | What it costs for 10, 100 and 1,000 families; every paid path is off by default |
 | [Deployment](docs/DEPLOY.md) · [Keeping it awake](docs/KEEP_AWAKE.md) · [Check-ins](docs/CHECKINS.md) | Hosting; free cron jobs that keep the API awake and run due work; connecting the phone and WhatsApp check-ins |
 | [`AGENTS.md`](AGENTS.md) · [`DESIGN.md`](DESIGN.md) · [`PRODUCT.md`](PRODUCT.md) | Rules for every change, the design system, the product brief |
 

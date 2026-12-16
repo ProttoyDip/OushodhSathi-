@@ -163,6 +163,24 @@ The tunnel lasts while the command runs; stop it with Ctrl+C. Decisions behind t
 - [ ] A write from another site is refused: from the browser console on any other page,
       `fetch("https://<preview>/api/patients", {method: "POST"})` fails (403, or blocked by the browser).
 
+### Accounts, reminders and the public pack check (December 2026)
+
+Set these on Render. Names only here; values go in Render's environment, never in the repository.
+
+| What | Settings | Off when unset? |
+| --- | --- | --- |
+| First admin | `ADMIN_TOKEN`, then open `/admin/setup` once and create the admin account | setup is refused without it |
+| Email | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` (or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`), `EMAIL_DAILY_CAP` | yes: emails wait in the queue |
+| Push reminders | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (make them with `backend/scripts/make_vapid_keys.py`) | yes |
+| Missed doses | `WHATSAPP_MISSED_TEMPLATE` (Meta must approve the utility template `oushodh_missed_dose` first), `TELEGRAM_BOT_TOKEN` | yes: the in-app feed and push still work |
+| Phone calls | `CALL_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `CALLS_DAILY_CAP`; voice: `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | yes: the simulator is the default |
+| Public pack check | `TURNSTILE_SECRET_KEY` on Render and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on Vercel, `PUBLIC_CHECK_DAILY_BUDGET` | Turnstile is skipped without keys; limits still apply |
+| Photo storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes: photos stay in the database, capped at 500 |
+| Due work | `TICK_SECRET` for the `/jobs/tick` cron | the tick is refused without it |
+
+The `/jobs/tick` cron now runs reminders, missed doses, calls and the email queue, so the old
+`.github/workflows/weekly-email.yml` and `check-in-calls.yml` can be deleted. What each path costs: [COSTS.md](COSTS.md).
+
 ## 2. Frontend → Vercel
 
 1. Vercel → **Add New → Project** → import this repository.

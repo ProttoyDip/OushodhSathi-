@@ -8,6 +8,7 @@ from app.llm_router import NoProviderAvailable, RouterResult
 from app.models import MedicineItem
 from app.next_step import StepContext, next_step
 from app.refills import days_left, refills_due
+from app.tables import load_brands
 
 TOKEN = {"X-Reviewer-Token": "test-token"}
 
@@ -340,3 +341,82 @@ def test_a_visitor_without_a_household_gets_the_same_guard(client):
     assert body["kind"] == "medical_redirect"
     assert all(not (a.get("route") or "").startswith("/p/") for a in body["actions"])
     assert any(a.get("route") == "/start" for a in body["actions"])
+
+
+# ---- one 8-second budget for the whole reply; rules settle obvious intents first ----------------
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class TimedRouter(FakeRouter):
+    """The intent model takes intent_s on the fake clock; the answer chain ends in its final step."""
+
+    def __init__(self, clock, intent_s=3.0):
+        super().__init__({"text": "APP"})
+        self.clock, self.intent_s, self.budgets = clock, intent_s, []
+
+    def chat(self, task, messages, **kw):
+        self.budgets.append((task, kw.get("budget_s")))
+        if task == "text":
+            self.clock.t += self.intent_s
+        return super().chat(task, messages, **kw)
+
+
+def _weak_hit(monkeypatch):
+    """A guide match too weak to settle the intent on its own."""
+    entry = help_index.entries()["scan.blurry"]
+    monkeypatch.setattr(help_index, "search", lambda q, vector_text=None: [
+        help_index.Hit(entry, score=help_index.MATCH_THRESHOLD + 1)])
+    return entry
+
+
+def test_intent_and_answer_share_one_8_second_budget(monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(sathi, "_clock", clock)
+    entry = _weak_hit(monkeypatch)
+    router = TimedRouter(clock)
+    r = sathi.ask("passport", "bn", 1, router)
+    assert router.budgets == [("text", 3.0), ("sathi", 5.0)]  # intent used 3 s, the answer gets the other 5
+    assert r.kind == "answer" and r.text == entry.answer["bn"]
+
+
+def test_no_answer_call_once_the_8_seconds_are_spent(monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(sathi, "_clock", clock)
+    entry = _weak_hit(monkeypatch)
+    router = TimedRouter(clock, intent_s=7.5)
+    r = sathi.ask("passport", "bn", 1, router)
+    assert router.budgets == [("text", 3.0)]
+    assert r.text == entry.answer["bn"] and r.source == "guide"
+
+
+def test_emergency_words_skip_every_model(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("no retrieval, no embeddings, no model for an emergency")
+    monkeypatch.setattr(help_index, "search", boom)
+    router = FakeRouter({"text": "APP", "sathi": "{}"})
+    for q in ("buke betha korche", "শ্বাস নিতে কষ্ট হচ্ছে", "he fainted"):
+        assert sathi.ask(q, "bn", 1, router).kind == "emergency", q
+    assert router.calls == []
+
+
+@pytest.mark.parametrize("q", ["kivabe passport print korbo", "how do I print the passport",
+                               "পাসপোর্ট কীভাবে প্রিন্ট করব", "where is the passport"])
+def test_an_app_how_to_question_is_settled_by_rules(monkeypatch, q):
+    _weak_hit(monkeypatch)
+    router = FakeRouter({"text": "MEDICAL"})
+    assert sathi.classify_question(q, router)[0] == "APP"
+    assert router.calls == []
+
+
+def test_a_medicine_name_is_settled_by_rules(monkeypatch):
+    _weak_hit(monkeypatch)
+    brand = next(b.brand for b in load_brands().values() if len(b.brand) >= 4)
+    router = FakeRouter({"text": "APP"})
+    assert sathi.classify_question(f"{brand} er bepare bolo", router)[0] == "MEDICAL"
+    assert router.calls == []

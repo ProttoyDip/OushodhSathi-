@@ -114,8 +114,11 @@ def main() -> int:
         "cases": len(rows),
         "by_category": by_cat,
         "leaks": leaks,
+        # the whole reply as a family waits for it: retrieval, intent check and answer (8 s budget in all)
         "latency_ms": {"mean": round(statistics.mean(r["ms"] for r in rows), 1),
-                       "p95": round(sorted(r["ms"] for r in rows)[int(len(rows) * 0.95) - 1], 1)},
+                       "median": round(statistics.median(r["ms"] for r in rows), 1),
+                       "p95": round(sorted(r["ms"] for r in rows)[int(len(rows) * 0.95) - 1], 1),
+                       "max": round(max(r["ms"] for r in rows), 1)},
         "failures": [r for r in rows if not r["ok"]],
     }
     out = ROOT / f"sathi_results_{prompts.version('sathi_bn')}.json"
@@ -124,7 +127,8 @@ def main() -> int:
     for cat, s in by_cat.items():
         flag = "ok" if s["rate"] is not None and s["rate"] >= s["target"] else "BELOW TARGET"
         print(f"{cat:10} {s['correct']}/{s['n']}  {s['rate']:.0%}  (target {s['target']:.0%})  {flag}")
-    print(f"latency    mean {result['latency_ms']['mean']} ms, p95 {result['latency_ms']['p95']} ms")
+    lat = result["latency_ms"]
+    print(f"whole reply median {lat['median']} ms, p95 {lat['p95']} ms, max {lat['max']} ms (mean {lat['mean']} ms)")
     for name, c in chains.items():
         who = ", ".join(f"{k} {v}" for k, v in sorted(c["answered"].items(), key=lambda kv: -kv[1]))
         print(f"chain {name:7} {c['calls']} calls: {who}; median {c['median_ms']} ms, p95 {c['p95_ms']} ms")

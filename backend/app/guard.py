@@ -106,10 +106,11 @@ def looks_medical(text: str) -> bool:
     return bool(_MEDICAL.search(text) or _DOSE_NUMBER.search(text))
 
 
-def classify(question: str, router: Router | None, *, patient: bool = True, redact: list[str] | None = None) -> Intent:
-    """One-word intent from a tiny model. Any failure or doubt -> MEDICAL (fail safe).
+def classify(question: str, router: Router | None, *, patient: bool = True, redact: list[str] | None = None,
+             budget_s: float = 3.0) -> Intent:
+    """One-word intent from a tiny model, within budget_s. Any failure or doubt -> MEDICAL (fail safe).
     patient=False only for the general helper (no patient): then may_log providers may answer too."""
-    if router is None:
+    if router is None or budget_s < 1.0:  # no time for a model call: unsure, and unsure = MEDICAL
         return "MEDICAL"
     from . import prompts
 
@@ -117,7 +118,7 @@ def classify(question: str, router: Router | None, *, patient: bool = True, reda
         result = router.chat("text", [
             {"role": "system", "content": prompts.load("sathi_intent")},
             {"role": "user", "content": question},
-        ], budget_s=6.0, patient=patient, redact=redact or [])  # too slow counts as unsure, unsure = MEDICAL
+        ], budget_s=budget_s, patient=patient, redact=redact or [])  # too slow counts as unsure, unsure = MEDICAL
     except NoProviderAvailable:
         return "MEDICAL"
     word = result.text.strip().strip(".\"'` ").upper()

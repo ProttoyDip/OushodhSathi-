@@ -198,3 +198,21 @@ def test_final_is_logged_as_final(caplog):
     caplog.set_level(logging.INFO, logger="oushodh.chain")
     chain([make("a", fails("5xx"))]).invoke("q")
     assert any("answered=final" in r.getMessage() for r in caplog.records)
+
+
+def test_a_provider_that_overruns_its_timeout_is_cut_off_at_the_budget():
+    """httpx timeouts are per phase (connect, then read): a call can run past them. The chain stops
+    waiting at the deadline itself, so a family never waits longer than the budget."""
+    import time
+
+    def stuck(payload, timeout_s):
+        time.sleep(3)
+        return "late"
+
+    start = time.monotonic()
+    out = FallbackChain("test", [make("a", stuck, timeout=6), make("b", answers("too late"))],
+                        total_budget_s=1.5, final=lambda: "FIXED", breaker=Breaker()).invoke("q")
+    took = time.monotonic() - start
+    assert out.provider == "final" and out.value == "FIXED"
+    assert took < 2.0
+    assert outcomes(out)[0] == ("a", "timeout")

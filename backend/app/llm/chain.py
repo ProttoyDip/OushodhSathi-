@@ -16,6 +16,7 @@ import logging
 import threading
 import time
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
@@ -106,6 +107,9 @@ class Breaker:
 
 
 BREAKER = Breaker()  # one per process, shared by every chain: a provider that is down is down for all
+# Each call runs here so the chain can stop waiting at its deadline: httpx timeouts are per phase
+# (connect, then read), so a call can run past them. A call we stop waiting for still ends at httpx's own timeout.
+_CALLS = ThreadPoolExecutor(max_workers=32, thread_name_prefix="llm-call")
 
 
 def _reason(e: Exception) -> str:
@@ -151,7 +155,8 @@ class FallbackChain:
             t0 = self.clock()
             outcome, value, text = "ok", None, ""
             try:
-                text = p.call(payload, min(p.timeout_s, left)) or ""
+                wait = min(p.timeout_s, left)
+                text = _CALLS.submit(p.call, payload, wait).result(timeout=wait) or ""
                 if not text.strip():
                     outcome = "empty"
                 else:

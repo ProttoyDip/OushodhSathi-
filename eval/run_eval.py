@@ -63,6 +63,33 @@ def norm_strength(s: str | None) -> str:
     return re.sub(r"\s+", "", (s or "").lower())
 
 
+SALTS = {"hydrochloride", "hcl", "potassium", "sodium", "maleate", "besylate", "calcium"}
+
+
+def norm_generic(g: str | None) -> str:
+    """The app drops salt words ("Metformin Hydrochloride" -> metformin); compare the same way, order-free."""
+    parts = (" ".join(w for w in p.lower().split() if w not in SALTS) for p in (g or "").split("+"))
+    return " + ".join(sorted(p for p in parts if p))
+
+
+def norm_frequency(f: str | None) -> str:
+    """Frequency is scored as written: only spaces and the digit script (১ = 1) may differ. "once daily" for
+    "1+0+0" is wrong: the app never turns a frequency into words, times or doses."""
+    return re.sub(r"\s+", "", (f or "").translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")).lower())
+
+
+def choose_prompt(argv: list[str] | None) -> list[str]:
+    """--prompt extract_strip.v3 runs an older prompt version, to compare versions on the same labels."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--prompt" in argv:
+        i = argv.index("--prompt")
+        name = argv[i + 1]
+        del argv[i:i + 2]
+        prompts.ACTIVE["extract_strip"] = name if name.endswith(".md") else f"{name}.md"
+        prompts.load.cache_clear()
+    return argv
+
+
 def brand_key(name: str) -> str:
     """Comparable form of a brand in either script. A Bangla reading is mapped through the same
     pharmacist-checked alias table the app uses (data/brands_bn.csv), so "নাপা" counts as Napa."""
@@ -99,11 +126,13 @@ def _second_read_gain(flagged_when_wrong: list[bool], flagged_when_right: list[b
 
 
 def score(labels: dict[str, list[dict]], outputs: dict[str, list], seconds: dict[str, list] | None = None,
-          default_source: str = "own") -> dict:
-    """outputs: image_path -> extracted items (brand, strength, expiry, confidence); seconds: the same
-    shape with each item's OCR second-read verdict (or None). Pure; tested."""
-    seconds = seconds or {}
+          default_source: str = "own", generics: dict[str, list] | None = None) -> dict:
+    """outputs: image_path -> extracted items (brand, strength, expiry, confidence, frequency); seconds: the same
+    shape with each item's OCR second-read verdict (or None); generics: the same shape with the generic the
+    app resolved for each item. Pure; tested."""
+    seconds, generics = seconds or {}, generics or {}
     n = brand = strength = str_n = 0
+    gen_n = gen_ok = freq_n = freq_ok = 0
     exp_n = exp_ok = 0
     s_wrong, s_right, e_wrong, e_right = [], [], [], []
     flagged_total = 0
@@ -115,6 +144,7 @@ def score(labels: dict[str, list[dict]], outputs: dict[str, list], seconds: dict
     for image, expected in labels.items():
         got = outputs.get(image, [])
         srs = seconds.get(image) or [None] * len(got)
+        gens = generics.get(image) or [None] * len(got)
         rows = []
         for exp in expected:
             n += 1
@@ -130,6 +160,15 @@ def score(labels: dict[str, list[dict]], outputs: dict[str, list], seconds: dict
                 s_ok = b_ok and norm_strength(match.strength) == norm_strength(exp.get("strength"))
                 strength += s_ok
             brand += b_ok
+            g_ok = f_ok = None
+            if (exp.get("generic") or "").strip():
+                gen_n += 1
+                g_ok = b_ok and norm_generic(gens[idx]) == norm_generic(exp["generic"])
+                gen_ok += g_ok
+            if (exp.get("frequency") or "").strip():
+                freq_n += 1
+                f_ok = b_ok and norm_frequency(getattr(match, "frequency", None)) == norm_frequency(exp["frequency"])
+                freq_ok += f_ok
             e_ok = None
             if (exp.get("expiry") or "").strip():
                 exp_n += 1
@@ -150,8 +189,8 @@ def score(labels: dict[str, list[dict]], outputs: dict[str, list], seconds: dict
             src = (exp.get("source") or "").strip() or default_source
             by_source[src][0] += b_ok
             by_source[src][1] += 1
-            rows.append({"expected": exp, "brand_ok": b_ok, "strength_ok": s_ok,
-                         "got": match.model_dump() if match else None})
+            rows.append({"expected": exp, "brand_ok": b_ok, "strength_ok": s_ok, "generic_ok": g_ok,
+                         "frequency_ok": f_ok, "got": match.model_dump() if match else None})
         wanted = set().union(*(brand_keys(e["brand"]) for e in expected))
         for g in got:  # every extracted item: was the brand it claims really there?
             i = next(k for k, (lo, hi) in enumerate(BUCKETS) if lo <= g.confidence < hi)
@@ -165,6 +204,8 @@ def score(labels: dict[str, list[dict]], outputs: dict[str, list], seconds: dict
         "brand": proportion("brand", brand, n) if n else None,
         "strength": proportion("strength", strength, str_n) if str_n else None,
         "expiry": proportion("expiry", exp_ok, exp_n) if exp_n else None,
+        "generic": proportion("generic", gen_ok, gen_n) if gen_n else None,
+        "frequency": proportion("frequency", freq_ok, freq_n) if freq_n else None,
         "needs_check": proportion("needs_check", low, len(found_conf)) if found_conf else None,
         # the OCR second reader (app/ocr_check.py): how many vision mistakes it caught, at what cost
         "second_read": {
@@ -184,7 +225,7 @@ def score(labels: dict[str, list[dict]], outputs: dict[str, list], seconds: dict
     }
 
 
-METRICS = ("brand", "strength", "expiry", "needs_check")
+METRICS = ("brand", "strength", "expiry", "generic", "frequency", "needs_check")
 
 
 def mark_answers(run: dict) -> dict:
@@ -202,18 +243,20 @@ def mark_answers(run: dict) -> dict:
     return run
 
 
-async def extract_all(labels: dict[str, list[dict]], base: Path = ROOT) -> tuple[dict[str, list], dict[str, list], str | None]:
-    outputs, seconds, model_id = {}, {}, None
+async def extract_all(labels: dict[str, list[dict]], base: Path = ROOT) -> tuple[dict[str, list], dict[str, list], str | None, dict[str, list]]:
+    outputs, seconds, generics, model_id = {}, {}, {}, None
     for image in labels:
         outcome = await agent.read_shelf([(base / image).read_bytes()])
         model_id = model_id or outcome.model_id
         outputs[image] = [s.item for s in outcome.items]
         seconds[image] = [s.match.get("second_read") for s in outcome.items]
+        generics[image] = [s.match.get("generic") for s in outcome.items]
         print(f"  {image}: {len(outputs[image])} read")
-    return outputs, seconds, model_id
+    return outputs, seconds, model_id, generics
 
 
 async def main(argv: list[str] | None = None) -> int:
+    argv = choose_prompt(argv)
     version = prompts.version("extract_strip")
     a = parse(argv, default_labels="labels.csv", out_name=f"results_{version}.json")
     try:
@@ -226,17 +269,17 @@ async def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         print(f"chain (as the app runs it) · {a.kind} · {a.labels}")
-        outputs, seconds, model_id = await extract_all(labels, a.base)
+        outputs, seconds, model_id, gens = await extract_all(labels, a.base)
         src = "synthetic" if a.kind == "synthetic" else "own"
-        runs = {"chain": mark_answers({"model_id": model_id, **score(labels, outputs, seconds, src)})}
+        runs = {"chain": mark_answers({"model_id": model_id, **score(labels, outputs, seconds, src, gens)})}
         if a.per_provider:
             for p in configured_providers("vision"):
                 print(f"{p.name} / {p.model} alone")
                 only = lambda *_a, _p=p, **_k: [_p]  # noqa: E731
                 agent.configured_providers = only
                 llm_router.configured_providers = only
-                outs, secs, mid = await extract_all(labels, a.base)
-                runs[f"{p.name}/{p.model}"] = mark_answers({"model_id": mid, **score(labels, outs, secs, src)})
+                outs, secs, mid, gs = await extract_all(labels, a.base)
+                runs[f"{p.name}/{p.model}"] = mark_answers({"model_id": mid, **score(labels, outs, secs, src, gs)})
     except NoProviderAvailable as e:
         print(f"No vision provider available: {e}")
         return 2
@@ -268,7 +311,7 @@ async def main(argv: list[str] | None = None) -> int:
         if r.get("status", "").startswith("no answer"):
             print(f"  {r['status']}")
             continue
-        for key in ("brand", "strength", "expiry", "needs_check"):
+        for key in ("brand", "generic", "strength", "frequency", "expiry", "needs_check"):
             v = r[key]
             if v:
                 print(f"  {key:12} {v['k']}/{v['n']} = {v['p']:.0%}  (95% CI {v['ci_low']:.0%}-{v['ci_high']:.0%})")

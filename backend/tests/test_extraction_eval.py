@@ -145,3 +145,30 @@ def test_bangla_reading_maps_through_the_alias_table():
     labels = {"photos/b.jpg": [{"image_path": "photos/b.jpg", "brand": "Napa", "strength": "500 mg"}]}
     r = run_eval.score(labels, {"photos/b.jpg": [item("নাপা", "500 mg")]})
     assert r["brand"]["k"] == 1 and r["strength"]["k"] == 1 and r["per_image"][0]["extra_items"] == []
+
+
+def test_frequency_is_scored_as_written_and_generic_without_salt_words():
+    labels = {"photos/rx.jpg": [
+        {"image_path": "photos/rx.jpg", "brand": "Napa", "strength": "500 mg", "generic": "Paracetamol", "frequency": "১+০+১"},
+        {"image_path": "photos/rx.jpg", "brand": "Comet", "strength": "500 mg", "generic": "Metformin Hydrochloride", "frequency": "1+0+0"},
+        {"image_path": "photos/rx.jpg", "brand": "Seclo", "strength": "20 mg", "generic": "Omeprazole", "frequency": "0+0+1"},
+        {"image_path": "photos/rx.jpg", "brand": "Ace", "strength": "500 mg", "generic": "Paracetamol", "frequency": ""}]}
+    got = [ExtractedItem(brand="Napa", strength="500 mg", confidence=0.9, frequency="1 + 0 + 1"),  # same, other digits
+           ExtractedItem(brand="Comet", strength="500 mg", confidence=0.9, frequency="once daily"),  # reworded: wrong
+           ExtractedItem(brand="Seclo", strength="20 mg", confidence=0.9, frequency="")]             # missed
+    generics = {"photos/rx.jpg": ["paracetamol", "metformin", "esomeprazole"]}
+    r = run_eval.score(labels, {"photos/rx.jpg": got}, generics=generics)
+    assert (r["frequency"]["k"], r["frequency"]["n"]) == (1, 3)  # the unlabelled Ace row is not scored
+    assert (r["generic"]["k"], r["generic"]["n"]) == (2, 4)      # Seclo wrong generic, Ace not read
+
+
+def test_the_prompt_version_can_be_chosen_for_a_comparison():
+    from app import prompts
+    before = prompts.ACTIVE["extract_strip"]
+    try:
+        rest = run_eval.choose_prompt(["--prompt", "extract_strip.v3", "--kind", "synthetic"])
+        assert rest == ["--kind", "synthetic"] and prompts.version("extract_strip") == "extract_strip.v3"
+        assert '"frequency"' not in prompts.load("extract_strip")
+    finally:
+        prompts.ACTIVE["extract_strip"] = before
+        prompts.load.cache_clear()

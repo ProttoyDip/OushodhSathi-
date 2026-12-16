@@ -52,6 +52,16 @@ Replace the voice-call sentence with: "A daily Bangla check-in, by recorded phon
 
 ---
 
+## December 2026 additions (branch `local/mentor-v1`, not yet on main)
+
+Use this block only after Prottoy merges the branch and the live site shows it.
+
+Family accounts (owner, caregiver and viewer roles, invites) and reviewer accounts for pharmacists and doctors, with every admin action audited. Push reminders at 08:00, 13:00 and 21:00 Dhaka time with a "Taken" button. A missed dose is noticed 120 minutes after its time (the pharmacist can set 30 to 360) and shown in the app; WhatsApp, Telegram and a next-morning email are used only when the family turns them on, and quiet hours (22:00 to 07:00) keep it to the app. `/check` is a public pack check: a typed pack or one photo is compared with the national brand list, its registered maker, the printed expiry, recall alerts and a reference price, each with its source and date; it answers "matches the records", "show a pharmacist" or "put it aside until a pharmacist has seen it", and never says fake or genuine. Every paid path is off by default; costs for 10, 100 and 1,000 families are in docs/COSTS.md.
+
+Strip reading on 45 synthetic photos (84 medicines), prompt v4: brand 89%, strength 88%, expiry 68%, frequency 62% (95% CI 49-74%) [eval/results_extract_strip.v4.json, eval/prompt_v3_v4.md]. Say "synthetic photos": no real-pack accuracy is measured yet.
+
+---
+
 ## Claims to confirm or remove yourself
 
 The repository cannot show these. Keep each one only if you can back it up outside the code:
@@ -62,4 +72,4 @@ The repository cannot show these. Keep each one only if you can back it up outsi
 - User testing with families (no pilot results exist yet; the pilot file has no real households)
 - Late Chunking and "Naive RAG" (not implemented)
 - Daily calls to real phones (simulator only until a provider is chosen)
-- Any strip-reading accuracy figure (none measured yet)
+- Any strip-reading accuracy figure on real packs (only synthetic photos are measured)

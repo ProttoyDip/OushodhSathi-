@@ -1,6 +1,7 @@
 """OushodhSathi API. OpenAPI docs at /docs."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import hmac
 import logging
 import os
@@ -9,14 +10,16 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
+
+from fastapi.responses import JSONResponse, Response
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -24,17 +27,21 @@ from . import prompts  # noqa: E402
 from .agent import read_shelf, resolve_brand  # noqa: E402
 from .demo import DEMO_ITEMS, DEMO_LABEL  # noqa: E402
 from .explain import explain_flag  # noqa: E402
-from .ratelimit import limit_new_patient, limit_sathi, limit_scan, limit_writes  # noqa: E402
+from . import ratelimit  # noqa: E402
+from .ratelimit import limit_auth, limit_new_patient, limit_sathi, limit_scan, limit_writes  # noqa: E402
 from .voice_calls import phone as phones  # noqa: E402
 from .voice_calls import provider as call_provider  # noqa: E402
 from .voice_calls import service as calls  # noqa: E402
+from .voice_calls import tts  # noqa: E402
+from .voice_calls.twilio import twiml as twilio_twiml  # noqa: E402
+from . import missed, push  # noqa: E402
 from .whatsapp_checkin import cloud as wa_cloud  # noqa: E402
 from .whatsapp_checkin import service as wa  # noqa: E402
 from . import adherence_risk, asr, llm_router, notify  # noqa: E402
-from .llm_router import NoProviderAvailable, Router, _env, configured_providers, provider_names  # noqa: E402
+from .llm_router import NoProviderAvailable, Router, _env, configured_providers, mode_line, ollama_headers, provider_names  # noqa: E402
 from .models import (  # noqa: E402
     ClinicalPatch, MedicineItem, MedicineItemIn, MedicineItemPatch, Patient, PatientCreate, PatientPatch,
-    ReviewerAccount, ReviewerCreate, ReviewIn, RuleItem, StoredFlag,
+    ReviewerAccount, ReviewIn, RuleItem, StoredFlag,
 )
 from .next_step import StepContext, next_step  # noqa: E402
 from .refills import counts, refills_due  # noqa: E402
@@ -44,7 +51,8 @@ from . import clinical, research, sathi  # noqa: E402
 from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
-from .store import Store, now  # noqa: E402
+from .store import Store, StorageError, check_storage, now  # noqa: E402
+from . import accounts, admin, check, edge, jobs, library  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -57,6 +65,8 @@ class _RedactTokens(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple) and len(record.args) >= 3:
+            if str(record.args[2]).startswith("/ping") and not logging.getLogger("oushodh").isEnabledFor(logging.DEBUG):
+                return False  # the keep-awake pings every few minutes would flood the log
             args = list(record.args)
             args[2] = re.sub(r"/emergency/[^/?\s]+", "/emergency/[redacted]", str(args[2]))
             record.args = tuple(args)
@@ -65,10 +75,25 @@ class _RedactTokens(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(_RedactTokens())
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """A pilot must never keep families in a file that vanishes: refuse to start (see store.check_storage)."""
+    try:
+        kind = check_storage(demo_mode())
+    except StorageError as e:
+        logging.getLogger("oushodh").critical("refusing to start: %s", e)
+        raise
+    if kind == "temporary":
+        logging.getLogger("oushodh").warning("storage is temporary (SQLite file): demo data resets when the server sleeps")
+    logging.getLogger("oushodh").warning(mode_line())  # which privacy rule is in force, in every start-up log
+    yield
+
+
 app = FastAPI(
     title="OushodhSathi API",
     description="Medicine-safety review for elderly Bangladeshis. AI for perception, rules and humans for judgement.",
     version="0.1.0",
+    lifespan=_lifespan,
 )
 app.add_middleware(
     CORSMiddleware,
@@ -78,6 +103,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+edge.install(app)  # origin secret, no-store on every answer, no writes from other sites (app/edge.py)
+
 MAX_PHOTOS = 12
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
@@ -85,6 +113,7 @@ MAX_PHOTO_BYTES = 12 * 1024 * 1024
 @lru_cache(maxsize=1)
 def get_store() -> Store:
     store = Store()
+    ratelimit.use_store(store)  # rate limits count in the database: they survive restarts and sleeping
     _load_model_preferences(store)  # the user's chosen AI models survive restarts
     from . import help_vectors
     help_vectors.attach(store)  # Sathi's vector index (optional; keyword search works without it)
@@ -101,8 +130,8 @@ def demo_mode() -> bool:
 
 
 def reviewer_token() -> str | None:
-    """The shared demo reviewer token. It works ONLY in DEMO_MODE (the judge instance); a pilot
-    instance accepts personal reviewer tokens only, so every decision belongs to a real person."""
+    """The shared demo reviewer token (the demo pharmacist). It works ONLY in DEMO_MODE (the judge instance); a
+    pilot instance accepts reviewer accounts only, so every decision belongs to a real, checked person."""
     if not demo_mode():
         return None
     return _env("REVIEWER_TOKEN") or "demo-reviewer"
@@ -115,18 +144,26 @@ def _same(given: str | None, expected: str | None) -> bool:
 DEMO_REVIEWER_NAME = "Demo reviewer"
 
 
-def _reviewer_from_token(token: str | None, store: Store) -> ReviewerAccount | None:
-    if not token:
+def _reviewer_from(token: str | None, cookies, store: Store) -> ReviewerAccount | None:
+    """The shared demo token (DEMO_MODE only: the demo pharmacist), or the session of an ACTIVE reviewer account
+    (Prompt 22, Step 2). Personal tokens are gone; the demo pharmacist and doctor accounts work only in DEMO_MODE."""
+    if token:
+        if _same(token, reviewer_token()):
+            return ReviewerAccount(id=0, name=DEMO_REVIEWER_NAME, role="pharmacist",
+                                   created_at=datetime.now(timezone.utc), is_demo=True)
         return None
-    if _same(token, reviewer_token()):
-        return ReviewerAccount(id=0, name=DEMO_REVIEWER_NAME, role="pharmacist", created_at=datetime.now(timezone.utc),
-                               is_demo=True)
-    return store.reviewer_by_token(token)
+    user = accounts.session_user(store, cookies.get(accounts.COOKIE)) if cookies else None
+    if user is None or user["role"] not in accounts.REVIEWER_ROLES:
+        return None
+    rev = store.reviewer_by_user(user["id"])
+    if rev is None or rev.status != "active" or (rev.is_demo and not demo_mode()):
+        return None
+    return rev
 
 
-def current_reviewer(x_reviewer_token: str | None = Header(default=None),
+def current_reviewer(request: Request, x_reviewer_token: str | None = Header(default=None),
                      store: Store = Depends(get_store)) -> ReviewerAccount:
-    rev = _reviewer_from_token(x_reviewer_token, store)
+    rev = _reviewer_from(x_reviewer_token, request.cookies, store)
     if rev is None:
         raise HTTPException(401, "Reviewer login required")
     return rev
@@ -134,6 +171,14 @@ def current_reviewer(x_reviewer_token: str | None = Header(default=None),
 
 def require_reviewer(rev: ReviewerAccount = Depends(current_reviewer)) -> None:
     """For routes that only need to know a reviewer is signed in."""
+
+
+def _own(rev: ReviewerAccount, role: str) -> None:
+    """No cross-reviewing (Prompt 20, Stage C): a reviewer acts only on work routed to their own role. Findings
+    carry routed_to; household work has a fixed owner (family questions, allergies, the schedule, an item's purpose,
+    kidney tests: the pharmacist; a Ramadan timing plan: the doctor). The demo logins obey it too."""
+    if rev.role != role:
+        raise HTTPException(403, f"This case is for a {role}")
 
 
 def who(rev: ReviewerAccount, typed: str | None = None) -> str:
@@ -148,30 +193,60 @@ def _rid(rev: ReviewerAccount) -> int | None:
     return None if rev.is_demo else rev.id
 
 
-def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
-    expected = _env("ADMIN_TOKEN")
-    if not expected:
-        raise HTTPException(503, "ADMIN_TOKEN is not configured on the server")
-    if not _same(x_admin_token, expected):
-        raise HTTPException(401, "Admin token required")
+def require_admin(request: Request, store: Store = Depends(get_store)) -> dict:
+    """A signed-in user with role admin (Prompt 22, Step 2). ADMIN_SETUP_TOKEN opens nothing here: it only makes the
+    first admin, once, through /admin/setup."""
+    user = accounts.session_user(store, request.cookies.get(accounts.COOKIE))
+    if user is None:
+        raise HTTPException(401, "Please sign in as the admin")
+    if user["role"] != "admin":
+        raise HTTPException(403, "Only the admin can do this")
+    return user
 
 
 def family_access(
     pid: int,
+    request: Request,
     x_family_key: str | None = Header(default=None),
     x_reviewer_token: str | None = Header(default=None),
     store: Store = Depends(get_store),
 ) -> None:
-    """A household opens with its private family link (X-Family-Key) or a reviewer token.
-    The invented demo household stays open. Anything else is 'not found', so ids cannot be probed."""
+    """Who may open a household (Prompt 20, Stage B), checked here on the server, never only in the UI:
+    - the invented demo household: everyone (judges never sign up);
+    - a signed-in, active reviewer (or the demo token, DEMO_MODE only);
+    - a signed-in member of the household's family: owners and caregivers write, viewers only read;
+    - its private family link (X-Family-Key). Once the household is claimed into a family, the old link
+      keeps writing for 30 days, then only reads.
+    Anything else is 'not found', so ids cannot be probed."""
+    _family_check(store, pid, request.cookies, x_family_key, x_reviewer_token,
+                  writing=request.method not in ("GET", "HEAD", "OPTIONS"))
+
+
+def _family_check(store: Store, pid: int, cookies, x_family_key: str | None, x_reviewer_token: str | None,
+                  writing: bool) -> None:
+    """family_access for routes whose method does not say whether they write (asking Sathi is a POST that reads)."""
     p = store.get_patient(pid)
-    if p is None or not (p.is_demo or _same(x_family_key, store.family_key(pid))
-                         or _reviewer_from_token(x_reviewer_token, store) is not None):
+    if p is None:
         raise HTTPException(404, "Patient not found")
+    if p.is_demo or _reviewer_from(x_reviewer_token, cookies, store) is not None:
+        return
+    family_id, claimed_at = accounts.patient_family(store, pid)
+    user = accounts.session_user(store, cookies.get(accounts.COOKIE))
+    role = accounts.member_role(store, family_id, user["id"]) if user else None
+    if role:
+        if writing and role not in accounts.WRITERS:
+            raise HTTPException(403, "Viewers can read this household but not change it")
+        return
+    if _same(x_family_key, store.family_key(pid)):
+        if writing and accounts.key_read_only(claimed_at):
+            raise HTTPException(403, "This old family link is now read-only. Sign in to make changes.")
+        return
+    raise HTTPException(404, "Patient not found")
 
 
 def item_access(
     item_id: int,
+    request: Request,
     x_family_key: str | None = Header(default=None),
     x_reviewer_token: str | None = Header(default=None),
     store: Store = Depends(get_store),
@@ -180,8 +255,10 @@ def item_access(
     if item is None:
         raise HTTPException(404, "Item not found")
     try:
-        family_access(item.patient_id, x_family_key, x_reviewer_token, store)
-    except HTTPException:
+        family_access(item.patient_id, request, x_family_key, x_reviewer_token, store)
+    except HTTPException as e:
+        if e.status_code == 403:
+            raise
         raise HTTPException(404, "Item not found") from None
 
 
@@ -221,7 +298,8 @@ def health(store: Store = Depends(get_store)) -> dict:
     ollama_up = False
     if base := _env("OLLAMA_BASE_URL"):
         try:
-            ollama_up = httpx.get(base.rstrip("/").removesuffix("/v1") + "/api/tags", timeout=1.5).status_code == 200
+            ollama_up = httpx.get(base.rstrip("/").removesuffix("/v1") + "/api/tags", headers=ollama_headers(),
+                                  timeout=1.5).status_code == 200
         except httpx.HTTPError:
             ollama_up = False
     tests_dir = Path(__file__).resolve().parent.parent / "tests"
@@ -246,6 +324,8 @@ def health(store: Store = Depends(get_store)) -> dict:
         "voice": asr.configured(),  # server speech to text (Whisper large-v3 via NVIDIA); else the browser's
         "test_count": test_count,
         "patients": len(store.list_patients()),
+        # where families' data lives; "temporary" = a file a free host wipes on sleep (never the URL itself)
+        "storage": store.storage,
     }
 
 
@@ -336,7 +416,14 @@ def get_patient(pid: int, store: Store = Depends(get_store)) -> dict:
 @app.get("/patients/{pid}/items", response_model=list[MedicineItem], dependencies=[Depends(family_access)])
 def list_items(pid: int, store: Store = Depends(get_store)):
     _patient_or_404(store, pid)
-    return store.list_items(pid)
+    demo = demo_mode()
+    items = store.list_items(pid)
+    for it in items:  # Stage D: only approved library text and photos ever reach a family
+        info = store.generic_info_shown(it.generic.strip().lower(), demo) if it.generic else None
+        if info:
+            it.used_for_bn, it.used_for_en, it.used_for_source = info["used_for_bn"], info["used_for_en"], info["source_url"]
+        it.image_id = library.match_image(store, it.brand, it.strength)
+    return items
 
 
 @app.post("/patients/{pid}/items", response_model=MedicineItem, status_code=201,
@@ -479,6 +566,7 @@ def family_status(pid: int, store: Store = Depends(get_store)) -> dict:
 @app.get("/patients/{pid}/flags", dependencies=[Depends(family_access)])
 def list_flags(
     pid: int,
+    request: Request,
     view: Literal["family", "reviewer"] = Query("family"),
     x_reviewer_token: str | None = Header(default=None),
     store: Store = Depends(get_store),
@@ -486,7 +574,7 @@ def list_flags(
     """view=family returns ONLY confirmed flags (AGENTS.md rule 2). view=reviewer needs the token."""
     _patient_or_404(store, pid)
     if view == "reviewer":
-        if _reviewer_from_token(x_reviewer_token, store) is None:
+        if _reviewer_from(x_reviewer_token, request.cookies, store) is None:
             raise HTTPException(401, "Reviewer login required")
         return _with_items(store, store.list_flags(pid))
     flags = store.list_flags(pid, statuses=("confirmed",))
@@ -495,15 +583,17 @@ def list_flags(
     return [{k: v for k, v in f.items() if k != "checklist"} for f in _with_items(store, flags)]
 
 
-@app.get("/flags", dependencies=[Depends(require_reviewer)])
+@app.get("/flags")
 def review_queue(
     status: Literal["pending_review", "confirmed", "dismissed", "all"] = "pending_review",
+    rev: ReviewerAccount = Depends(current_reviewer),
     store: Store = Depends(get_store),
 ) -> dict:
     """Reviewer queue across patients: red first, then the higher-risk household, then
     longest waiting. The risk score only orders the queue (app/triage.py); it never
     changes a flag."""
-    flags = store.list_flags(statuses=None if status == "all" else (status,))
+    everyone = store.list_flags(statuses=None if status == "all" else (status,))
+    flags = [f for f in everyone if f.routed_to == rev.role]  # my team's queue; the other's is a count only
     patients = {p.id: p for p in store.list_patients()}
     pending = store.list_flags(statuses=("pending_review",))
     acb = load_rule_tables().acb
@@ -532,6 +622,8 @@ def review_queue(
             "doctor": sum(f.routed_to == "doctor" for f in pending),
             "pharmacist": sum(f.routed_to == "pharmacist" for f in pending),
         },
+        "role": rev.role,
+        "other_waiting": sum(f.routed_to != rev.role for f in everyone),
     }
 
 
@@ -541,6 +633,7 @@ def review_flag(flag_id: int, body: ReviewIn, rev: ReviewerAccount = Depends(cur
     flag = store.get_flag(flag_id)
     if flag is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, flag.routed_to)
     note = (body.note or "").strip() or None
     if body.status == "dismissed" and not note:
         raise HTTPException(422, "A short note is required to dismiss a flag")
@@ -578,7 +671,7 @@ def _maybe_results_email(store: Store, pid: int) -> None:
     findings = [{"code": f["code"], "brands": [i["brand"] for i in f["items"]]}
                 for f in _with_items(store, store.list_flags(pid, statuses=("confirmed",)))]
     subject, text = notify.results_ready(pid, findings)
-    notify.send(notify.Email(p.family_email, subject, text))
+    notify.deliver(store, notify.Email(p.family_email, subject, text))
 
 
 @app.post("/flags/{flag_id}/undo")
@@ -587,6 +680,7 @@ def undo_review(flag_id: int, reviewer: str | None = Query(None), rev: ReviewerA
     flag = store.get_flag(flag_id)
     if flag is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, flag.routed_to)
     return _with_items(store, [store.undo_review(flag_id, who(rev, reviewer), reviewer_id=_rid(rev))])[0]
 
 
@@ -984,7 +1078,7 @@ def _notify_emergency(pid: int, event: str = "sathi_emergency") -> None:
 
 
 @app.post("/assistant/ask", dependencies=[Depends(limit_sathi)])
-def assistant_ask(body: AskIn, x_family_key: str | None = Header(default=None),
+def assistant_ask(body: AskIn, request: Request, x_family_key: str | None = Header(default=None),
                   x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
     if body.patient_id is None:
         # Same guard and guide, no household state; links into a household go to /start instead.
@@ -994,7 +1088,7 @@ def assistant_ask(body: AskIn, x_family_key: str | None = Header(default=None),
                 a.route = "/start"
         store.log_sathi_event(None, reply.kind, body.lang, reply.guide_ids, ms)
         return reply.model_dump()
-    family_access(body.patient_id, x_family_key, x_reviewer_token, store)
+    _family_check(store, body.patient_id, request.cookies, x_family_key, x_reviewer_token, writing=False)
     patient = _patient_or_404(store, body.patient_id)
     state = next_step(step_context(store, body.patient_id), body.patient_id).code
     reply, ms = sathi.timed(sathi.ask, body.question, body.lang, body.patient_id, Router(store=store),
@@ -1061,6 +1155,7 @@ def reply_question(qid: int, body: ReplyIn, rev: ReviewerAccount = Depends(curre
                    store: Store = Depends(get_store)) -> dict:
     if store.get_question(qid) is None:
         raise HTTPException(404, "Question not found")
+    _own(rev, "pharmacist")
     q = store.reply_question(qid, body.reply.strip(), who(rev, body.reviewer))
     store.log_activity(q["patient_id"], "pharmacist_replied", 1)
     return q
@@ -1119,6 +1214,7 @@ class ReviewerIn(BaseModel):
 def confirm_allergies(pid: int, body: ReviewerIn | None = Body(default=None),
                       rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
     _patient_or_404(store, pid)
+    _own(rev, "pharmacist")
     name = who(rev, body.reviewer if body else None)
     return store.update_patient(pid, allergies_confirmed_by=name, allergies_confirmed_at=now()).model_dump()  # type: ignore[union-attr]
 
@@ -1126,8 +1222,9 @@ def confirm_allergies(pid: int, body: ReviewerIn | None = Body(default=None),
 @app.patch("/items/{item_id}/clinical", response_model=MedicineItem)
 def clinical_patch(item_id: int, body: ClinicalPatch, rev: ReviewerAccount = Depends(current_reviewer),
                    store: Store = Depends(get_store)):
-    """What it is for, and stopped: written by the pharmacist or doctor, never by AI."""
+    """What it is for, and stopped: written by the pharmacist, never by AI."""
     _item_or_404(store, item_id)
+    _own(rev, "pharmacist")
     fields = body.model_dump(exclude_unset=True, exclude={"reviewer"})
     if "stopped" in fields:
         fields.update(stopped_by=who(rev, body.reviewer) if fields["stopped"] else None,
@@ -1138,8 +1235,9 @@ def clinical_patch(item_id: int, body: ClinicalPatch, rev: ReviewerAccount = Dep
 @app.post("/patients/{pid}/schedule/approve")
 def approve_schedule(pid: int, body: ReviewerIn | None = Body(default=None),
                      rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
-    """The reviewer approves the times on the list. Only approved times reach Today's medicines."""
+    """The pharmacist approves the times on the list. Only approved times reach Today's medicines."""
     _patient_or_404(store, pid)
+    _own(rev, "pharmacist")
     ts, n, name = now(), 0, who(rev, body.reviewer if body else None)
     for it in store.list_items(pid, confirmed_only=True):
         if counts(it):
@@ -1149,8 +1247,8 @@ def approve_schedule(pid: int, body: ReviewerIn | None = Body(default=None),
     return {"approved": n}
 
 
-@app.get("/flags/{flag_id}/why", dependencies=[Depends(require_reviewer)])
-def flag_why(flag_id: int, store: Store = Depends(get_store)) -> dict:
+@app.get("/flags/{flag_id}/why")
+def flag_why(flag_id: int, rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
     """Reviewer only: the knowledge-graph path that explains a finding (brand -> generic -> class ->
     group / rule, each step with its source). It explains; rules.py alone created the finding."""
     from . import medgraph
@@ -1158,6 +1256,7 @@ def flag_why(flag_id: int, store: Store = Depends(get_store)) -> dict:
     f = store.get_flag(flag_id)
     if f is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, f.routed_to)
     items = {it.id: it for it in store.list_items(f.patient_id)}
     chosen = [items[i] for i in f.item_ids if i in items]
     generics = sorted({g.strip().lower() for it in chosen for g in (it.generic or "").split("+") if g.strip()})
@@ -1165,10 +1264,12 @@ def flag_why(flag_id: int, store: Store = Depends(get_store)) -> dict:
             "paths": medgraph.path_for([it.brand for it in chosen], generics, f.code, f.meta)}
 
 
-@app.post("/flags/{flag_id}/opened", status_code=204, dependencies=[Depends(require_reviewer)])
-def flag_opened(flag_id: int, store: Store = Depends(get_store)) -> None:
-    if store.get_flag(flag_id) is None:
+@app.post("/flags/{flag_id}/opened", status_code=204)
+def flag_opened(flag_id: int, rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> None:
+    f = store.get_flag(flag_id)
+    if f is None:
         raise HTTPException(404, "Flag not found")
+    _own(rev, f.routed_to)
     store.mark_flag_opened(flag_id)
 
 
@@ -1184,8 +1285,11 @@ def review_time(store: Store = Depends(get_store)) -> dict:
 @app.get("/patients/{pid}/case-summary")
 def get_case_summary(pid: int, reviewer: str | None = None, rev: ReviewerAccount = Depends(current_reviewer),
                      store: Store = Depends(get_store)) -> dict:
-    """AI summary for the reviewer, facts only; names are checked against the record."""
+    """AI summary for the reviewer, facts only; names are checked against the record. The pharmacist (who owns
+    the household's list) can always open it; a doctor only when the household has a finding for a doctor."""
     p = _patient_or_404(store, pid)
+    if rev.role == "doctor" and not any(f.routed_to == "doctor" for f in store.list_flags(pid=pid, active_only=False)):
+        _own(rev, "pharmacist")
     items = [it for it in store.list_items(pid, confirmed_only=True) if counts(it)]
     flags = store.list_flags(pid, statuses=("pending_review", "confirmed"))
     router = Router(store=store)
@@ -1439,8 +1543,9 @@ class RamadanApproval(BaseModel):
 @app.post("/patients/{pid}/ramadan-approve")
 def ramadan_approve(pid: int, body: RamadanApproval, rev: ReviewerAccount = Depends(current_reviewer),
                     store: Store = Depends(get_store)) -> dict:
-    """A pharmacist or doctor maps each medicine to sehri and/or iftar, with a note.
-    Medicines left without a slot are shown to the family as "not in the Ramadan plan"."""
+    """The doctor maps each medicine to sehri and/or iftar, with a note (changing timing while fasting is a
+    prescribing decision). Medicines left without a slot are shown to the family as "not in the Ramadan plan"."""
+    _own(rev, "doctor")
     _patient_or_404(store, pid)
     own = {it.id: it for it in store.list_items(pid, confirmed_only=True)}
     for entry in body.items:
@@ -1484,53 +1589,19 @@ def reviewer_me(rev: ReviewerAccount = Depends(current_reviewer)) -> dict:
     return rev.model_dump(mode="json")
 
 
-def _invite(token: str) -> str:
-    return f"{notify.app_url()}/review?invite={token}"
-
-
-@app.post("/admin/reviewers", status_code=201, dependencies=[Depends(require_admin)])
-def create_reviewer(body: ReviewerCreate, store: Store = Depends(get_store)) -> dict:
-    """A personal login for one pharmacist or doctor. The invite link is shown ONCE: send it privately."""
-    rev, token = store.create_reviewer(body.name, body.role, body.reg_no)
-    return {**rev.model_dump(mode="json"), "token": token, "invite_url": _invite(token)}
-
-
-@app.get("/admin/reviewers", dependencies=[Depends(require_admin)])
-def list_reviewers(store: Store = Depends(get_store)) -> list[dict]:
-    return [r.model_dump(mode="json") for r in store.list_reviewers()]
-
-
-@app.post("/admin/reviewers/{rid}/revoke", dependencies=[Depends(require_admin)])
-def revoke_reviewer(rid: int, store: Store = Depends(get_store)) -> dict:
-    rev = store.revoke_reviewer(rid)
-    if rev is None:
-        raise HTTPException(404, "Reviewer not found")
-    return rev.model_dump(mode="json")
-
-
-@app.post("/admin/reviewers/{rid}/reissue", dependencies=[Depends(require_admin)])
-def reissue_reviewer(rid: int, store: Store = Depends(get_store)) -> dict:
-    """A new invite link for the same person; the old one stops working."""
-    if store.get_reviewer(rid) is None:
-        raise HTTPException(404, "Reviewer not found")
-    token = store.reissue_reviewer(rid)
-    return {**store.get_reviewer(rid).model_dump(mode="json"), "token": token, "invite_url": _invite(token)}  # type: ignore[union-attr]
-
-
-@app.post("/admin/patients/{pid}/family-key", dependencies=[Depends(require_admin)])
-def admin_family_key(pid: int, store: Store = Depends(get_store)) -> dict:
+@app.post("/admin/patients/{pid}/family-key")
+def admin_family_key(pid: int, admin_user: dict = Depends(require_admin), store: Store = Depends(get_store)) -> dict:
     """A family lost its link (new phone, cleared browser): a fresh link replaces the old one."""
     p = _patient_or_404(store, pid)
     if p.is_demo:
         raise HTTPException(403, "The demo household's link cannot be changed")
     key = store.rotate_family_key(pid)
+    store.audit(admin_user["email"], "family.link_reissue", f"patient:{pid}")
     return {"family_key": key, "family_url": f"{notify.app_url()}/p/{pid}?key={key}"}
 
 
-@app.post("/admin/notify/weekly", dependencies=[Depends(require_admin)])
-def notify_weekly(store: Store = Depends(get_store)) -> dict:
-    """The weekly report email for every household that opted in; at most once per ISO week.
-    Called by a scheduled job (GitHub Actions) with the admin token."""
+def send_weekly(store: Store) -> dict:
+    """The weekly report email for every household that opted in; at most once per ISO week."""
     y, w, _ = date.today().isocalendar()
     period, sent = f"{y}-W{w:02d}", 0
     if not notify.configured():
@@ -1541,9 +1612,23 @@ def notify_weekly(store: Store = Depends(get_store)) -> dict:
         if not store.notification_once(p.id, "weekly", period):
             continue
         subject, text = notify.weekly(p.id, build_weekly_report(store, p.id))
-        notify.send(notify.Email(p.family_email, subject, text))
+        notify.deliver(store, notify.Email(p.family_email, subject, text))
         sent += 1
     return {"period": period, "sent": sent, "email": True}
+
+
+def weekly_if_due(store: Store) -> dict:
+    """On /jobs/tick: Friday from 18:00 in Dhaka. send_weekly keeps it to once a week however often this runs."""
+    now = calls.dhaka_now()
+    if now.weekday() != 4 or now.hour < 18:
+        return {"due": False}
+    return send_weekly(store)
+
+
+@app.post("/admin/notify/weekly", dependencies=[Depends(require_admin)])
+def notify_weekly(store: Store = Depends(get_store)) -> dict:
+    """The admin can send this week's reports by hand; the tick sends them on Friday evening."""
+    return send_weekly(store)
 
 
 # ---- 12B: kidney function ------------------------------------------------------------------
@@ -1590,8 +1675,9 @@ def get_kidney(pid: int, store: Store = Depends(get_store)) -> dict:
 @app.post("/patients/{pid}/kidney-tests", status_code=201)
 def add_kidney_test(pid: int, body: KidneyTestIn, rev: ReviewerAccount = Depends(current_reviewer),
                     store: Store = Depends(get_store)) -> dict:
-    """Reviewer only: a creatinine result (mg/dL or umol/L). Only creatinine is stored; eGFR is
-    computed on read. The rules re-run, so kidney findings appear in the queue as pending."""
+    """Pharmacist only (the kidney-test-due finding is theirs): a creatinine result (mg/dL or umol/L). Only
+    creatinine is stored; eGFR is computed on read. The rules re-run, so kidney findings appear as pending."""
+    _own(rev, "pharmacist")
     p = _patient_or_404(store, pid)
     mg = round(kidney_fn.to_mg_dl(body.creatinine, body.unit), 3)
     store.add_kidney_test(pid, body.taken_on.isoformat(), mg, who(rev), body.source)
@@ -1693,10 +1779,34 @@ def get_adherence(pid: int, store: Store = Depends(get_store)) -> dict:
     return adherence_summary(store, pid)
 
 
+# ---- Stage F: missed doses ------------------------------------------------------------------
+
+@app.get("/patients/{pid}/missed-alerts", dependencies=[Depends(family_access)])
+def get_missed_alerts(pid: int, store: Store = Depends(get_store)) -> dict:
+    """The family's missed-dose channels and the WhatsApp ceiling for its plan. Never percentages."""
+    return missed.settings(store, _patient_or_404(store, pid))
+
+
+class GraceIn(BaseModel):
+    minutes: int = Field(ge=missed.GRACE_RANGE[0], le=missed.GRACE_RANGE[1])
+
+
+@app.post("/patients/{pid}/missed-grace")
+def set_missed_grace(pid: int, body: GraceIn, rev: ReviewerAccount = Depends(current_reviewer),
+                     store: Store = Depends(get_store)) -> dict:
+    """The pharmacist decides how long after a dose time a slot counts as missed for this household."""
+    _own(rev, "pharmacist")
+    _patient_or_404(store, pid)
+    p = store.update_patient(pid, missed_grace_min=body.minutes)
+    store.audit(who(rev), "missed_grace", f"patient:{pid}", {"minutes": body.minutes})
+    return missed.settings(store, p)
+
+
 # ---- 12E: Bangla voice input (Whisper large-v3 via NVIDIA) --------------------------------
 
 @app.post("/sathi/transcribe", dependencies=[Depends(limit_sathi)])
 async def transcribe(
+    request: Request,
     audio: UploadFile = File(...),
     lang: Literal["bn", "en"] = Form("bn"),
     patient_id: int | None = Form(None),
@@ -1709,7 +1819,7 @@ async def transcribe(
     the normal Sathi path, so guard.py runs before any model sees it. 503 means "use the
     browser's own speech recognition"."""
     if patient_id is not None:
-        family_access(patient_id, x_family_key, x_reviewer_token, store)
+        _family_check(store, patient_id, request.cookies, x_family_key, x_reviewer_token, writing=False)
     if not asr.configured():
         raise HTTPException(503, "Speech recognition is not configured on this server")
     data = await audio.read(asr.MAX_BYTES + 1)
@@ -1890,21 +2000,23 @@ def current_call(pid: int, store: Store = Depends(get_store)) -> dict | None:
     return {k: live[-1][k] for k in ("id", "status", "seq", "steps", "answers")} if live else None
 
 
-def _sim_attempt(aid: int, store: Store, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
+def _sim_attempt(aid: int, store: Store, request: Request, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
     a = store.get_call_attempt(aid)
     if a is None or a["provider"] != "simulator":
         raise HTTPException(404, "Call not found")
     try:
-        family_access(a["patient_id"], x_family_key, x_reviewer_token, store)
-    except HTTPException:
+        _family_check(store, a["patient_id"], request.cookies, x_family_key, x_reviewer_token, writing=True)
+    except HTTPException as e:
+        if e.status_code == 403:
+            raise
         raise HTTPException(404, "Call not found") from None
     return a
 
 
 @app.post("/calls/sim/{aid}/answer", dependencies=[Depends(limit_writes)])
-def sim_answer(aid: int, x_family_key: str | None = Header(default=None),
+def sim_answer(aid: int, request: Request, x_family_key: str | None = Header(default=None),
                x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    a = _sim_attempt(aid, store, x_family_key, x_reviewer_token)
+    a = _sim_attempt(aid, store, request, x_family_key, x_reviewer_token)
     try:
         return calls.answer(store, a)
     except ValueError as e:
@@ -1912,18 +2024,18 @@ def sim_answer(aid: int, x_family_key: str | None = Header(default=None),
 
 
 @app.post("/calls/sim/{aid}/decline", dependencies=[Depends(limit_writes)])
-def sim_decline(aid: int, x_family_key: str | None = Header(default=None),
+def sim_decline(aid: int, request: Request, x_family_key: str | None = Header(default=None),
                 x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    a = _sim_attempt(aid, store, x_family_key, x_reviewer_token)
+    a = _sim_attempt(aid, store, request, x_family_key, x_reviewer_token)
     if a["status"] == "ringing":
         store.update_call_attempt(aid, status="no_answer")
     return {"attempt_id": aid, "status": store.get_call_attempt(aid)["status"]}  # type: ignore[index]
 
 
 @app.post("/calls/sim/{aid}/press", dependencies=[Depends(limit_writes)])
-def sim_press(aid: int, body: CallPressIn, x_family_key: str | None = Header(default=None),
+def sim_press(aid: int, body: CallPressIn, request: Request, x_family_key: str | None = Header(default=None),
               x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    a = _sim_attempt(aid, store, x_family_key, x_reviewer_token)
+    a = _sim_attempt(aid, store, request, x_family_key, x_reviewer_token)
     try:
         return calls.press(store, a, body.digit, body.seq, lambda p: _notify_emergency(p, "call_emergency"))
     except ValueError as e:
@@ -1937,8 +2049,8 @@ def calls_run_due(store: Store = Depends(get_store)) -> dict:
     return {**calls.run_due(store, call_provider(), _callback_url()), "whatsapp": wa.run_due(store, calls.dhaka_now())}
 
 
-@app.post("/calls/webhook/{name}", dependencies=[Depends(limit_writes)])
-async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store = Depends(get_store)) -> dict:
+@app.post("/calls/webhook/{name}", dependencies=[Depends(limit_writes)], response_model=None)
+async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store = Depends(get_store)) -> dict | Response:
     """Provider callbacks. Signature checked first; unknown calls are refused; `seq` (sent back in the
     callback URL) makes repeated deliveries harmless."""
     prov = call_provider()
@@ -1956,11 +2068,86 @@ async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store 
         return {"attempt_id": a["id"], "status": store.get_call_attempt(a["id"])["status"], "done": True}  # type: ignore[index]
     try:
         if a["status"] == "ringing":
-            return calls.answer(store, a)
-        return calls.press(store, a, ev.digits if ev.digits in ("1", "2", "9") else None, seq,
-                           lambda p: _notify_emergency(p, "call_emergency"))
+            turn = calls.answer(store, a)
+        else:
+            turn = calls.press(store, a, ev.digits if ev.digits in ("1", "2", "9") else None, seq,
+                               lambda p: _notify_emergency(p, "call_emergency"))
     except ValueError as e:
         raise HTTPException(409, str(e)) from None
+    if prov.name == "twilio":  # Twilio reads the next part of the call as TwiML
+        return Response(twilio_twiml(turn, _callback_url()), media_type="application/xml")
+    return turn
+
+
+@app.get("/voice/{name}")
+def call_voice(name: str) -> Response:
+    """ElevenLabs audio of one fixed call prompt (public: the phone provider fetches it). Nothing else."""
+    sha = name.removesuffix(".mp3")
+    if not name.endswith(".mp3") or sha not in tts.known_keys() or (data := tts.load(sha)) is None:
+        raise HTTPException(404, "Not Found")
+    return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=604800"})
+
+
+# ---- Web Push reminders (Prompt 22, Stage E) ---------------------------------------------------------
+class PushKeysIn(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=200)
+    auth: str = Field(min_length=1, max_length=100)
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(max_length=1000, pattern=r"^https://")
+    keys: PushKeysIn
+
+    @field_validator("endpoint")
+    @classmethod
+    def _push_service(cls, v: str) -> str:
+        if not push.allowed_endpoint(v):
+            raise ValueError("not a browser push service")
+        return v
+
+
+class PushEndpointIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+class PushTakenIn(BaseModel):
+    pid: int
+    slot: Literal["morning", "noon", "night"]
+    day: date
+    token: str = Field(max_length=100)
+
+
+@app.get("/push/key")
+def push_key() -> dict:
+    """The VAPID public key the browser subscribes with; 404 when reminders are off."""
+    if not push.configured():
+        raise HTTPException(404, "Push reminders are off on this server")
+    return {"key": _env("VAPID_PUBLIC_KEY")}
+
+
+@app.post("/patients/{pid}/push", status_code=201, dependencies=[Depends(family_access), Depends(limit_writes)])
+def push_subscribe(pid: int, body: PushSubIn, store: Store = Depends(get_store)) -> dict:
+    """This device gets the household's medicine-time reminders (no medicine named in them)."""
+    _patient_or_404(store, pid)
+    if not push.configured():
+        raise HTTPException(503, "Push reminders are off on this server")
+    store.push_add(pid, body.endpoint, body.keys.p256dh, body.keys.auth)
+    return {"subscribed": True}
+
+
+@app.delete("/patients/{pid}/push", status_code=204, dependencies=[Depends(family_access), Depends(limit_writes)])
+def push_unsubscribe(pid: int, body: PushEndpointIn, store: Store = Depends(get_store)) -> Response:
+    store.push_remove(body.endpoint, pid)
+    return Response(status_code=204)
+
+
+@app.post("/push/taken", dependencies=[Depends(limit_writes)])
+def push_taken(body: PushTakenIn, store: Store = Depends(get_store)) -> dict:
+    """"Mark taken" on a reminder. The token is signed for this household, slot and day only."""
+    if not push.valid(body.token, body.pid, body.slot, body.day.isoformat()):
+        raise HTTPException(403, "This reminder link is not valid")
+    _patient_or_404(store, body.pid)
+    return {"recorded": push.mark_taken(store, body.pid, body.slot, body.day.isoformat())}
 
 
 @app.get("/patients/{pid}/calls", dependencies=[Depends(require_reviewer)])
@@ -2015,28 +2202,28 @@ def whatsapp_current(pid: int, store: Store = Depends(get_store)) -> dict | None
     return _wa_view(today[-1]) if today else None
 
 
-def _sim_checkin(cid: int, store: Store, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
+def _sim_checkin(cid: int, store: Store, request: Request, x_family_key: str | None, x_reviewer_token: str | None) -> dict:
     c = store.get_checkin(cid)
     if c is None or c["provider"] != "simulator":
         raise HTTPException(404, "Check-in not found")
     try:
-        family_access(c["patient_id"], x_family_key, x_reviewer_token, store)
+        _family_check(store, c["patient_id"], request.cookies, x_family_key, x_reviewer_token, writing=True)
     except HTTPException:
         raise HTTPException(404, "Check-in not found") from None
     return c
 
 
 @app.post("/whatsapp/sim/{cid}/reply", dependencies=[Depends(limit_writes)])
-def whatsapp_sim_reply(cid: int, body: WaReplyIn, x_family_key: str | None = Header(default=None),
+def whatsapp_sim_reply(cid: int, body: WaReplyIn, request: Request, x_family_key: str | None = Header(default=None),
                        x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    c = _sim_checkin(cid, store, x_family_key, x_reviewer_token)
+    c = _sim_checkin(cid, store, request, x_family_key, x_reviewer_token)
     return _wa_view(wa.reply(store, c, body.button, lambda p: _notify_emergency(p, "whatsapp_emergency")))
 
 
 @app.post("/whatsapp/sim/{cid}/text", dependencies=[Depends(limit_writes)])
-def whatsapp_sim_text(cid: int, body: WaTextIn, x_family_key: str | None = Header(default=None),
+def whatsapp_sim_text(cid: int, body: WaTextIn, request: Request, x_family_key: str | None = Header(default=None),
                       x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
-    c = _sim_checkin(cid, store, x_family_key, x_reviewer_token)
+    c = _sim_checkin(cid, store, request, x_family_key, x_reviewer_token)
     return _wa_view(wa.typed(store, c, body.text, lambda p: _notify_emergency(p, "whatsapp_emergency")))
 
 
@@ -2064,3 +2251,79 @@ async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) 
     except ValueError:
         raise HTTPException(400, "Bad JSON") from None
     return {"handled": wa.handle_webhook(store, body, lambda p: _notify_emergency(p, "whatsapp_emergency"))}
+
+
+# ---- accounts and families (Prompt 20, Stage B; app/accounts.py) ----------------------------------
+app.include_router(accounts.make_router(get_store, limit_auth, limit_writes, demo_mode))
+app.include_router(admin.make_router(get_store, require_admin, limit_auth))
+app.include_router(library.make_router(get_store, _reviewer_from, limit_writes))
+app.include_router(check.make_router(get_store, require_admin))
+
+
+# ---- keep the free server awake and run due work on a schedule (Prompt 21; docs/KEEP_AWAKE.md) -----------
+@app.api_route("/ping", methods=["GET", "HEAD"], include_in_schema=False)
+def ping() -> JSONResponse:
+    """Instant: no database, no AI, no files. A pinger calls it every few minutes so the free server never sleeps."""
+    return JSONResponse({"ok": True, "t": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/ping/db", include_in_schema=False)
+def ping_db(store: Store = Depends(get_store)) -> dict:
+    """One trivial query, once a day: a free Supabase project pauses after a week without activity."""
+    store._all("SELECT 1 AS one")
+    return {"ok": True, "db": "postgres" if store.pg else "sqlite"}
+
+
+def _due_tasks(store: Store) -> list[tuple[str, Callable[[], dict]]]:
+    """Every job that is due on a tick, in order. Each is idempotent. Reminders and missed-dose checks join this
+    list in Prompt 20 Stages E and F."""
+    return [
+        ("call_audio", lambda: tts.ensure_all()),
+        ("calls", lambda: calls.run_due(store, call_provider(), _callback_url())),
+        ("push", lambda: push.run_due(store, calls.dhaka_now())),
+        ("missed", lambda: missed.run_due(store, calls.dhaka_now())),
+        ("whatsapp", lambda: wa.run_due(store, calls.dhaka_now())),
+        ("weekly_email", lambda: weekly_if_due(store)),
+        ("email_queue", lambda: notify.flush_queue(store)),
+    ]
+
+
+@app.post("/jobs/tick", include_in_schema=False)
+def jobs_tick(x_tick_secret: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
+    """Runs all due work within ~20 s (free cron services stop waiting at 30). Needs X-Tick-Secret = TICK_SECRET;
+    a wrong one is 'not found', so the route cannot be probed. Answers ids and counts only, never names."""
+    expected = _env("TICK_SECRET")
+    if not expected:
+        raise HTTPException(503, "TICK_SECRET is not configured on the server")
+    if not _same(x_tick_secret, expected):
+        raise HTTPException(404, "Not Found")
+    if not jobs.acquire(store, "tick"):
+        return {"ran": [], "skipped": ["busy"], "took_ms": 0}
+    try:
+        return jobs.run(_due_tasks(store))
+    finally:
+        jobs.release(store, "tick")
+
+
+# ---- an admin moves a finding to the other team (Prompt 20, Stage C) --------------------------------------
+class ReassignIn(BaseModel):
+    routed_to: Literal["doctor", "pharmacist"]
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@app.post("/admin/flags/{flag_id}/reassign")
+def reassign_flag(flag_id: int, body: ReassignIn, admin_user: dict = Depends(require_admin),
+                  store: Store = Depends(get_store)) -> dict:
+    """The reason goes into the finding's review history, next to the decisions, so the move is on record."""
+    f = store.get_flag(flag_id)
+    if f is None:
+        raise HTTPException(404, "Flag not found")
+    store._many([
+        ("UPDATE flags SET routed_to = ? WHERE id = ?", (body.routed_to, flag_id)),
+        ("INSERT INTO reviews (flag_id, status, reviewer, note, created_at) VALUES (?, 'reassigned', 'Admin', ?, ?)",
+         (flag_id, f"{f.routed_to} -> {body.routed_to}: {body.reason.strip()}", now())),
+    ])
+    store.audit(admin_user["email"], "flag.reassign", f"flag:{flag_id}",
+                {"from": f.routed_to, "to": body.routed_to, "reason": body.reason.strip()})
+    return {"id": flag_id, "routed_to": body.routed_to}

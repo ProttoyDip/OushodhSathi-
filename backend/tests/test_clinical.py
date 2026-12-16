@@ -1,3 +1,4 @@
+from tests.conftest import owner_of
 import json
 import time
 
@@ -89,8 +90,8 @@ def test_review_time_runs_from_opened_to_decided(client):
     client.post(f"/patients/{pid}/check")
     fid = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()[0]["id"]
     assert client.post(f"/flags/{fid}/opened").status_code == 401
-    assert client.post(f"/flags/{fid}/opened", headers=TOKEN).status_code == 204
-    client.post(f"/flags/{fid}/review", headers=TOKEN, json={"status": "confirmed", "reviewer": "P", "note": "ok"})
+    assert client.post(f"/flags/{fid}/opened", headers=owner_of(client, fid)).status_code == 204
+    client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "confirmed", "reviewer": "P", "note": "ok"})
     rt = client.get("/eval/review-time").json()
     assert rt["reviews"] == 1 and rt["median_seconds"] is not None
 
@@ -194,7 +195,7 @@ def test_passport_lists_prescribers_and_last_review(client):
     add(client, pid, "Ace", prescriber="Village doctor", schedule=["night"])
     client.post(f"/patients/{pid}/check")
     fid = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()[0]["id"]
-    client.post(f"/flags/{fid}/review", headers=TOKEN, json={"status": "confirmed", "reviewer": "Dr. R", "note": "ok"})
+    client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "confirmed", "reviewer": "Dr. R", "note": "ok"})
     p = client.get(f"/patients/{pid}/passport").json()
     assert {x["name"] for x in p["prescribers"]} == {"Local drug shop", "Village doctor"}
     assert p["last_reviewed"]["by"] == "Dr. R" and p["last_reviewed"]["role"] == "doctor"

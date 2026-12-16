@@ -15,7 +15,9 @@ import evalcommon  # noqa: E402
 def test_committed_synthetic_labels_are_valid():
     rows = evalcommon.read_rows(SYNTH / "labels.csv", ("image_path", "brand", "strength", "expiry", "condition"))
     evalcommon.check_strip_rows(rows, SYNTH)
-    assert len(rows) == 45 and len({r["image_path"] for r in rows}) == 30
+    # 30 strip/box photos + 15 prescriptions drawn by make_rx_frequency.py; 53 rows carry a frequency as written
+    assert len(rows) == 84 and len({r["image_path"] for r in rows}) == 45
+    assert sum(1 for r in rows if r.get("frequency")) == 53
     assert {r["condition"] for r in rows} == {"clear", "cut_strip", "glare", "bangla", "handwritten"}
     from app.brands import normalise
     seed = {normalise(r["brand"]) for r in csv.DictReader((ROOT / "backend/data/brands_seed.csv").open(encoding="utf-8"))}

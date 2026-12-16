@@ -56,11 +56,16 @@ def payload(to: str, out: Out) -> dict:
 
 def send(to: str, out: Out, client: httpx.Client | None = None) -> str:
     """-> the WhatsApp message id (wamid)."""
+    return send_body(payload(to, out), client)
+
+
+def send_body(body: dict, client: httpx.Client | None = None) -> str:
+    """POSTs one Messages API body; -> the wamid."""
     version = _env("WHATSAPP_API_VERSION") or "v27.0"
     url = f"https://graph.facebook.com/{version}/{_env('WHATSAPP_PHONE_NUMBER_ID')}/messages"
     c = client or httpx.Client(timeout=TIMEOUT_S)
     try:
-        r = c.post(url, json=payload(to, out), headers={"Authorization": f"Bearer {_env('WHATSAPP_TOKEN')}"})
+        r = c.post(url, json=body, headers={"Authorization": f"Bearer {_env('WHATSAPP_TOKEN')}"})
         r.raise_for_status()
         return r.json()["messages"][0]["id"]
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:

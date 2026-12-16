@@ -1,0 +1,2895 @@
+{
+  "prompt_version": "extract_strip.v4",
+  "model_id": "private/nvidia/nemotron-3.5-super-120b-a12b",
+  "run_at": "2026-12-15T22:05:22+00:00",
+  "kind": "synthetic",
+  "labels_file": "eval/synthetic/labels.csv",
+  "n_photos": 45,
+  "label": {
+    "en": "Synthetic benchmark (computer-drawn images) — not real-photo accuracy",
+    "bn": "কৃত্রিম বেঞ্চমার্ক (কম্পিউটারে আঁকা ছবি) — আসল ছবিতে নির্ভুলতা নয়"
+  },
+  "status": "synthetic benchmark",
+  "images": 45,
+  "labelled_items": 84,
+  "brand_accuracy": 0.8929,
+  "strength_accuracy": 0.881,
+  "avg_confidence": 0.96,
+  "confidence_cutoff": 0.75,
+  "runs": {
+    "chain": {
+      "model_id": "private/nvidia/nemotron-3.5-super-120b-a12b",
+      "photos": 45,
+      "labelled_items": 84,
+      "brand": {
+        "label": "brand",
+        "k": 75,
+        "n": 84,
+        "p": 0.8929,
+        "ci_low": 0.8088,
+        "ci_high": 0.9426
+      },
+      "strength": {
+        "label": "strength",
+        "k": 74,
+        "n": 84,
+        "p": 0.881,
+        "ci_low": 0.7946,
+        "ci_high": 0.934
+      },
+      "expiry": {
+        "label": "expiry",
+        "k": 17,
+        "n": 25,
+        "p": 0.68,
+        "ci_low": 0.4841,
+        "ci_high": 0.8279
+      },
+      "generic": {
+        "label": "generic",
+        "k": 75,
+        "n": 84,
+        "p": 0.8929,
+        "ci_low": 0.8088,
+        "ci_high": 0.9426
+      },
+      "frequency": {
+        "label": "frequency",
+        "k": 33,
+        "n": 53,
+        "p": 0.6226,
+        "ci_low": 0.4881,
+        "ci_high": 0.7406
+      },
+      "needs_check": {
+        "label": "needs_check",
+        "k": 0,
+        "n": 75,
+        "p": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0487
+      },
+      "second_read": {
+        "ran_on_items": 75,
+        "strength": {
+          "catch": {
+            "label": "strength_catch",
+            "k": 0,
+            "n": 1,
+            "p": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.7935
+          },
+          "false_alarm": {
+            "label": "strength_false_alarm",
+            "k": 12,
+            "n": 74,
+            "p": 0.1622,
+            "ci_low": 0.0953,
+            "ci_high": 0.2624
+          }
+        },
+        "expiry": {
+          "catch": {
+            "label": "expiry_catch",
+            "k": 0,
+            "n": 2,
+            "p": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.6576
+          },
+          "false_alarm": {
+            "label": "expiry_false_alarm",
+            "k": 3,
+            "n": 17,
+            "p": 0.1765,
+            "ci_low": 0.0619,
+            "ci_high": 0.4103
+          }
+        },
+        "needs_check_with_second_read": {
+          "label": "needs_check_2",
+          "k": 15,
+          "n": 75,
+          "p": 0.2,
+          "ci_low": 0.1251,
+          "ci_high": 0.3041
+        }
+      },
+      "reliability": [
+        {
+          "confidence": "0.00-0.50",
+          "items": 0,
+          "observed": null
+        },
+        {
+          "confidence": "0.50-0.75",
+          "items": 2,
+          "observed": {
+            "label": "observed",
+            "k": 0,
+            "n": 2,
+            "p": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.6576
+          }
+        },
+        {
+          "confidence": "0.75-0.90",
+          "items": 0,
+          "observed": null
+        },
+        {
+          "confidence": "0.90-1.00",
+          "items": 82,
+          "observed": {
+            "label": "observed",
+            "k": 75,
+            "n": 82,
+            "p": 0.9146,
+            "ci_low": 0.8341,
+            "ci_high": 0.958
+          }
+        }
+      ],
+      "by_condition": {
+        "bangla": {
+          "label": "bangla",
+          "k": 1,
+          "n": 5,
+          "p": 0.2,
+          "ci_low": 0.0362,
+          "ci_high": 0.6245
+        },
+        "clear": {
+          "label": "clear",
+          "k": 9,
+          "n": 10,
+          "p": 0.9,
+          "ci_low": 0.5958,
+          "ci_high": 0.9821
+        },
+        "cut_strip": {
+          "label": "cut_strip",
+          "k": 8,
+          "n": 8,
+          "p": 1.0,
+          "ci_low": 0.6756,
+          "ci_high": 1.0
+        },
+        "glare": {
+          "label": "glare",
+          "k": 7,
+          "n": 8,
+          "p": 0.875,
+          "ci_low": 0.5291,
+          "ci_high": 0.9776
+        },
+        "handwritten": {
+          "label": "handwritten",
+          "k": 50,
+          "n": 53,
+          "p": 0.9434,
+          "ci_low": 0.8463,
+          "ci_high": 0.9806
+        }
+      },
+      "by_source": {
+        "synthetic": {
+          "label": "synthetic",
+          "k": 75,
+          "n": 84,
+          "p": 0.8929,
+          "ci_low": 0.8088,
+          "ci_high": 0.9426
+        }
+      },
+      "avg_confidence": 0.96,
+      "per_image": [
+        {
+          "image": "photos/cut_01.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_01.jpg",
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "expiry": "",
+                "condition": "cut_strip",
+                "generic": "Clonazepam",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_02.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_02.jpg",
+                "brand": "Ace",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "cut_strip",
+                "generic": "Paracetamol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Ace",
+                "strength": "500 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_03.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_03.jpg",
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "expiry": "",
+                "condition": "cut_strip",
+                "generic": "Naproxen",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_04.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_04.jpg",
+                "brand": "Seclo",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "cut_strip",
+                "generic": "Omeprazole",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Seclo",
+                "strength": "20 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_05.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_05.jpg",
+                "brand": "Atova",
+                "strength": "10 mg",
+                "expiry": "2028-11",
+                "condition": "cut_strip",
+                "generic": "Atorvastatin",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Atova",
+                "strength": "10 mg",
+                "form": "Tablet",
+                "expiry": "2028-11",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_06.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_06.jpg",
+                "brand": "Comet",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "cut_strip",
+                "generic": "Metformin Hydrochloride",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Comet",
+                "strength": "500 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_07.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_07.jpg",
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "expiry": "2026-03",
+                "condition": "cut_strip",
+                "generic": "Glimepiride",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "form": "Tablet",
+                "expiry": "2026-03",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/cut_08.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/cut_08.jpg",
+                "brand": "Napa Extra",
+                "strength": "500 mg + 65 mg",
+                "expiry": "",
+                "condition": "cut_strip",
+                "generic": "Paracetamol + Caffeine",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Napa Extra",
+                "strength": "500 mg + 65 mg",
+                "form": "tablet",
+                "expiry": "2027-02",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/glare_01.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/glare_01.jpg",
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "expiry": "2026-02",
+                "condition": "glare",
+                "generic": "Losartan Potassium",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "form": "Tablet",
+                "expiry": "2026-02",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/glare_02.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/glare_02.jpg",
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "expiry": "2028-10",
+                "condition": "glare",
+                "generic": "Esomeprazole",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "form": "Tablet",
+                "expiry": "2028-10",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/glare_03.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/glare_03.jpg",
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "expiry": "2026-09",
+                "condition": "glare",
+                "generic": "Aspirin",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "form": "Tablet",
+                "expiry": "2026-09",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/glare_03.jpg",
+                "brand": "Sergel",
+                "strength": "20 mg",
+                "expiry": "2027-01",
+                "condition": "glare",
+                "generic": "Esomeprazole",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Sergel",
+                "strength": "20 mg",
+                "form": "Tablet",
+                "expiry": "2027-01",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/glare_04.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/glare_04.jpg",
+                "brand": "Amdocal",
+                "strength": "5 mg",
+                "expiry": "2028-04",
+                "condition": "glare",
+                "generic": "Amlodipine",
+                "frequency": ""
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": null,
+              "got": null
+            }
+          ],
+          "extra_items": [
+            "Amodocal"
+          ]
+        },
+        {
+          "image": "photos/glare_05.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/glare_05.jpg",
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "expiry": "2027-08",
+                "condition": "glare",
+                "generic": "Losartan + Hydrochlorothiazide",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "form": "Tablet",
+                "expiry": "2027-08",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 0.99,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/glare_06.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/glare_06.jpg",
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "expiry": "2028-05",
+                "condition": "glare",
+                "generic": "Losartan Potassium",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "form": "Tablet",
+                "expiry": "2028-05",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/glare_06.jpg",
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "expiry": "2027-09",
+                "condition": "glare",
+                "generic": "Amlodipine + Atenolol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "form": "Tablet",
+                "expiry": "2027-09",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/bangla_01.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/bangla_01.jpg",
+                "brand": "Napa",
+                "strength": "500 mg",
+                "expiry": "2028-07",
+                "condition": "bangla",
+                "generic": "Paracetamol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": false,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "নাপা",
+                "strength": "600 mg",
+                "form": "Tablet",
+                "expiry": "2028-07",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/bangla_02.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/bangla_02.jpg",
+                "brand": "Camlodin",
+                "strength": "5 mg",
+                "expiry": "2026-04",
+                "condition": "bangla",
+                "generic": "Amlodipine",
+                "frequency": ""
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": null,
+              "got": null
+            }
+          ],
+          "extra_items": [
+            "কামালোডিন এ মিহা"
+          ]
+        },
+        {
+          "image": "photos/bangla_03.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/bangla_03.jpg",
+                "brand": "Clofenac",
+                "strength": "50 mg",
+                "expiry": "2028-01",
+                "condition": "bangla",
+                "generic": "Diclofenac Sodium",
+                "frequency": ""
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": null,
+              "got": null
+            }
+          ],
+          "extra_items": [
+            "কোফেন্যাক"
+          ]
+        },
+        {
+          "image": "photos/bangla_04.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/bangla_04.jpg",
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "expiry": "2028-06",
+                "condition": "bangla",
+                "generic": "Amitriptyline",
+                "frequency": ""
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": null,
+              "got": null
+            }
+          ],
+          "extra_items": [
+            "ট্রিপাটিন"
+          ]
+        },
+        {
+          "image": "photos/bangla_05.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/bangla_05.jpg",
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "expiry": "2026-10",
+                "condition": "bangla",
+                "generic": "Clonazepam",
+                "frequency": ""
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": null,
+              "got": null
+            }
+          ],
+          "extra_items": [
+            "রিটাজিপিল"
+          ]
+        },
+        {
+          "image": "photos/handwritten_01.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/handwritten_01.jpg",
+                "brand": "Ace",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Ace",
+                "strength": "500 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_01.jpg",
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Naproxen",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": false,
+              "got": null
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_01.jpg",
+                "brand": "Seclo",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Omeprazole",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Seclo",
+                "strength": "20 mg",
+                "form": "capsule",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            }
+          ],
+          "extra_items": [
+            "Napsyn"
+          ]
+        },
+        {
+          "image": "photos/handwritten_02.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/handwritten_02.jpg",
+                "brand": "Atova",
+                "strength": "10 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Atorvastatin",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Atova",
+                "strength": "10 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_02.jpg",
+                "brand": "Comet",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Metformin Hydrochloride",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Comet",
+                "strength": "500 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_02.jpg",
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Glimepiride",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/handwritten_03.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/handwritten_03.jpg",
+                "brand": "Napa Extra",
+                "strength": "500 mg + 65 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol + Caffeine",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Napa Extra",
+                "strength": "500 mg + 65 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_03.jpg",
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/handwritten_04.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/handwritten_04.jpg",
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Esomeprazole",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_04.jpg",
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Aspirin",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_04.jpg",
+                "brand": "Sergel",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Esomeprazole",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Sergel",
+                "strength": "20 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/handwritten_05.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/handwritten_05.jpg",
+                "brand": "Amdocal",
+                "strength": "5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amlodipine",
+                "frequency": "1+1+1"
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": false,
+              "got": null
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_05.jpg",
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan + Hydrochlorothiazide",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/handwritten_05.jpg",
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            }
+          ],
+          "extra_items": [
+            "Amodocal"
+          ]
+        },
+        {
+          "image": "photos/clear_01.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/clear_01.jpg",
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "expiry": "2028-11",
+                "condition": "clear",
+                "generic": "Losartan + Hydrochlorothiazide",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "form": "Tablet",
+                "expiry": "2028-11",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 0.99,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/clear_02.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/clear_02.jpg",
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "expiry": "2026-10",
+                "condition": "clear",
+                "generic": "Amlodipine + Atenolol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "form": "Tablet",
+                "expiry": "2026-10",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/clear_02.jpg",
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "expiry": "2026-06",
+                "condition": "clear",
+                "generic": "Amlodipine + Atenolol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "form": "Tablet",
+                "expiry": "2026-10",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/clear_02.jpg",
+                "brand": "Napa",
+                "strength": "500 mg",
+                "expiry": "2026-04",
+                "condition": "clear",
+                "generic": "Paracetamol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Napa",
+                "strength": "500 mg",
+                "form": "Tablet",
+                "expiry": "2026-04",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/clear_03.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/clear_03.jpg",
+                "brand": "Camlodin",
+                "strength": "5 mg",
+                "expiry": "2027-10",
+                "condition": "clear",
+                "generic": "Amlodipine",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Camlodin",
+                "strength": "5 mg",
+                "form": "Tablet",
+                "expiry": "2027-10",
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/clear_04.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/clear_04.jpg",
+                "brand": "Clofenac",
+                "strength": "50 mg",
+                "expiry": "2025-06",
+                "condition": "clear",
+                "generic": "Diclofenac Sodium",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Clofenac",
+                "strength": "50 mg",
+                "form": "Tablet",
+                "expiry": "2025-06",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/clear_05.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/clear_05.jpg",
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "expiry": "2027-02",
+                "condition": "clear",
+                "generic": "Amlodipine + Atenolol",
+                "frequency": ""
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": null,
+              "got": null
+            },
+            {
+              "expected": {
+                "image_path": "photos/clear_05.jpg",
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "expiry": "2028-10",
+                "condition": "clear",
+                "generic": "Amitriptyline",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "form": null,
+                "expiry": null,
+                "prescriber": null,
+                "source": "strip",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/clear_05.jpg",
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "expiry": "2025-07",
+                "condition": "clear",
+                "generic": "Clonazepam",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "form": "Tablet",
+                "expiry": "2025-07",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": [
+            "Amodac Plus"
+          ]
+        },
+        {
+          "image": "photos/clear_06.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/clear_06.jpg",
+                "brand": "Ace",
+                "strength": "500 mg",
+                "expiry": "2026-03",
+                "condition": "clear",
+                "generic": "Paracetamol",
+                "frequency": ""
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": null,
+              "got": {
+                "brand": "Ace",
+                "strength": "500 mg",
+                "form": "Tablet",
+                "expiry": "2026-03",
+                "prescriber": null,
+                "source": "box",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_01.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_01.jpg",
+                "brand": "Seclo",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Omeprazole",
+                "frequency": "0+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Seclo",
+                "strength": "20 mg",
+                "form": "capsule",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+1+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_01.jpg",
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amitriptyline",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_01.jpg",
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amlodipine + Atenolol",
+                "frequency": "1+1+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_02.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_02.jpg",
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Aspirin",
+                "frequency": "0+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_02.jpg",
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Esomeprazole",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_02.jpg",
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Clonazepam",
+                "frequency": "1+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_03.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_03.jpg",
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Naproxen",
+                "frequency": "১+১+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.9,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "S+S+O"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_03.jpg",
+                "brand": "Amdocal",
+                "strength": "5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amlodipine",
+                "frequency": "০+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Amdocal",
+                "strength": "5 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.9,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+S"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_04.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_04.jpg",
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "১+০+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_04.jpg",
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Clonazepam",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_04.jpg",
+                "brand": "Ace",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol",
+                "frequency": "0+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Ace",
+                "strength": "500 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+1+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_05.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_05.jpg",
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Glimepiride",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_05.jpg",
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan + Hydrochlorothiazide",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_05.jpg",
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Naproxen",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_06.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_06.jpg",
+                "brand": "Napa",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol",
+                "frequency": "1+1+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Napa",
+                "strength": "500 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_06.jpg",
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amlodipine + Atenolol",
+                "frequency": "0+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Amdocal Plus",
+                "strength": "5 mg + 25 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.9,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_06.jpg",
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Aspirin",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_07.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_07.jpg",
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amitriptyline",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_07.jpg",
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Esomeprazole",
+                "frequency": "1+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_07.jpg",
+                "brand": "Comet",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Metformin Hydrochloride",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Comet",
+                "strength": "500 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_08.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_08.jpg",
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan + Hydrochlorothiazide",
+                "frequency": "০+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Osartil Plus",
+                "strength": "50 mg + 12.5 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_08.jpg",
+                "brand": "Comet",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Metformin Hydrochloride",
+                "frequency": "০+১+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Comet",
+                "strength": "500 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "o+s+o"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_08.jpg",
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "১+০+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Angilock",
+                "strength": "50 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "s+o+o"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_09.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_09.jpg",
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "১+০+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "3+0+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_09.jpg",
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Aspirin",
+                "frequency": "1+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_10.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_10.jpg",
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "1+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_10.jpg",
+                "brand": "Napa",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol",
+                "frequency": "০+১+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Napa",
+                "strength": "500 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+½+0"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_11.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_11.jpg",
+                "brand": "Ace",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol",
+                "frequency": "১+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Ace",
+                "strength": "500 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "↓+0+↓"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_11.jpg",
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Clonazepam",
+                "frequency": "০+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Rivotril",
+                "strength": "0.5 mg",
+                "form": "Tab",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+↓"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_12.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_12.jpg",
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Naproxen",
+                "frequency": "1+1+1"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+1"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_12.jpg",
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Glimepiride",
+                "frequency": "০+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Secrin",
+                "strength": "2 mg",
+                "form": "Tab.",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+0+1"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_13.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_13.jpg",
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Amitriptyline",
+                "frequency": "1+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Tryptin",
+                "strength": "10 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+1+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_13.jpg",
+                "brand": "Napa Extra",
+                "strength": "500 mg + 65 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol + Caffeine",
+                "frequency": "০+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Napa Extra",
+                "strength": "500 mg + 65 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": null
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_13.jpg",
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Aspirin",
+                "frequency": "১+১+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Ecosprin",
+                "strength": "75 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 1.0,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "S+S+S"
+              }
+            }
+          ],
+          "extra_items": []
+        },
+        {
+          "image": "photos/rx_freq_14.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_14.jpg",
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Losartan Potassium",
+                "frequency": "1+0+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": true,
+              "got": {
+                "brand": "Osartil",
+                "strength": "50 mg",
+                "form": "tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.95,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "1+0+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_14.jpg",
+                "brand": "Naprosyn",
+                "strength": "250 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Naproxen",
+                "frequency": "1+0+1"
+              },
+              "brand_ok": false,
+              "strength_ok": false,
+              "generic_ok": false,
+              "frequency_ok": false,
+              "got": null
+            }
+          ],
+          "extra_items": [
+            "Napsyn"
+          ]
+        },
+        {
+          "image": "photos/rx_freq_15.jpg",
+          "results": [
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_15.jpg",
+                "brand": "Ace",
+                "strength": "500 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Paracetamol",
+                "frequency": "০+১+০"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Ace",
+                "strength": "500 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "0+s+o"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_15.jpg",
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Esomeprazole",
+                "frequency": "0+1+0"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Maxpro",
+                "strength": "20 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "O+1+0"
+              }
+            },
+            {
+              "expected": {
+                "image_path": "photos/rx_freq_15.jpg",
+                "brand": "Atova",
+                "strength": "10 mg",
+                "expiry": "",
+                "condition": "handwritten",
+                "generic": "Atorvastatin",
+                "frequency": "১+০+১"
+              },
+              "brand_ok": true,
+              "strength_ok": true,
+              "generic_ok": true,
+              "frequency_ok": false,
+              "got": {
+                "brand": "Atova",
+                "strength": "10 mg",
+                "form": "Tablet",
+                "expiry": null,
+                "prescriber": null,
+                "source": "prescription",
+                "confidence": 0.98,
+                "schedule": [],
+                "pills_left": null,
+                "doses_per_day": null,
+                "per_dose": 1,
+                "prescriber_kind": "unknown",
+                "frequency": "s+0+s"
+              }
+            }
+          ],
+          "extra_items": []
+        }
+      ],
+      "photos_without_answer": 0
+    }
+  }
+}

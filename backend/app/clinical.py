@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from . import prompts
 from .agent import _prepare
 from .guard import _DOSE_NUMBER, medicine_names_in
+from .llm.chain import GuardFailure
 from .llm_router import NoProviderAvailable, Router, parse_json
 from .models import MedicineItem, Patient, StoredFlag
 
@@ -66,24 +67,40 @@ def summary_problems(s: CaseSummary, items: list[MedicineItem]) -> list[str]:
     return problems
 
 
+def _no_answer(e: NoProviderAvailable) -> str:
+    """The chain ended in its final step. If providers answered but every answer failed the checks,
+    say so: the caller then still tries the other summary (main.get_case_summary)."""
+    if ": invalid" in str(e) or ": guard" in str(e):
+        return "the model's answer was not valid"
+    return f"no model answered ({e})"
+
+
 def case_summary(patient: Patient, items: list[MedicineItem], flags: list[StoredFlag],
                  router: Router | None) -> dict:
     """-> {"summary": CaseSummary | None, "source": ..., "dropped": reason | None}."""
     if router is None or not items:
         return {"summary": None, "source": None, "dropped": "no model" if items else "no medicines"}
+
+    def check(raw: str) -> CaseSummary:  # per provider: a failing answer moves the chain on
+        parsed = CaseSummary.model_validate(parse_json(raw))
+        if problems := summary_problems(parsed, items):
+            raise GuardFailure("; ".join(problems))
+        return parsed
+
+    result = None
     try:
-        result = router.chat("text", [
+        result = router.chat("clinical", [
             {"role": "system", "content": prompts.load("case_summary")},
             {"role": "user", "content": case_input(patient, items, flags)},
-        ], json_mode=True, budget_s=30)
-        parsed = CaseSummary.model_validate(parse_json(result.text))
+        ], json_mode=True, budget_s=30, validate=check)
+        parsed = result.value if isinstance(result.value, CaseSummary) else check(result.text)
     except NoProviderAvailable as e:
-        return {"summary": None, "source": None, "dropped": f"no model answered ({e})"}
+        return {"summary": None, "source": None, "dropped": _no_answer(e)}
+    except GuardFailure as e:
+        log.warning("case summary dropped: %s", e)
+        return {"summary": None, "source": f"{result.provider}/{result.model}" if result else None, "dropped": str(e)}
     except (ValueError, ValidationError):
         return {"summary": None, "source": None, "dropped": "the model's answer was not valid"}
-    if problems := summary_problems(parsed, items):
-        log.warning("case summary dropped: %s", "; ".join(problems))
-        return {"summary": None, "source": f"{result.provider}/{result.model}", "dropped": "; ".join(problems)}
     return {"summary": parsed.model_dump(), "source": f"{result.provider}/{result.model}",
             "prompt_version": prompts.version("case_summary"), "dropped": None}
 
@@ -135,25 +152,34 @@ def case_summary_graph(patient: Patient, items: list[MedicineItem], flags: list[
     if not facts:
         return fail("no graph facts for these medicines")
     valid = {f["id"] for f in facts} | {f"R{i}" for i in range(1, len(flags) + 1)}
+
+    def check(text: str) -> tuple[CaseSummary, int, int]:  # per provider: a failing answer moves the chain on
+        raw = CaseSummary.model_validate(parse_json(text))
+        summary, dropped_s = keep_cited(raw.summary, valid)
+        questions, dropped_q = keep_cited(raw.questions_to_check, valid)
+        if not summary:
+            raise GuardFailure("no summary sentence cited a fact")
+        parsed = CaseSummary(summary=summary[:3], prescribers=raw.prescribers, questions_to_check=questions[:3])
+        if problems := summary_problems(parsed, items):
+            raise GuardFailure("; ".join(problems))
+        return parsed, dropped_s, dropped_q
+
+    result = None
     try:
-        result = router.chat("text", [
+        result = router.chat("clinical", [
             {"role": "system", "content": prompts.load("case_summary_graph")},
             {"role": "user", "content": graph_input(patient, items, flags, facts)},
-        ], json_mode=True, budget_s=GRAPH_SUMMARY_BUDGET_S)
-        raw = CaseSummary.model_validate(parse_json(result.text))
+        ], json_mode=True, budget_s=GRAPH_SUMMARY_BUDGET_S, validate=check)
+        parsed, dropped_s, dropped_q = result.value if isinstance(result.value, tuple) else check(result.text)
     except NoProviderAvailable as e:
-        return fail(f"no model answered ({e})")
+        return fail(_no_answer(e))
+    except GuardFailure as e:
+        log.warning("graph case summary dropped: %s", e)
+        return fail(str(e), f"{result.provider}/{result.model}" if result else None)
     except (ValueError, ValidationError):
         return fail("the model's answer was not valid")
     source = f"{result.provider}/{result.model}"
-    summary, dropped_s = keep_cited(raw.summary, valid)
-    questions, dropped_q = keep_cited(raw.questions_to_check, valid)
-    if not summary:
-        return fail("no summary sentence cited a fact", source)
-    parsed = CaseSummary(summary=summary[:3], prescribers=raw.prescribers, questions_to_check=questions[:3])
-    if problems := summary_problems(parsed, items):
-        log.warning("graph case summary dropped: %s", "; ".join(problems))
-        return fail("; ".join(problems), source)
+    summary, questions = parsed.summary, parsed.questions_to_check
     cited = sorted({c for line in [*summary, *questions] for c in _CITE.findall(line)})
     return {"summary": parsed.model_dump(), "source": source,
             "prompt_version": prompts.version("case_summary_graph"), "dropped": None,
@@ -189,15 +215,21 @@ def read_bp_photo(photo: bytes, router: Router) -> dict:
     image, media_type = _prepare(photo, 1024)
     url = f"data:{media_type};base64,{base64.b64encode(image).decode()}"
     del image
-    result = router.chat("vision", [
-        {"role": "system", "content": prompts.load("read_bp")},
-        {"role": "user", "content": [
-            {"type": "text", "text": "Read the numbers on this blood-pressure monitor."},
-            {"type": "image_url", "image_url": {"url": url}},
-        ]},
-    ], json_mode=True)
+    try:  # a photo: VISION_CHAIN, never a provider that may keep it
+        result = router.chat("vision", [
+            {"role": "system", "content": prompts.load("read_bp")},
+            {"role": "user", "content": [
+                {"type": "text", "text": "Read the numbers on this blood-pressure monitor."},
+                {"type": "image_url", "image_url": {"url": url}},
+            ]},
+        ], json_mode=True, validate=lambda text: BPReading.model_validate(parse_json(text)))
+    except NoProviderAvailable:
+        # the chain's final step: nothing read, the family types the numbers in (needs confirmation)
+        return {**BPReading(confidence=0).model_dump(), "readable": False, "needs_check": True,
+                "model": "final", "prompt_version": prompts.version("read_bp")}
     try:
-        reading = BPReading.model_validate(parse_json(result.text))
+        reading = result.value if isinstance(result.value, BPReading) else BPReading.model_validate(
+            parse_json(result.text))
     except (ValueError, ValidationError):
         reading = BPReading()
     ok = plausible(reading)

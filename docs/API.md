@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-96 endpoints.
+103 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -9,8 +9,9 @@ The interactive version with request and response schemas runs at `/docs` on the
 
 - **public**: anyone (rate limits still apply).
 - **family link**: the household's private key in the `X-Family-Key` header (the invented demo household needs none). A wrong key answers "not found", so household ids cannot be probed.
-- **reviewer**: a personal reviewer token in `X-Reviewer-Token` (the shared demo token works only when `DEMO_MODE=true`).
-- **admin token**: `ADMIN_TOKEN` in `X-Admin-Token`.
+- **reviewer**: the session cookie of an active pharmacist or doctor account (the shared demo token in `X-Reviewer-Token` and the two demo accounts work only when `DEMO_MODE=true`).
+- **admin**: the session cookie of the admin account.
+- **setup token (once)**: `ADMIN_SETUP_TOKEN` in `X-Admin-Token`, only to make the first admin; 404 when unset or once an admin exists.
 
 Webhook routes check the provider's signature themselves.
 
@@ -49,8 +50,8 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/patients/{pid}/seen` | family link | The family opened results or the passport; moves the next step along. |
 | `PATCH` | `/patients/{pid}` | family link | Allergies, emergency contact and visit questions, entered by the family. |
 | `POST` | `/patients/{pid}/allergies/confirm` | reviewer |  |
-| `PATCH` | `/items/{item_id}/clinical` | reviewer | What it is for, and stopped: written by the pharmacist or doctor, never by AI. |
-| `POST` | `/patients/{pid}/schedule/approve` | reviewer | The reviewer approves the times on the list. |
+| `PATCH` | `/items/{item_id}/clinical` | reviewer | What it is for, and stopped: written by the pharmacist, never by AI. |
+| `POST` | `/patients/{pid}/schedule/approve` | reviewer | The pharmacist approves the times on the list. |
 | `GET` | `/patients/{pid}/case-summary` | reviewer | AI summary for the reviewer, facts only; names are checked against the record. |
 | `GET` | `/patients/{pid}/bp-trend` | reviewer | Reviewer only: straight-line trend of the last `days` of home readings with a 95% CI. |
 | `POST` | `/patients/{pid}/bp/read` | family link | A photo of the BP monitor -> numbers for the family to check and save. |
@@ -65,19 +66,23 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/patients/{pid}/savings` | family link | Same generic, same strength, same form, lower demo reference price. |
 | `POST` | `/patients/{pid}/ramadan-request` | family link | The family asks for a fasting review. |
 | `DELETE` | `/patients/{pid}/ramadan` | family link | End of Ramadan (or a withdrawn request): back to the usual approved times. |
-| `POST` | `/patients/{pid}/ramadan-approve` | reviewer | A pharmacist or doctor maps each medicine to sehri and/or iftar, with a note. |
+| `POST` | `/patients/{pid}/ramadan-approve` | reviewer | The doctor maps each medicine to sehri and/or iftar, with a note (changing timing while fasting is a prescribing decision). |
 | `GET` | `/patients/{pid}/activity` | family link | What happened in this household, for siblings far away: kinds and counts only. |
 | `GET` | `/patients/{pid}/kidney` | reviewer | Reviewer only: the latest creatinine, its eGFR (CKD-EPI 2021) and KDIGO stage. |
-| `POST` | `/patients/{pid}/kidney-tests` | reviewer | Reviewer only: a creatinine result (mg/dL or umol/L). |
+| `POST` | `/patients/{pid}/kidney-tests` | reviewer | Pharmacist only (the kidney-test-due finding is theirs): a creatinine result (mg/dL or umol/L). |
 | `POST` | `/patients/{pid}/doses` | family link | The family ticks a dose as taken or not taken. |
 | `GET` | `/patients/{pid}/doses` | family link | The family's own ticks. |
 | `GET` | `/patients/{pid}/adherence` | reviewer | Reviewer only: 14-day adherence per medicine with 95% Wilson intervals. |
+| `GET` | `/patients/{pid}/missed-alerts` | family link | The family's missed-dose channels and the WhatsApp ceiling for its plan. |
+| `POST` | `/patients/{pid}/missed-grace` | reviewer | The pharmacist decides how long after a dose time a slot counts as missed for this household. |
 | `GET` | `/patients/{pid}/start-notes` | reviewer | Possible omissions (START v3), for the doctor. |
 | `GET` | `/patients/{pid}/calls/settings` | family link |  |
 | `PUT` | `/patients/{pid}/calls/settings` | family link | The family turns on the daily call (with consent) or changes its time. |
 | `DELETE` | `/patients/{pid}/calls/settings` | family link | Stop the calls at any time; the number is erased at once. |
 | `POST` | `/patients/{pid}/calls/test` | family link | "Call now (test)". |
 | `GET` | `/patients/{pid}/calls/current` | family link | The simulator page: the call that is ringing or in progress now, if any. |
+| `POST` | `/patients/{pid}/push` | family link | This device gets the household's medicine-time reminders (no medicine named in them). |
+| `DELETE` | `/patients/{pid}/push` | family link |  |
 | `GET` | `/patients/{pid}/calls` | reviewer | Reviewer only: recent check-in calls and the answer rate (95% Wilson interval). |
 | `POST` | `/patients/{pid}/whatsapp/test` | family link | "Send now (test)". |
 | `GET` | `/patients/{pid}/whatsapp/current` | family link |  |
@@ -97,12 +102,9 @@ Webhook routes check the provider's signature themselves.
 
 | Method | Path | Who | What it does |
 | --- | --- | --- | --- |
-| `POST` | `/admin/reviewers` | admin token | A personal login for one pharmacist or doctor. |
-| `GET` | `/admin/reviewers` | admin token |  |
-| `POST` | `/admin/reviewers/{rid}/revoke` | admin token |  |
-| `POST` | `/admin/reviewers/{rid}/reissue` | admin token | A new invite link for the same person; the old one stops working. |
-| `POST` | `/admin/patients/{pid}/family-key` | admin token | A family lost its link (new phone, cleared browser): a fresh link replaces the old one. |
-| `POST` | `/admin/notify/weekly` | admin token | The weekly report email for every household that opted in; at most once per ISO week. |
+| `POST` | `/admin/patients/{pid}/family-key` | admin | A family lost its link (new phone, cleared browser): a fresh link replaces the old one. |
+| `POST` | `/admin/notify/weekly` | admin | The admin can send this week's reports by hand; the tick sends them on Friday evening. |
+| `POST` | `/admin/flags/{flag_id}/reassign` | admin | The reason goes into the finding's review history, next to the decisions, so the move is on record. |
 
 ## Sathi (in-app helper)
 
@@ -118,7 +120,7 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/calls/sim/{aid}/answer` | family link |  |
 | `POST` | `/calls/sim/{aid}/decline` | family link |  |
 | `POST` | `/calls/sim/{aid}/press` | family link |  |
-| `POST` | `/calls/run-due` | admin token | The cron (GitHub Actions, every 15 minutes) places due calls and the one retry, and sends the daily WhatsApp message to households that chose it. |
+| `POST` | `/calls/run-due` | admin | The cron (GitHub Actions, every 15 minutes) places due calls and the one retry, and sends the daily WhatsApp message to households that chose it. |
 | `POST` | `/calls/webhook/{name}` | public | Provider callbacks. |
 
 ## Daily WhatsApp check-in
@@ -174,3 +176,9 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/questions` | reviewer |  |
 | `POST` | `/questions/{qid}/reply` | reviewer |  |
 | `GET` | `/ramadan/requests` | reviewer | Fasting reviews waiting for a pharmacist or doctor, oldest first. |
+| `GET` | `/voice/{name}` | public | ElevenLabs audio of one fixed call prompt (public: the phone provider fetches it). |
+| `GET` | `/push/key` | public | The VAPID public key the browser subscribes with; 404 when reminders are off. |
+| `POST` | `/push/taken` | public | "Mark taken" on a reminder. |
+| `GET` | `/ping` | public | Instant: no database, no AI, no files. |
+| `GET` | `/ping/db` | public | One trivial query, once a day: a free Supabase project pauses after a week without activity. |
+| `POST` | `/jobs/tick` | public | Runs all due work within ~20 s (free cron services stop waiting at 30). |

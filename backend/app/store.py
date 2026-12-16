@@ -12,7 +12,7 @@ import os
 import secrets
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .models import (
@@ -22,7 +22,8 @@ from .models import (
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
-TABLES = ("wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients")
+REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
+TABLES = ("recall_alert", "pack_report", "push_subscription", "password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -86,6 +87,14 @@ CREATE TABLE IF NOT EXISTS kidney_tests (
   id {id}, patient_id {ref} NOT NULL REFERENCES patients(id), taken_on TEXT NOT NULL,
   creatinine_mg_dl {real} NOT NULL, entered_by TEXT, source TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS recall_alert (
+  id {id}, brand TEXT NOT NULL, batch TEXT, maker TEXT, reason TEXT NOT NULL, source_url TEXT NOT NULL,
+  issued_on TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pack_report (
+  id {id}, brand TEXT NOT NULL, maker TEXT, batch TEXT, expiry TEXT, note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS notifications (
   id {id}, patient_id {ref} NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL, sent_at TEXT NOT NULL,
   UNIQUE (patient_id, kind, period)
@@ -113,10 +122,62 @@ CREATE TABLE IF NOT EXISTS wa_messages (
 CREATE TABLE IF NOT EXISTS wa_inbound (
   message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+  id {id}, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, name TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'bn', role TEXT NOT NULL DEFAULT 'family', created_at TEXT NOT NULL,
+  email_verified_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  id {id}, user_id {ref} NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT
+);
+CREATE TABLE IF NOT EXISTS families (
+  id {id}, name TEXT NOT NULL, created_by {ref} REFERENCES users(id), created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS family_members (
+  family_id {ref} NOT NULL REFERENCES families(id), user_id {ref} NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL, joined_at TEXT NOT NULL, PRIMARY KEY (family_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS family_invites (
+  id {id}, family_id {ref} NOT NULL REFERENCES families(id), token_hash TEXT NOT NULL UNIQUE, role TEXT NOT NULL,
+  created_by {ref}, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, used_by {ref}
+);
+CREATE TABLE IF NOT EXISTS password_resets (
+  id {id}, user_id {ref} NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id {id}, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT NOT NULL DEFAULT '{{}}'
+);
+CREATE TABLE IF NOT EXISTS job_lock (
+  name TEXT PRIMARY KEY, locked_until {real}, last_run {real}
+);
+CREATE TABLE IF NOT EXISTS rate_counter (
+  key TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (key, window_start)
+);
+CREATE TABLE IF NOT EXISTS generic_info (
+  generic TEXT PRIMARY KEY, used_for_bn TEXT NOT NULL, used_for_en TEXT NOT NULL, source_url TEXT,
+  written_by TEXT NOT NULL, written_at TEXT NOT NULL, approved_by TEXT, approved_at TEXT, review_by TEXT,
+  is_demo INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS medicine_image (
+  id {id}, brand TEXT NOT NULL, file TEXT NOT NULL, source TEXT NOT NULL, licence TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL, approved_by TEXT, approved_at TEXT
+);
+CREATE TABLE IF NOT EXISTS email_queue (
+  id {id}, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subscription (
+  id {id}, patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL
+);
 """
 
 # Columns added after the first release. Applied to fresh and existing databases alike.
 ADDED_COLUMNS = {
+    # Stage D photo matching: normalised name, brands_full.csv brand, strength, and the pharmacist's aliases
+    "medicine_image": {"brand_key": "TEXT", "brand_id": "TEXT", "strength": "TEXT", "aliases": "TEXT"},
     "patients": {
         "family_key": "TEXT",
         "results_seen_at": "TEXT",        # family opened confirmed results
@@ -140,6 +201,21 @@ ADDED_COLUMNS = {
         "consent_version": "TEXT",
         "key_rotated_at": "TEXT",
         "sex": "TEXT",                     # female | male, for eGFR; optional
+        "family_id": "{ref}",              # the account family that holds this patient (Stage B); NULL = family-key only
+        "claimed_at": "TEXT",              # when an old family-key household moved into a family
+        "missed_grace_min": "INTEGER NOT NULL DEFAULT 120",  # Stage F: set by the pharmacist
+        "missed_whatsapp": "INTEGER NOT NULL DEFAULT 0",     # missed-dose channels the family turned on
+        "missed_email": "INTEGER NOT NULL DEFAULT 0",
+        "missed_telegram_chat": "TEXT",
+    },
+    "reviewers": {  # Prompt 22, Step 2: a reviewer is a user account; this row is their profile and checks
+        "user_id": "{ref}",                # set when they accept the invite and choose a password
+        "email": "TEXT",
+        "status": "TEXT NOT NULL DEFAULT 'revoked'",  # invited | verified | active | revoked (old token rows: revoked)
+        "invite_expires_at": "TEXT",       # token_hash holds the invite's hash until it is used
+        "checked_on": "TEXT",              # the date the admin checked BMDC / the Pharmacy Council certificate
+        "checked_by": "TEXT",
+        "is_demo": "INTEGER NOT NULL DEFAULT 0",  # the two demo accounts (DEMO_MODE only)
     },
     "items": {
         "purpose": "TEXT",                # what it is for, written by the reviewing pharmacist
@@ -154,6 +230,7 @@ ADDED_COLUMNS = {
         "ramadan_slots": "TEXT NOT NULL DEFAULT '[]'",  # sehri / iftar, set only by a reviewer
         "prescriber_kind": "TEXT NOT NULL DEFAULT 'unknown'",  # doctor | village_doctor | drug_shop | self | unknown
         "second_read": "TEXT",  # JSON: the OCR second reader's verdict on strength and expiry (app/ocr_check.py)
+        "frequency": "TEXT",    # as written on the prescription, e.g. "1+0+1" (Stage D)
     },
     "flags": {"opened_at": "TEXT", "reviewer_id": "{ref}", "checklist": "TEXT NOT NULL DEFAULT '[]'"},  # opened_at: review-time evidence
     "reviews": {"seconds": "{real}", "reviewer_id": "{ref}", "checklist": "TEXT NOT NULL DEFAULT '[]'"},  # seconds: opened -> decided
@@ -172,6 +249,23 @@ def now() -> str:
 
 def new_family_key() -> str:
     return secrets.token_urlsafe(16)
+
+
+class StorageError(RuntimeError):
+    """The API would keep real families' data somewhere that gets wiped: refuse to start."""
+
+
+def check_storage(demo: bool) -> str:
+    """Where data lives: "postgres" (survives restarts) or "temporary" (a SQLite file, which a free host's
+    disk wipes on every sleep and redeploy). A pilot (DEMO_MODE off) must not run on a file that vanishes:
+    without DATABASE_URL it refuses to start, unless OUSHODH_DB names a SQLite file on purpose (local work)."""
+    if os.getenv("DATABASE_URL"):
+        return "postgres"
+    if not demo and not os.getenv("OUSHODH_DB"):
+        raise StorageError(
+            "DATABASE_URL is not set and DEMO_MODE is off: real families' data would be lost when the server "
+            "sleeps or redeploys. Set DATABASE_URL (see docs/DEPLOY.md), or OUSHODH_DB for a local SQLite file.")
+    return "temporary"
 
 
 def token_hash(token: str) -> str:
@@ -271,6 +365,154 @@ class Store:
     def close(self) -> None:
         self.db.close()
 
+    def audit(self, actor: str, action: str, target: str | None = None, detail: dict | None = None) -> None:
+        """Every admin action is written here: who, when, what, on which record, and why. Never patient names."""
+        self._insert("INSERT INTO audit_log (at, actor, action, target, detail) VALUES (?, ?, ?, ?, ?)",
+                     (now(), actor, action, target, json.dumps(detail or {}, ensure_ascii=False)))
+
+    @property
+    def storage(self) -> str:
+        return "postgres" if self.pg else "temporary"
+
+    # ---- rate limits that survive restarts and sleeping -------------------
+    def rate_hit(self, key: str, limit: int, window: int, at: float | None = None) -> bool:
+        """Counts one hit in the current fixed window; False when the key is already over `limit`."""
+        t = int(at if at is not None else datetime.now(timezone.utc).timestamp())
+        start = t - t % window
+
+        def go():
+            n = self.db.execute(self._sql(
+                "INSERT INTO rate_counter (key, window_start, count) VALUES (?, ?, 1) "
+                "ON CONFLICT (key, window_start) DO UPDATE SET count = rate_counter.count + 1 RETURNING count"),
+                (key, start)).fetchone()["count"]
+            if n == 1:  # first hit of a new window: drop windows older than two days
+                self.db.execute(self._sql("DELETE FROM rate_counter WHERE window_start < ?"), (t - 2 * 86400,))
+            return n
+
+        return self._run(go) <= limit
+
+    def rate_count(self, key: str, window: int, at: float | None = None) -> int:
+        """The current window's count for a key, without counting a hit."""
+        t = int(at if at is not None else datetime.now(timezone.utc).timestamp())
+        rows = self._all("SELECT count FROM rate_counter WHERE key = ? AND window_start = ?", (key, t - t % window))
+        return rows[0]["count"] if rows else 0
+
+    # ---- public pack check (Stage G): recall alerts from the admin, and reports with no sender --
+    def recall_add(self, brand: str, batch: str | None, maker: str | None, reason: str, source_url: str,
+                   issued_on: str, created_by: str) -> int:
+        return self._insert("INSERT INTO recall_alert (brand, batch, maker, reason, source_url, issued_on, created_by, "
+                            "created_at) VALUES (?,?,?,?,?,?,?,?)",
+                            (brand, batch, maker, reason, source_url, issued_on, created_by, now()))
+
+    def recalls(self, brand: str | None = None) -> list[dict]:
+        if brand is None:
+            return self._all("SELECT * FROM recall_alert ORDER BY issued_on DESC, id DESC")
+        return self._all("SELECT * FROM recall_alert WHERE LOWER(brand) = LOWER(?) ORDER BY issued_on DESC", (brand,))
+
+    def pack_report_add(self, brand: str, maker: str | None, batch: str | None, expiry: str | None, note: str) -> None:
+        self._insert("INSERT INTO pack_report (brand, maker, batch, expiry, note, created_at) VALUES (?,?,?,?,?,?)",
+                     (brand, maker, batch, expiry, note, now()))
+
+    def pack_report_count(self) -> int:
+        return self._all("SELECT COUNT(*) AS n FROM pack_report")[0]["n"]
+
+    def rate_count(self, key: str, window: int) -> int:
+        """Hits so far in the current window, without counting one."""
+        t = int(datetime.now(timezone.utc).timestamp())
+        rows = self._all("SELECT count FROM rate_counter WHERE key = ? AND window_start = ?", (key, t - t % window))
+        return rows[0]["count"] if rows else 0
+
+    # ---- Web Push devices (one row per browser endpoint) ----------------
+    def push_add(self, pid: int, endpoint: str, p256dh: str, auth: str) -> None:
+        self._exec("INSERT INTO push_subscription (patient_id, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?) "
+                   "ON CONFLICT (endpoint) DO UPDATE SET patient_id = excluded.patient_id, p256dh = excluded.p256dh, "
+                   "auth = excluded.auth", (pid, endpoint, p256dh, auth, now()))
+
+    def push_remove(self, endpoint: str, pid: int | None = None) -> None:
+        if pid is None:
+            self._exec("DELETE FROM push_subscription WHERE endpoint = ?", (endpoint,))
+        else:
+            self._exec("DELETE FROM push_subscription WHERE endpoint = ? AND patient_id = ?", (endpoint, pid))
+
+    def push_subscriptions(self, pid: int | None = None) -> list[dict]:
+        if pid is None:
+            return self._all("SELECT * FROM push_subscription ORDER BY patient_id, id")
+        return self._all("SELECT * FROM push_subscription WHERE patient_id = ? ORDER BY id", (pid,))
+
+    # ---- emails waiting for tomorrow's cap ------------------------------
+    def email_queue_add(self, to: str, subject: str, body: str) -> None:
+        self._insert("INSERT INTO email_queue (to_addr, subject, body, created_at) VALUES (?, ?, ?, ?)",
+                     (to, subject, body, now()))
+
+    def email_queue_take(self, limit: int) -> list[dict]:
+        return self._all("SELECT * FROM email_queue ORDER BY id LIMIT ?", (limit,))
+
+    def email_queue_delete(self, qid: int) -> None:
+        self._exec("DELETE FROM email_queue WHERE id = ?", (qid,))
+
+    def email_queue_count(self) -> int:
+        return self._all("SELECT COUNT(*) AS n FROM email_queue")[0]["n"]
+
+    # ---- medicine cards: "What it's for" and pack photos (Stage D) -------
+    def generic_info_put(self, generic: str, fields: dict, by: str, is_demo: bool = False) -> None:
+        """Writes or rewrites the text; any change takes the approval away until a pharmacist approves again."""
+        self._exec(
+            "INSERT INTO generic_info (generic, used_for_bn, used_for_en, source_url, review_by, written_by, written_at,"
+            " is_demo) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (generic) DO UPDATE SET used_for_bn = excluded.used_for_bn,"
+            " used_for_en = excluded.used_for_en, source_url = excluded.source_url, review_by = excluded.review_by,"
+            " written_by = excluded.written_by, written_at = excluded.written_at, is_demo = excluded.is_demo,"
+            " approved_by = NULL, approved_at = NULL",
+            (generic, fields["used_for_bn"], fields["used_for_en"], fields.get("source_url"), fields.get("review_by"),
+             by, now(), int(is_demo)))
+
+    def generic_info_approve(self, generic: str, by: str) -> bool:
+        """A year until the next review unless the writer set a date."""
+        next_review = (datetime.now(timezone.utc) + timedelta(days=365)).date().isoformat()
+        return self._exec("UPDATE generic_info SET approved_by = ?, approved_at = ?, review_by = COALESCE(review_by, ?)"
+                          " WHERE generic = ?", (by, now(), next_review, generic)) > 0
+
+    def generic_info_shown(self, generic: str, demo: bool) -> dict | None:
+        """Only approved text, not past its review date; demo placeholders only on a demo server."""
+        rows = self._all("SELECT * FROM generic_info WHERE generic = ? AND approved_by IS NOT NULL", (generic,))
+        if not rows:
+            return None
+        r = rows[0]
+        if (r["is_demo"] and not demo) or (r["review_by"] and r["review_by"] < datetime.now(timezone.utc).date().isoformat()):
+            return None
+        return r
+
+    def image_add(self, brand: str, file: str, source: str, licence: str, by: str, *, brand_key: str,
+                  brand_id: str | None, strength: str) -> int:
+        return self._insert("INSERT INTO medicine_image (brand, file, source, licence, uploaded_by, uploaded_at,"
+                            " brand_key, brand_id, strength, aliases) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]')",
+                            (brand, file, source, licence, by, now(), brand_key, brand_id, strength))
+
+    def image_set_aliases(self, iid: int, aliases: list[str]) -> bool:
+        return self._exec("UPDATE medicine_image SET aliases = ? WHERE id = ?",
+                          (json.dumps(aliases, ensure_ascii=False), iid)) > 0
+
+    def approved_images(self) -> list[dict]:
+        """Matching data only (no bytes), newest approval first."""
+        return self._all("SELECT id, brand_key, brand_id, strength, aliases FROM medicine_image"
+                         " WHERE approved_by IS NOT NULL ORDER BY approved_at DESC, id DESC")
+
+    def photo_usage(self) -> dict:
+        r = self._all("SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(file)), 0) AS chars FROM medicine_image")[0]
+        return {"photos": int(r["n"]), "chars": int(r["chars"])}
+
+    def image_approve(self, iid: int, by: str) -> bool:
+        return self._exec("UPDATE medicine_image SET approved_by = ?, approved_at = ? WHERE id = ?", (by, now(), iid)) > 0
+
+    def image_get(self, iid: int) -> dict | None:
+        rows = self._all("SELECT * FROM medicine_image WHERE id = ?", (iid,))
+        return rows[0] if rows else None
+
+    def library(self) -> dict:
+        """Everything, approved or not, for the team's library page (no image bytes)."""
+        return {"generic_info": self._all("SELECT * FROM generic_info ORDER BY generic"),
+                "images": self._all("SELECT id, brand, strength, aliases, brand_id, source, licence, uploaded_by, uploaded_at, approved_by, approved_at"
+                                    " FROM medicine_image ORDER BY id DESC")}
+
     # ---- patients -------------------------------------------------------
     def _patient(self, r: dict) -> Patient:
         d = {k: v for k, v in r.items() if k in Patient.model_fields}
@@ -278,15 +520,17 @@ class Store:
         d["allergies"] = json.loads(r.get("allergies") or "[]")
         d["visit_questions"] = json.loads(r.get("visit_questions") or "[]")
         d["is_demo"] = bool(r["is_demo"])
-        d["email_opt_in"] = bool(r.get("email_opt_in"))
+        for col in ("email_opt_in", "missed_whatsapp", "missed_email"):
+            d[col] = bool(r.get(col))
         return Patient(**d)
 
     def update_patient(self, pid: int, **fields) -> Patient | None:
         for col in ("allergies", "visit_questions"):
             if col in fields:
                 fields[col] = json.dumps(fields[col], ensure_ascii=False)
-        if "email_opt_in" in fields:
-            fields["email_opt_in"] = int(bool(fields["email_opt_in"]))
+        for col in ("email_opt_in", "missed_whatsapp", "missed_email"):
+            if col in fields:
+                fields[col] = int(bool(fields[col]))
         if fields:
             sets = ", ".join(f"{k} = ?" for k in fields)
             self._exec(f"UPDATE patients SET {sets} WHERE id = ?", (*fields.values(), pid))
@@ -623,6 +867,10 @@ class Store:
             args.append(day)
         return [self._attempt(r) for r in self._all(sql + " ORDER BY id", tuple(args))]
 
+    def count_call_attempts(self, day: str) -> int:
+        """Calls on this day across all households (CALLS_DAILY_CAP)."""
+        return self._all("SELECT COUNT(*) AS n FROM call_attempts WHERE day = ?", (day,))[0]["n"]
+
     @staticmethod
     def _attempt(row: dict) -> dict:
         return {**row, "steps": json.loads(row["steps"] or "[]"), "answers": json.loads(row["answers"] or "{}")}
@@ -686,6 +934,7 @@ class Store:
             ("DELETE FROM wa_messages WHERE checkin_id IN (SELECT id FROM wa_checkins WHERE patient_id = ?)", (pid,)),
             ("DELETE FROM wa_checkins WHERE patient_id = ?", (pid,)),
             ("DELETE FROM call_schedules WHERE patient_id = ?", (pid,)),
+            ("DELETE FROM push_subscription WHERE patient_id = ?", (pid,)),
             ("DELETE FROM items WHERE patient_id = ?", (pid,)),
             ("DELETE FROM bp_readings WHERE patient_id = ?", (pid,)),
             ("DELETE FROM questions WHERE patient_id = ?", (pid,)),
@@ -710,38 +959,85 @@ class Store:
     def sathi_event_counts(self) -> dict[str, int]:
         return {r["kind"]: r["n"] for r in self._all("SELECT kind, COUNT(*) AS n FROM sathi_events GROUP BY kind")}
 
-    # ---- reviewers: personal, revocable logins ---------------------------
+    # ---- reviewers: user accounts with a checked profile (Prompt 22, Step 2) ----
     def _reviewer(self, r: dict) -> ReviewerAccount:
         return ReviewerAccount(**{k: v for k, v in r.items() if k in ReviewerAccount.model_fields})
-
-    def create_reviewer(self, name: str, role: str, reg_no: str | None) -> tuple[ReviewerAccount, str]:
-        """Returns the account and its token. The token is shown once and never stored."""
-        token = secrets.token_urlsafe(24)
-        rid = self._insert("INSERT INTO reviewers (name, role, reg_no, token_hash, created_at) VALUES (?,?,?,?,?)",
-                           (name.strip(), role, (reg_no or "").strip() or None, token_hash(token), now()))
-        return self.get_reviewer(rid), token  # type: ignore[return-value]
 
     def get_reviewer(self, rid: int) -> ReviewerAccount | None:
         rows = self._all("SELECT * FROM reviewers WHERE id = ?", (rid,))
         return self._reviewer(rows[0]) if rows else None
 
-    def reviewer_by_token(self, token: str) -> ReviewerAccount | None:
-        """An active (not revoked) reviewer whose token matches."""
-        rows = self._all("SELECT * FROM reviewers WHERE token_hash = ? AND revoked_at IS NULL", (token_hash(token),))
+    def list_reviewers(self) -> list[ReviewerAccount]:
+        return [self._reviewer(r) for r in self._all("SELECT * FROM reviewers WHERE is_demo = 0 ORDER BY id")]
+
+    def reviewer_by_user(self, uid: int) -> ReviewerAccount | None:
+        rows = self._all("SELECT * FROM reviewers WHERE user_id = ?", (uid,))
         return self._reviewer(rows[0]) if rows else None
 
-    def list_reviewers(self) -> list[ReviewerAccount]:
-        return [self._reviewer(r) for r in self._all("SELECT * FROM reviewers ORDER BY id")]
+    def reviewer_by_invite(self, token: str) -> dict | None:
+        rows = self._all("SELECT * FROM reviewers WHERE token_hash = ?", (token_hash(token),))
+        return rows[0] if rows else None
 
-    def revoke_reviewer(self, rid: int) -> ReviewerAccount | None:
-        self._exec("UPDATE reviewers SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", (now(), rid))
+    def _new_invite(self) -> tuple[str, str]:
+        token = secrets.token_urlsafe(24)
+        expires = (datetime.now(timezone.utc) + timedelta(days=REVIEWER_INVITE_DAYS)).isoformat(timespec="seconds")
+        return token, expires
+
+    def invite_reviewer(self, name: str, email: str, role: str, reg_no: str) -> tuple[ReviewerAccount, str]:
+        """The invite link's token is returned once; only its hash is stored."""
+        token, expires = self._new_invite()
+        rid = self._insert("INSERT INTO reviewers (name, role, reg_no, email, token_hash, status, invite_expires_at, "
+                           "created_at) VALUES (?,?,?,?,?,'invited',?,?)",
+                           (name.strip(), role, reg_no.strip(), email, token_hash(token), expires, now()))
+        return self.get_reviewer(rid), token  # type: ignore[return-value]
+
+    def reinvite_reviewer(self, rid: int) -> str:
+        """A new link (lost, expired or revoked); the old one stops working and the check must be done again."""
+        token, expires = self._new_invite()
+        self._exec("UPDATE reviewers SET token_hash = ?, invite_expires_at = ?, status = 'invited', checked_on = NULL, "
+                   "checked_by = NULL, revoked_at = NULL WHERE id = ?", (token_hash(token), expires, rid))
+        return token
+
+    def accept_reviewer_invite(self, rid: int, uid: int) -> str:
+        """Spends the invite (its hash is replaced) and links the account. Active only once checked."""
+        self._exec("UPDATE reviewers SET user_id = ?, token_hash = ?, "
+                   "status = CASE WHEN status = 'verified' THEN 'active' ELSE status END WHERE id = ?",
+                   (uid, token_hash(secrets.token_urlsafe(24)), rid))
+        return self.get_reviewer(rid).status  # type: ignore[union-attr]
+
+    def verify_reviewer(self, rid: int, checked_on: str, by: str) -> ReviewerAccount | None:
+        self._exec("UPDATE reviewers SET checked_on = ?, checked_by = ?, "
+                   "status = CASE WHEN user_id IS NULL THEN 'verified' ELSE 'active' END "
+                   "WHERE id = ? AND status IN ('invited', 'verified')", (checked_on, by, rid))
         return self.get_reviewer(rid)
 
-    def reissue_reviewer(self, rid: int) -> str:
-        """A new token for the same person (lost link); the old token stops working."""
-        token = secrets.token_urlsafe(24)
-        self._exec("UPDATE reviewers SET token_hash = ?, revoked_at = NULL WHERE id = ?", (token_hash(token), rid))
-        return token
+    def revoke_reviewer(self, rid: int) -> ReviewerAccount | None:
+        """Locked out at once: every session of the account ends too."""
+        rev = self.get_reviewer(rid)
+        if rev is None:
+            return None
+        stamp = now()
+        self._many([
+            ("UPDATE reviewers SET status = 'revoked', revoked_at = ?, token_hash = ? WHERE id = ?",
+             (stamp, token_hash(secrets.token_urlsafe(24)), rid)),
+            ("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", (stamp, rev.user_id)),
+        ])
+        return self.get_reviewer(rid)
+
+    def demo_reviewer(self, role: str) -> int:
+        """The demo pharmacist or doctor account (user id), made on first use. It has no usable password (signed
+        in only through the demo button) and is refused whenever DEMO_MODE is off."""
+        email = f"demo-{role}@demo.invalid"
+        rows = self._all("SELECT id FROM users WHERE email = ?", (email,))
+        if rows:
+            return rows[0]["id"]
+        name = "Demo pharmacist" if role == "pharmacist" else "Demo doctor"
+        uid = self._insert("INSERT INTO users (email, password_hash, name, locale, role, created_at) "
+                           "VALUES (?, '!', ?, 'bn', ?, ?)", (email, name, f"reviewer_{role}", now()))
+        self._insert("INSERT INTO reviewers (name, role, email, token_hash, status, is_demo, user_id, checked_on, "
+                     "created_at) VALUES (?, ?, ?, ?, 'active', 1, ?, NULL, ?)",
+                     (name, role, email, token_hash(secrets.token_urlsafe(24)), uid, now()))
+        return uid
 
     # ---- notifications: each (household, kind, period) is sent at most once --
     def notification_once(self, pid: int, kind: str, period: str) -> bool:
@@ -749,6 +1045,12 @@ class Store:
         n = self._exec("INSERT INTO notifications (patient_id, kind, period, sent_at) VALUES (?,?,?,?) "
                        "ON CONFLICT (patient_id, kind, period) DO NOTHING", (pid, kind, period, now()))
         return n > 0
+
+    def count_notifications(self, kind_like: str, period_like: str, pid: int | None = None) -> int:
+        q, args = "SELECT COUNT(*) AS n FROM notifications WHERE kind LIKE ? AND period LIKE ?", [kind_like, period_like]
+        if pid is not None:
+            q, args = q + " AND patient_id = ?", [*args, pid]
+        return self._all(q, tuple(args))[0]["n"]
 
     # ---- cache ----------------------------------------------------------
     def cache_get(self, key: str) -> str | None:

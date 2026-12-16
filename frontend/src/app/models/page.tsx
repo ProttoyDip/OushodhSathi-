@@ -8,7 +8,7 @@ import { FamilyHeader, familyWidth } from "@/components/Chrome";
 import { ErrorState, Skeleton } from "@/components/States";
 import { api } from "@/lib/api";
 import { cx } from "@/lib/format";
-import { reviewerSession } from "@/lib/reviewer";
+
 import type { ModelRef, ModelsInfo, ModelTask } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { reveal } from "@/lib/reveal";
@@ -52,7 +52,7 @@ function Models() {
   const info = useApi(() => api.models(), [], 30000);
   // choosing a model changes it for every family, so only a signed-in reviewer may
   const [token, setToken] = useState<string | null>(null);
-  useEffect(() => setToken(reviewerSession()?.token ?? null), []);
+  useEffect(() => { api.me("").then(() => setToken("")).catch(() => setToken(null)); }, []);
 
   return (
     <>
@@ -96,7 +96,7 @@ function TaskCard({ index, kind, Icon, task, token, onChange }: {
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
 
   async function choose(value: string) {
-    if (kind === "explain_bn" || kind === "sathi" || !token) return;
+    if (kind === "explain_bn" || kind === "sathi" || token === null) return;
     setState("saving");
     try {
       const [provider, ...rest] = value.split("|");
@@ -161,7 +161,7 @@ function TaskCard({ index, kind, Icon, task, token, onChange }: {
           : t("never")}
       </p>
 
-      {task.choosable && task.chain.length > 0 && !token ? (
+      {task.choosable && task.chain.length > 0 && token === null ? (
         <p className="mt-4 flex items-start gap-2 border-t border-rule pt-4 text-[13px] text-ink-soft">
           <Lock aria-hidden size={14} className="mt-0.5 shrink-0" />
           {t("chooseReviewerOnly")}

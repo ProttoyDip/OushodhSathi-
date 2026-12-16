@@ -174,7 +174,7 @@ def test_run_due_sends_once_a_day_and_marks_no_reply(client, store, monkeypatch)
     clock = {"now": at(19, 30)}
     monkeypatch.setattr("app.store.now", lambda: clock["now"].isoformat(timespec="seconds"))
     assert service.run_due(store, at(19, 0))["sent"] == 0
-    assert service.run_due(store, at(21, 30))["sent"] == 0      # quiet hours
+    assert service.run_due(store, at(22, 30))["sent"] == 0      # quiet hours (22:00-07:00)
     assert service.run_due(store, clock["now"])["sent"] == 1
     assert service.run_due(store, clock["now"])["sent"] == 0    # one a day
     clock["now"] = datetime.fromisoformat("2026-11-16T08:15:00+06:00")

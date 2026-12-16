@@ -1,11 +1,14 @@
 """Call scheduling and the call flow, shared by the simulator page and real provider webhooks.
 
-Rules (Prompt 13C): calls only with recorded consent; never 21:00-08:00 Bangladesh time; at most
-MAX_ATTEMPTS_PER_DAY per household (the first call plus one retry RETRY_AFTER later if unanswered);
+Rules (Prompt 13C, Prompt 22 Stage E): calls only with recorded consent; never 22:00-07:00 Bangladesh time;
+one call per household per slot (no retry; still ringing after RING_TIMEOUT is "no answer"), at most
+MAX_ATTEMPTS_PER_DAY slots a day per household and CALLS_DAILY_CAP calls a day in all;
 answers become dose_events with source="call" for the pharmacist-approved slots only; 9 sends the
 fixed emergency message and an alert. No AI anywhere, and nothing about a call reaches a model.
 """
 from __future__ import annotations
+
+import os
 
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta, timezone
@@ -19,9 +22,9 @@ from .base import CallProvider
 
 # Bangladesh Standard Time is UTC+6 with no daylight saving (fixed offset: Windows has no tz database)
 DHAKA = timezone(timedelta(hours=6), "Asia/Dhaka")
-QUIET_FROM, QUIET_UNTIL = time(21, 0), time(8, 0)
-RETRY_AFTER = timedelta(minutes=15)
-MAX_ATTEMPTS_PER_DAY = 2
+QUIET_FROM, QUIET_UNTIL = time(22, 0), time(7, 0)
+RING_TIMEOUT = timedelta(minutes=15)
+MAX_ATTEMPTS_PER_DAY = 2  # call slots a day per household; the test call counts
 ANSWERED = ("in_progress", "completed", "emergency")
 
 
@@ -39,7 +42,15 @@ def valid_call_time(hhmm: str) -> bool:
         t = time.fromisoformat(hhmm)
     except ValueError:
         return False
-    return QUIET_UNTIL <= t < time(20, 46)  # the retry 15 minutes later must still end before 21:00
+    return QUIET_UNTIL <= t < QUIET_FROM
+
+
+def calls_daily_cap() -> int:
+    """Calls a day across all households (a paid provider bills each one); CALLS_DAILY_CAP, default 20."""
+    try:
+        return max(0, int(os.getenv("CALLS_DAILY_CAP", "").strip() or 20))
+    except ValueError:
+        return 20
 
 
 def _tickable(it: MedicineItem) -> bool:
@@ -73,6 +84,7 @@ def run_due(store: Store, provider: CallProvider, callback_url: str, at: datetim
     """Called by the cron (POST /calls/run-due). Idempotent: running it twice places nothing twice."""
     at = (at or dhaka_now()).astimezone(DHAKA)
     out = {"placed": 0, "retried": 0, "marked_no_answer": 0, "skipped": {}}
+    placed_today = store.count_call_attempts(at.date().isoformat())
 
     def skip(reason: str) -> None:
         out["skipped"][reason] = out["skipped"].get(reason, 0) + 1
@@ -82,8 +94,8 @@ def run_due(store: Store, provider: CallProvider, callback_url: str, at: datetim
             continue  # this household chose the WhatsApp message (app/whatsapp_checkin)
         pid = sch["patient_id"]
         today = store.list_call_attempts(pid, day=at.date().isoformat())
-        for a in today:  # a call still ringing after RETRY_AFTER was not answered
-            if a["status"] == "ringing" and at - _parse(a["created_at"]).astimezone(DHAKA) >= RETRY_AFTER:
+        for a in today:  # a call still ringing after RING_TIMEOUT was not answered
+            if a["status"] == "ringing" and at - _parse(a["created_at"]).astimezone(DHAKA) >= RING_TIMEOUT:
                 store.update_call_attempt(a["id"], status="no_answer")
                 a["status"] = "no_answer"
                 out["marked_no_answer"] += 1
@@ -92,12 +104,12 @@ def run_due(store: Store, provider: CallProvider, callback_url: str, at: datetim
             continue
         if at.time() < time.fromisoformat(sch["local_time"]):
             continue
-        if any(a["status"] in (*ANSWERED, "ringing") for a in today):
-            continue
-        if len(today) >= MAX_ATTEMPTS_PER_DAY:
-            skip("daily_cap")
-            continue
-        if today and at - _parse(today[-1]["updated_at"]).astimezone(DHAKA) < RETRY_AFTER:
+        slot_at = time.fromisoformat(sch["local_time"])
+        if len(today) >= MAX_ATTEMPTS_PER_DAY or any(
+                _parse(a["scheduled_for"]).astimezone(DHAKA).time() >= slot_at for a in today):
+            continue  # this slot already had its one call (answered or not); no retry
+        if placed_today >= calls_daily_cap():
+            skip("calls_daily_cap")
             continue
         if not approved_slots(store, pid):
             skip("no_approved_times")
@@ -107,7 +119,8 @@ def run_due(store: Store, provider: CallProvider, callback_url: str, at: datetim
             skip("no_phone")
             continue
         place(store, provider, pid, at, callback_url, number, len(today) + 1)
-        out["retried" if today else "placed"] += 1
+        out["placed"] += 1
+        placed_today += 1
     return out
 
 

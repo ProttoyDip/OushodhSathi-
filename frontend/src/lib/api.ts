@@ -4,13 +4,12 @@ import type {
   AdherenceSummary, DoseTick, Proportion, KidneyView, ReviewerAccount, Slot, ReviewerInvite, SathiReply, Savings, Today, VisitPrep,
 } from "./types";
 import { familyKey } from "./familyKey";
+import { shrinkPhoto } from "./shrinkPhoto";
 
-// A production build on Vercel without NEXT_PUBLIC_API_URL would quietly call localhost from every phone.
-const configuredApi = process.env.NEXT_PUBLIC_API_URL;
-if (!configuredApi && process.env.NODE_ENV === "production" && process.env.VERCEL) {
-  throw new Error("NEXT_PUBLIC_API_URL must be set for a production build");
-}
-export const API_URL = (configuredApi || "http://localhost:8000").replace(/\/$/, "");
+// The browser talks to the API through the site's own address, so the session cookie is first-party and Safari
+// keeps it. On Vercel, frontend/vercel.ts routes /api/* to the Render API (API_ORIGIN) and adds the origin
+// secret; locally next.config.ts rewrites /api/* to NEXT_PUBLIC_API_URL.
+export const API_URL = "/api";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -112,6 +111,28 @@ async function request<T>(path: string, init: RequestInit & { token?: string; pi
 
 const json = (body: unknown) => JSON.stringify(body);
 
+/** The family's missed-dose channels (Stage F). Never percentages. */
+export type MissedAlerts = {
+  grace_min: number; whatsapp: boolean; email: boolean; telegram_chat: string | null;
+  whatsapp_ready: boolean; telegram_ready: boolean;
+  whatsapp_estimate: { max_per_month: number; usd: number }; whatsapp_cap: number;
+};
+
+/** The public pack check (Stage G). Never says fake or genuine: only how a pack compares with our records. */
+export type PackCheckRow = {
+  key: "register" | "maker" | "expiry" | "recall" | "price" | "qr" | "checklist";
+  status: string; source: string; as_of: string;
+  registered?: string | null; reason?: string; reference?: number | null; host?: string | null; concerns?: string[];
+};
+export type PackCheck = {
+  level: "matches_records" | "ask_pharmacist" | "do_not_use"; checks: PackCheckRow[]; checked_at: string;
+  read?: { brand: string; strength: string | null; expiry: string | null }; cached?: boolean;
+};
+export type PackTyped = {
+  brand: string; maker?: string | null; expiry?: string | null; batch?: string | null; price_per_unit?: number | null;
+  qr_text?: string | null; checklist?: Record<string, boolean>; turnstile?: string | null;
+};
+
 export const api = {
   health: () => request<Health>("/health"),
   evalRetrieval: () => request<{ run_at: string | null; cases: number | null; sources: Record<string, number> | null;
@@ -143,9 +164,10 @@ export const api = {
     request<{ brand: string; generic: string; strength: string | null }[]>(`/brands/suggest?q=${encodeURIComponent(q)}`),
   deleteItem: (id: number, itemId: number) => request<void>(`/items/${itemId}`, { method: "DELETE", pid: id }),
 
-  scan: (id: number, photos: File[]) => {
+  scan: async (id: number, photos: File[]) => {
     const fd = new FormData();
-    photos.forEach((p) => fd.append("photos", p));
+    // made smaller in the browser first: under 4 MB through the /api proxy, camera metadata dropped
+    (await Promise.all(photos.map(shrinkPhoto))).forEach((p) => fd.append("photos", p));
     return request<{ items: MedicineItem[]; mode: "demo" | "live"; model_id: string | null; warnings: string[] }>(
       `/patients/${id}/scan`,
       { method: "POST", body: fd, pid: id },
@@ -178,16 +200,17 @@ export const api = {
   seen: (id: number, what: "results" | "passport") =>
     request<void>(`/patients/${id}/seen`, { method: "POST", body: json({ what }), pid: id }),
   patchPatient: (id: number, body: { allergies?: string[]; emergency_contact_name?: string | null;
-    emergency_contact_phone?: string | null; visit_questions?: string[]; family_email?: string | null; email_opt_in?: boolean; sex?: "female" | "male" | null }) =>
+    emergency_contact_phone?: string | null; visit_questions?: string[]; family_email?: string | null; email_opt_in?: boolean; sex?: "female" | "male" | null;
+    missed_whatsapp?: boolean; missed_email?: boolean; missed_telegram_chat?: string | null }) =>
     request<Patient>(`/patients/${id}`, { method: "PATCH", body: json(body), pid: id }),
   emergencyToken: (id: number) => request<{ token: string | null }>(`/patients/${id}/emergency`, { pid: id }),
   enableEmergency: (id: number) => request<{ token: string }>(`/patients/${id}/emergency`, { method: "POST", pid: id }),
   revokeEmergency: (id: number) => request<void>(`/patients/${id}/emergency`, { method: "DELETE", pid: id }),
   emergency: (token: string) => request<EmergencyPage>(`/emergency/${encodeURIComponent(token)}`),
   fhir: (id: number) => request<Record<string, unknown>>(`/patients/${id}/fhir`, { pid: id }),
-  readBP: (id: number, photo: File) => {
+  readBP: async (id: number, photo: File) => {
     const fd = new FormData();
-    fd.append("photo", photo);
+    fd.append("photo", await shrinkPhoto(photo));
     return request<BPPhotoReading>(`/patients/${id}/bp/read`, { method: "POST", body: fd, pid: id });
   },
   today: (id: number) => request<Today>(`/patients/${id}/today`, { pid: id }),
@@ -266,14 +289,113 @@ export const api = {
     latency_ms: { mean: number; p95: number } }[]>("/eval/sathi"),
   audit: (token: string, id: number) => request<AuditEntry[]>(`/patients/${id}/reviews`, { token }),
 
-  // admin (ADMIN_TOKEN): personal reviewer invites and lost family links
+  // admin (Prompt 22, Step 2): a signed-in admin account. ADMIN_TOKEN is sent only once, to make the first admin.
+  /** Stage D: the team medicine library (admin or pharmacist; the server checks every call). */
+  push: {
+    key: () => request<{ key: string }>("/push/key"),
+    subscribe: (id: number, sub: PushSubscriptionJSON) =>
+      request<{ subscribed: boolean }>(`/patients/${id}/push`, { method: "POST", pid: id, body: json(sub) }),
+    unsubscribe: (id: number, endpoint: string) =>
+      request<void>(`/patients/${id}/push`, { method: "DELETE", pid: id, body: json({ endpoint }) }),
+  },
+  packCheck: {
+    typed: (body: PackTyped) => request<PackCheck>("/check/typed", { method: "POST", body: json(body) }),
+    photo: async (photo: File, turnstile: string | null) => {
+      const fd = new FormData();
+      fd.append("photo", await shrinkPhoto(photo));
+      if (turnstile) fd.append("turnstile", turnstile);
+      return request<PackCheck>("/check/photo", { method: "POST", body: fd });
+    },
+    report: (body: { brand: string; maker?: string | null; batch?: string | null; expiry?: string | null; note: string;
+      turnstile?: string | null }) => request<{ reported: boolean }>("/check/report", { method: "POST", body: json(body) }),
+    usage: () => request<{ typed_today: number; photos_today: number; budget: number; reports: number }>("/admin/check-usage"),
+  },
+  missedAlerts: (id: number) => request<MissedAlerts>(`/patients/${id}/missed-alerts`, { pid: id }),
+  library: {
+    list: () => request<{ generic_info: LibraryInfo[]; images: LibraryImage[] }>("/library"),
+    putInfo: (generic: string, body: { used_for_bn: string; used_for_en: string; source_url: string; review_by?: string }) =>
+      request<{ generic: string }>(`/library/generic-info/${encodeURIComponent(generic)}`, { method: "PUT", body: json(body) }),
+    approveInfo: (generic: string) =>
+      request<{ generic: string }>(`/library/generic-info/${encodeURIComponent(generic)}/approve`, { method: "POST" }),
+    upload: (file: File, meta: { brand: string; strength: string; source: string; licence: string }) => {
+      const fd = new FormData();
+      Object.entries(meta).forEach(([k, v]) => fd.append(k, v));
+      fd.append("file", file);
+      return request<{ id: number }>("/library/images", { method: "POST", body: fd });
+    },
+    approveImage: (id: number) => request<{ id: number }>(`/library/images/${id}/approve`, { method: "POST" }),
+    setAliases: (id: number, aliases: string[]) =>
+      request<{ id: number; aliases: string[] }>(`/library/images/${id}/aliases`, { method: "PUT", body: json({ aliases }) }),
+    usage: () => request<{ photos: number; bytes: number; cap: number | null; storage: "database" | "supabase" }>("/library/usage"),
+  },
   admin: {
-    reviewers: (admin: string) => request<ReviewerAccount[]>("/admin/reviewers", { admin }),
-    createReviewer: (admin: string, body: { name: string; role: "pharmacist" | "doctor"; reg_no?: string | null }) =>
-      request<ReviewerInvite>("/admin/reviewers", { method: "POST", body: json(body), admin }),
-    revoke: (admin: string, id: number) => request<ReviewerAccount>(`/admin/reviewers/${id}/revoke`, { method: "POST", admin }),
-    reissue: (admin: string, id: number) => request<ReviewerInvite>(`/admin/reviewers/${id}/reissue`, { method: "POST", admin }),
-    familyLink: (admin: string, pid: number) =>
-      request<{ family_key: string; family_url: string }>(`/admin/patients/${pid}/family-key`, { method: "POST", admin }),
+    setup: (adminToken: string, body: { email: string; password: string; name: string }) =>
+      request<{ user: AccountUser }>("/admin/setup", { method: "POST", body: json(body), admin: adminToken }),
+    reviewers: () => request<ReviewerAccount[]>("/admin/reviewers"),
+    invite: (body: { name: string; email: string; role: "pharmacist" | "doctor"; reg_no: string }) =>
+      request<ReviewerInvite>("/admin/reviewers", { method: "POST", body: json(body) }),
+    verify: (id: number, checked_on: string) =>
+      request<ReviewerAccount>(`/admin/reviewers/${id}/verify`, { method: "POST", body: json({ checked: true, checked_on }) }),
+    revoke: (id: number) => request<ReviewerAccount>(`/admin/reviewers/${id}/revoke`, { method: "POST" }),
+    reinvite: (id: number) => request<ReviewerInvite>(`/admin/reviewers/${id}/reinvite`, { method: "POST" }),
+    reassign: (flagId: number, routed_to: "doctor" | "pharmacist", reason: string) =>
+      request<{ id: number; routed_to: string }>(`/admin/flags/${flagId}/reassign`, { method: "POST", body: json({ routed_to, reason }) }),
+    audit: (q: { actor?: string; action?: string; since?: string; until?: string }) => {
+      const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
+      return request<AuditLogRow[]>(`/admin/audit${qs ? `?${qs}` : ""}`);
+    },
+    familyLink: (pid: number) =>
+      request<{ family_key: string; family_url: string }>(`/admin/patients/${pid}/family-key`, { method: "POST" }),
+    email: () =>
+      request<{ transport: "resend" | "gmail_api" | "smtp" | null; cap: number; sent_today: number; queued: number }>("/admin/email"),
+  },
+
+  // a reviewer's invite link: shows who it is for, then sets their password
+  reviewerInvite: {
+    get: (token: string) => request<{ name: string; email: string; role: "pharmacist" | "doctor" }>(`/reviewer-invites/${encodeURIComponent(token)}`),
+    accept: (token: string, password: string) =>
+      request<{ status: ReviewerAccount["status"] }>("/reviewer-invites/accept", { method: "POST", body: json({ token, password }) }),
+  },
+
+  // ---- accounts and families (Prompt 20, Stage B). The session is an HttpOnly cookie on the site's own address.
+  account: {
+    signup: (body: { email: string; password: string; name: string; locale: "bn" | "en" }) =>
+      request<{ user: AccountUser }>("/auth/signup", { method: "POST", body: json(body) }),
+    login: (body: { email: string; password: string }) =>
+      request<{ user: AccountUser }>("/auth/login", { method: "POST", body: json(body) }),
+    logout: () => request<void>("/auth/logout", { method: "POST" }),
+    /** The judge demo's two buttons (DEMO_MODE only; 404 on the pilot). */
+    demoReviewer: (role: "pharmacist" | "doctor") =>
+      request<{ user: AccountUser }>("/auth/demo-reviewer", { method: "POST", body: json({ role }) }),
+    me: () => request<{ user: AccountUser; families: AccountFamily[] }>("/auth/me"),
+    forgot: (email: string) => request<{ status: string }>("/auth/forgot", { method: "POST", body: json({ email }) }),
+    reset: (token: string, password: string) =>
+      request<void>("/auth/reset", { method: "POST", body: json({ token, password }) }),
+    createFamily: (body: { name: string; consent: true; patient: { name: string; name_bn?: string | null; age: number;
+      district?: string | null; conditions: string[] } }) =>
+      request<{ family: { id: number; name: string; role: FamilyRole }; patient: { id: number; name: string } }>(
+        "/families", { method: "POST", body: json(body) }),
+    family: (fid: number) => request<FamilyDetail>(`/families/${fid}`),
+    invite: (fid: number, role: "caregiver" | "viewer") =>
+      request<{ token: string; link: string; role: FamilyRole; expires_at: string }>(
+        `/families/${fid}/invites`, { method: "POST", body: json({ role }) }),
+    acceptInvite: (token: string) =>
+      request<{ family_id: number; role: FamilyRole }>("/invites/accept", { method: "POST", body: json({ token }) }),
+    setRole: (fid: number, uid: number, role: FamilyRole) =>
+      request<{ user_id: number; role: FamilyRole }>(`/families/${fid}/members/${uid}`, { method: "PATCH", body: json({ role }) }),
+    removeMember: (fid: number, uid: number) => request<void>(`/families/${fid}/members/${uid}`, { method: "DELETE" }),
+    claim: (pid: number) =>
+      request<{ family: { id: number; name: string } }>(`/patients/${pid}/claim`, { method: "POST", pid }),
   },
 };
+
+export type FamilyRole = "owner" | "caregiver" | "viewer";
+export interface AccountUser { id: number; email: string; name: string; locale: "bn" | "en";
+  role: "family" | "admin" | "reviewer_pharmacist" | "reviewer_doctor" }
+export interface LibraryInfo { generic: string; used_for_bn: string; used_for_en: string; source_url: string | null; written_by: string; written_at: string; approved_by: string | null; approved_at: string | null; review_by: string | null; is_demo: number }
+export interface LibraryImage { id: number; brand: string; strength: string | null; aliases: string | null; brand_id: string | null; source: string; licence: string; uploaded_by: string; uploaded_at: string; approved_by: string | null; approved_at: string | null }
+export interface AuditLogRow { id: number; at: string; actor: string; action: string; target: string | null; detail: string }
+export interface AccountFamily { id: number; name: string; role: FamilyRole; patients: { id: number; name: string }[] }
+export interface FamilyDetail extends AccountFamily {
+  members: { user_id: number; name: string; role: FamilyRole; joined_at: string }[];
+}

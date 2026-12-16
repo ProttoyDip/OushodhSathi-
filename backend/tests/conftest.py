@@ -13,7 +13,10 @@ os.environ.setdefault("OUSHODH_BRANDS", "seed")
 # Tests never call real providers: blank every key before the app reads the environment
 _BLANK = ["NVIDIA_API_KEY", "OPENROUTER_API_KEY", "NARAROUTER_BASE_URL", "EXPLAB_BASE_URL", "AGENTROUTER_BASE_URL",
           "TAVILY_API_KEY", "PERPLEXITY_API_KEY", "N8N_ALERT_WEBHOOK", "RESEND_API_KEY", "PRIVATE_VISION",
-          "VISION_PROVIDERS"]
+          "VISION_PROVIDERS",
+          # main.py loads backend/.env: never let a real mailbox send during tests
+          "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "NOTIFY_FROM", "EMAIL_DAILY_CAP",
+          "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
 
 
 @pytest.fixture(autouse=True)
@@ -25,21 +28,35 @@ def _isolated_env(monkeypatch):
     from app import llm_router
     monkeypatch.setattr(llm_router, "_auto_models", {"vision": [], "text": []})
     monkeypatch.setattr(llm_router, "_preferred", {})
+    llm_router.fallback.BREAKER.reset()  # the breaker is per process: no test inherits another's failures
+    monkeypatch.delenv("RENDER", raising=False)
+    for k in ("SATHI_CHAIN", "EXPLAIN_CHAIN", "VISION_CHAIN", "TEXT_CHAIN", "NVIDIA_PRIVACY"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("REVIEWER_TOKEN", "test-token")
-    monkeypatch.setenv("ADMIN_TOKEN", "test-admin")
+    monkeypatch.setenv("ADMIN_SETUP_TOKEN", "test-admin")
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
     monkeypatch.setenv("DEMO_MODE", "true")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from app import ratelimit
     ratelimit.windows.reset()
+    monkeypatch.setattr(ratelimit, "_store", None)  # tests count in memory unless a test connects a store
     from app import embeddings
     embeddings._cache.clear()
     monkeypatch.setenv("EMBEDDINGS_DISABLED", "")
 
 
+DOCTOR_SESSION = "test-doctor-session"
+
+
 @pytest.fixture
 def store(tmp_path):
-    from app.store import Store
-    return Store(tmp_path / "test.db")
+    from app.store import Store, now, token_hash
+    s = Store(tmp_path / "test.db")
+    # the demo doctor signs in with a session (the +doctor token is gone); tests reuse one known session
+    uid = s.demo_reviewer("doctor")
+    s._insert("INSERT INTO sessions (user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
+              (uid, token_hash(DOCTOR_SESSION), now(), "2999-01-01T00:00:00+00:00"))
+    return s
 
 
 @pytest.fixture
@@ -59,3 +76,47 @@ def _reset_embedding_pause():
     embeddings._down_until = 0.0
     yield
     embeddings._down_until = 0.0
+
+
+# ---- reviewer logins by role (Prompt 20, Stage C: no cross-reviewing) -----------------------------------------
+ORIGIN = "http://localhost:3000"
+PHARMACIST = {"X-Reviewer-Token": "test-token"}
+DOCTOR = {"Cookie": f"__Host-session={DOCTOR_SESSION}", "Origin": ORIGIN}
+
+
+def owner_of(client, flag_id: int) -> dict:
+    """The demo login of the role this finding is routed to: only that role may decide, undo, open or explain it."""
+    for headers in (PHARMACIST, DOCTOR):
+        r = client.get(f"/flags/{flag_id}/why", headers=headers)
+        if r.status_code != 403:
+            return headers
+    raise AssertionError(f"no reviewer role may act on flag {flag_id}")
+
+
+# ---- admin and reviewer accounts (Prompt 22, Step 2) ----------------------------------------------------------
+def session_headers(response) -> dict:
+    """The session cookie a response set, as headers (the test client is plain http, so it would not send a
+    Secure cookie by itself). Origin comes along: a cookie write without it is refused."""
+    import re
+    m = re.search(r"__Host-session=([^;]+)", response.headers.get("set-cookie", ""))
+    assert m, (response.status_code, response.text)
+    return {"Cookie": f"__Host-session={m.group(1)}", "Origin": ORIGIN}
+
+
+def admin_login(client) -> dict:
+    r = client.post("/admin/setup", headers={"X-Admin-Token": "test-admin"},
+                    json={"email": "admin@example.org", "password": "a long admin password", "name": "Prottoy"})
+    assert r.status_code == 201, r.text
+    return session_headers(r)
+
+
+def active_reviewer(client, admin: dict, body: dict, password: str = "reviewer password 1") -> dict:
+    """Invite, set the password, tick the check, sign in: the headers of an active reviewer."""
+    inv = client.post("/admin/reviewers", headers=admin, json=body)
+    assert inv.status_code == 201, inv.text
+    assert client.post("/reviewer-invites/accept", json={"token": inv.json()["token"], "password": password}).status_code == 200
+    v = client.post(f"/admin/reviewers/{inv.json()['id']}/verify", headers=admin,
+                    json={"checked": True, "checked_on": "2026-12-10"})
+    assert v.status_code == 200, v.text
+    return session_headers(client.post("/auth/login", json={"email": body["email"], "password": password},
+                                       headers={"Origin": ORIGIN}))

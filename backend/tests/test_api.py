@@ -1,3 +1,4 @@
+from tests.conftest import owner_of
 TOKEN = {"X-Reviewer-Token": "test-token"}
 
 
@@ -26,10 +27,10 @@ def test_family_view_never_returns_pending_or_dismissed(client):
     assert client.get(f"/patients/{pid}/flags?view=family").json() == []
 
     confirm, dismiss = reviewer[0]["id"], reviewer[1]["id"]
-    r = client.post(f"/flags/{confirm}/review", headers=TOKEN,
+    r = client.post(f"/flags/{confirm}/review", headers=owner_of(client, confirm),
                     json={"status": "confirmed", "reviewer": "Pharm", "note": "Seen"})
     assert r.status_code == 200 and r.json()["explanation_bn"]
-    client.post(f"/flags/{dismiss}/review", headers=TOKEN,
+    client.post(f"/flags/{dismiss}/review", headers=owner_of(client, dismiss),
                 json={"status": "dismissed", "reviewer": "Pharm", "note": "Old strip, not in use"})
 
     family = client.get(f"/patients/{pid}/flags?view=family").json()
@@ -54,7 +55,7 @@ def test_dismiss_requires_note(client):
     add(client, pid, "Ace", prescriber="b")
     client.post(f"/patients/{pid}/check")
     fid = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()[0]["id"]
-    r = client.post(f"/flags/{fid}/review", headers=TOKEN, json={"status": "dismissed", "reviewer": "P"})
+    r = client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "dismissed", "reviewer": "P"})
     assert r.status_code == 422
 
 
@@ -64,7 +65,7 @@ def test_rerunning_check_keeps_review_decisions(client):
     add(client, pid, "Ace", prescriber="village")
     client.post(f"/patients/{pid}/check")
     fid = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()[0]["id"]
-    client.post(f"/flags/{fid}/review", headers=TOKEN, json={"status": "confirmed", "reviewer": "Dr", "note": "ok"})
+    client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "confirmed", "reviewer": "Dr", "note": "ok"})
 
     add(client, pid, "Seclo")  # an unrelated new medicine
     client.post(f"/patients/{pid}/check")
@@ -81,9 +82,9 @@ def test_undo_returns_flag_to_pending_and_hides_it_from_family(client):
     add(client, pid, "Ace", prescriber="b")
     client.post(f"/patients/{pid}/check")
     fid = client.get(f"/patients/{pid}/flags?view=reviewer", headers=TOKEN).json()[0]["id"]
-    client.post(f"/flags/{fid}/review", headers=TOKEN, json={"status": "confirmed", "reviewer": "Dr"})
+    client.post(f"/flags/{fid}/review", headers=owner_of(client, fid), json={"status": "confirmed", "reviewer": "Dr"})
     assert len(client.get(f"/patients/{pid}/flags").json()) == 1
-    client.post(f"/flags/{fid}/undo?reviewer=Dr", headers=TOKEN)
+    client.post(f"/flags/{fid}/undo?reviewer=Dr", headers=owner_of(client, fid))
     assert client.get(f"/patients/{pid}/flags").json() == []
     trail = client.get(f"/patients/{pid}/reviews", headers=TOKEN).json()
     assert [r["status"] for r in trail] == ["undone", "confirmed"]

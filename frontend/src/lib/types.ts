@@ -47,9 +47,16 @@ export interface ReviewerAccount {
   name: string;
   role: "pharmacist" | "doctor";
   reg_no: string | null;
+  email: string | null;
+  /** invited -> verified (the admin's check) -> active (and a password set) -> revoked */
+  status: "invited" | "verified" | "active" | "revoked";
+  checked_on: string | null;
+  checked_by: string | null;
   created_at: string;
   revoked_at: string | null;
   is_demo: boolean;
+  /** doctors only: where the admin checks the BMDC number by hand */
+  verify_url?: string;
 }
 
 /** Returned once when an invite is created or re-issued: the token is never shown again. */
@@ -91,6 +98,14 @@ export interface MedicineItem {
   set_aside?: boolean;
   schedule_approved_by?: string | null;
   schedule_approved_at?: string | null;
+  /** Stage D card: how often, copied as written on the prescription (never converted). */
+  frequency?: string | null;
+  /** An approved pack photo from the team's library (served at /api/medicine-images/{id}). */
+  image_id?: number | null;
+  /** "What it's for": present only once a pharmacist has approved it. */
+  used_for_bn?: string | null;
+  used_for_en?: string | null;
+  used_for_source?: string | null;
 }
 
 export interface Flag {
@@ -173,6 +188,9 @@ export interface Report {
 export interface ReviewQueue {
   flags: Flag[];
   counts: { pending: number; red: number; amber: number; doctor: number; pharmacist: number };
+  /** the signed-in reviewer's team; the other team's queue is a count only */
+  role: "doctor" | "pharmacist";
+  other_waiting: number;
 }
 
 export interface AuditEntry {
@@ -200,6 +218,8 @@ export interface Health {
   voice?: boolean;
   test_count: number;
   patients: number;
+  /** where families' data lives: "temporary" = a file the host wipes when the server sleeps (demo only) */
+  storage?: "postgres" | "temporary";
 }
 
 export interface EvalResult {

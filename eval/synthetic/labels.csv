@@ -1,46 +1,85 @@
-image_path,brand,strength,expiry,condition
-photos/cut_01.jpg,Rivotril,0.5 mg,,cut_strip
-photos/cut_02.jpg,Ace,500 mg,,cut_strip
-photos/cut_03.jpg,Naprosyn,250 mg,,cut_strip
-photos/cut_04.jpg,Seclo,20 mg,,cut_strip
-photos/cut_05.jpg,Atova,10 mg,2028-11,cut_strip
-photos/cut_06.jpg,Comet,500 mg,,cut_strip
-photos/cut_07.jpg,Secrin,2 mg,2026-03,cut_strip
-photos/cut_08.jpg,Napa Extra,500 mg + 65 mg,,cut_strip
-photos/glare_01.jpg,Osartil,50 mg,2026-02,glare
-photos/glare_02.jpg,Maxpro,20 mg,2028-10,glare
-photos/glare_03.jpg,Ecosprin,75 mg,2026-09,glare
-photos/glare_03.jpg,Sergel,20 mg,2027-01,glare
-photos/glare_04.jpg,Amdocal,5 mg,2028-04,glare
-photos/glare_05.jpg,Osartil Plus,50 mg + 12.5 mg,2027-08,glare
-photos/glare_06.jpg,Angilock,50 mg,2028-05,glare
-photos/glare_06.jpg,Amdocal Plus,5 mg + 25 mg,2027-09,glare
-photos/bangla_01.jpg,Napa,500 mg,2028-07,bangla
-photos/bangla_02.jpg,Camlodin,5 mg,2026-04,bangla
-photos/bangla_03.jpg,Clofenac,50 mg,2028-01,bangla
-photos/bangla_04.jpg,Tryptin,10 mg,2028-06,bangla
-photos/bangla_05.jpg,Rivotril,0.5 mg,2026-10,bangla
-photos/handwritten_01.jpg,Ace,500 mg,,handwritten
-photos/handwritten_01.jpg,Naprosyn,250 mg,,handwritten
-photos/handwritten_01.jpg,Seclo,20 mg,,handwritten
-photos/handwritten_02.jpg,Atova,10 mg,,handwritten
-photos/handwritten_02.jpg,Comet,500 mg,,handwritten
-photos/handwritten_02.jpg,Secrin,2 mg,,handwritten
-photos/handwritten_03.jpg,Napa Extra,500 mg + 65 mg,,handwritten
-photos/handwritten_03.jpg,Osartil,50 mg,,handwritten
-photos/handwritten_04.jpg,Maxpro,20 mg,,handwritten
-photos/handwritten_04.jpg,Ecosprin,75 mg,,handwritten
-photos/handwritten_04.jpg,Sergel,20 mg,,handwritten
-photos/handwritten_05.jpg,Amdocal,5 mg,,handwritten
-photos/handwritten_05.jpg,Osartil Plus,50 mg + 12.5 mg,,handwritten
-photos/handwritten_05.jpg,Angilock,50 mg,,handwritten
-photos/clear_01.jpg,Osartil Plus,50 mg + 12.5 mg,2028-11,clear
-photos/clear_02.jpg,Amdocal Plus,5 mg + 25 mg,2026-10,clear
-photos/clear_02.jpg,Amdocal Plus,5 mg + 25 mg,2026-06,clear
-photos/clear_02.jpg,Napa,500 mg,2026-04,clear
-photos/clear_03.jpg,Camlodin,5 mg,2027-10,clear
-photos/clear_04.jpg,Clofenac,50 mg,2025-06,clear
-photos/clear_05.jpg,Amdocal Plus,5 mg + 25 mg,2027-02,clear
-photos/clear_05.jpg,Tryptin,10 mg,2028-10,clear
-photos/clear_05.jpg,Rivotril,0.5 mg,2025-07,clear
-photos/clear_06.jpg,Ace,500 mg,2026-03,clear
+image_path,brand,strength,expiry,condition,generic,frequency
+photos/cut_01.jpg,Rivotril,0.5 mg,,cut_strip,Clonazepam,
+photos/cut_02.jpg,Ace,500 mg,,cut_strip,Paracetamol,
+photos/cut_03.jpg,Naprosyn,250 mg,,cut_strip,Naproxen,
+photos/cut_04.jpg,Seclo,20 mg,,cut_strip,Omeprazole,
+photos/cut_05.jpg,Atova,10 mg,2028-11,cut_strip,Atorvastatin,
+photos/cut_06.jpg,Comet,500 mg,,cut_strip,Metformin Hydrochloride,
+photos/cut_07.jpg,Secrin,2 mg,2026-03,cut_strip,Glimepiride,
+photos/cut_08.jpg,Napa Extra,500 mg + 65 mg,,cut_strip,Paracetamol + Caffeine,
+photos/glare_01.jpg,Osartil,50 mg,2026-02,glare,Losartan Potassium,
+photos/glare_02.jpg,Maxpro,20 mg,2028-10,glare,Esomeprazole,
+photos/glare_03.jpg,Ecosprin,75 mg,2026-09,glare,Aspirin,
+photos/glare_03.jpg,Sergel,20 mg,2027-01,glare,Esomeprazole,
+photos/glare_04.jpg,Amdocal,5 mg,2028-04,glare,Amlodipine,
+photos/glare_05.jpg,Osartil Plus,50 mg + 12.5 mg,2027-08,glare,Losartan + Hydrochlorothiazide,
+photos/glare_06.jpg,Angilock,50 mg,2028-05,glare,Losartan Potassium,
+photos/glare_06.jpg,Amdocal Plus,5 mg + 25 mg,2027-09,glare,Amlodipine + Atenolol,
+photos/bangla_01.jpg,Napa,500 mg,2028-07,bangla,Paracetamol,
+photos/bangla_02.jpg,Camlodin,5 mg,2026-04,bangla,Amlodipine,
+photos/bangla_03.jpg,Clofenac,50 mg,2028-01,bangla,Diclofenac Sodium,
+photos/bangla_04.jpg,Tryptin,10 mg,2028-06,bangla,Amitriptyline,
+photos/bangla_05.jpg,Rivotril,0.5 mg,2026-10,bangla,Clonazepam,
+photos/handwritten_01.jpg,Ace,500 mg,,handwritten,Paracetamol,0+0+1
+photos/handwritten_01.jpg,Naprosyn,250 mg,,handwritten,Naproxen,0+0+1
+photos/handwritten_01.jpg,Seclo,20 mg,,handwritten,Omeprazole,1+0+1
+photos/handwritten_02.jpg,Atova,10 mg,,handwritten,Atorvastatin,0+0+1
+photos/handwritten_02.jpg,Comet,500 mg,,handwritten,Metformin Hydrochloride,1+0+0
+photos/handwritten_02.jpg,Secrin,2 mg,,handwritten,Glimepiride,1+0+1
+photos/handwritten_03.jpg,Napa Extra,500 mg + 65 mg,,handwritten,Paracetamol + Caffeine,1+0+1
+photos/handwritten_03.jpg,Osartil,50 mg,,handwritten,Losartan Potassium,1+0+1
+photos/handwritten_04.jpg,Maxpro,20 mg,,handwritten,Esomeprazole,0+0+1
+photos/handwritten_04.jpg,Ecosprin,75 mg,,handwritten,Aspirin,0+0+1
+photos/handwritten_04.jpg,Sergel,20 mg,,handwritten,Esomeprazole,1+0+0
+photos/handwritten_05.jpg,Amdocal,5 mg,,handwritten,Amlodipine,1+1+1
+photos/handwritten_05.jpg,Osartil Plus,50 mg + 12.5 mg,,handwritten,Losartan + Hydrochlorothiazide,1+0+0
+photos/handwritten_05.jpg,Angilock,50 mg,,handwritten,Losartan Potassium,1+0+0
+photos/clear_01.jpg,Osartil Plus,50 mg + 12.5 mg,2028-11,clear,Losartan + Hydrochlorothiazide,
+photos/clear_02.jpg,Amdocal Plus,5 mg + 25 mg,2026-10,clear,Amlodipine + Atenolol,
+photos/clear_02.jpg,Amdocal Plus,5 mg + 25 mg,2026-06,clear,Amlodipine + Atenolol,
+photos/clear_02.jpg,Napa,500 mg,2026-04,clear,Paracetamol,
+photos/clear_03.jpg,Camlodin,5 mg,2027-10,clear,Amlodipine,
+photos/clear_04.jpg,Clofenac,50 mg,2025-06,clear,Diclofenac Sodium,
+photos/clear_05.jpg,Amdocal Plus,5 mg + 25 mg,2027-02,clear,Amlodipine + Atenolol,
+photos/clear_05.jpg,Tryptin,10 mg,2028-10,clear,Amitriptyline,
+photos/clear_05.jpg,Rivotril,0.5 mg,2025-07,clear,Clonazepam,
+photos/clear_06.jpg,Ace,500 mg,2026-03,clear,Paracetamol,
+photos/rx_freq_01.jpg,Seclo,20 mg,,handwritten,Omeprazole,0+1+0
+photos/rx_freq_01.jpg,Tryptin,10 mg,,handwritten,Amitriptyline,0+0+1
+photos/rx_freq_01.jpg,Amdocal Plus,5 mg + 25 mg,,handwritten,Amlodipine + Atenolol,1+1+1
+photos/rx_freq_02.jpg,Ecosprin,75 mg,,handwritten,Aspirin,0+0+1
+photos/rx_freq_02.jpg,Maxpro,20 mg,,handwritten,Esomeprazole,1+0+1
+photos/rx_freq_02.jpg,Rivotril,0.5 mg,,handwritten,Clonazepam,1+1+0
+photos/rx_freq_03.jpg,Naprosyn,250 mg,,handwritten,Naproxen,১+১+০
+photos/rx_freq_03.jpg,Amdocal,5 mg,,handwritten,Amlodipine,০+০+১
+photos/rx_freq_04.jpg,Angilock,50 mg,,handwritten,Losartan Potassium,১+০+০
+photos/rx_freq_04.jpg,Rivotril,0.5 mg,,handwritten,Clonazepam,1+0+1
+photos/rx_freq_04.jpg,Ace,500 mg,,handwritten,Paracetamol,0+1+0
+photos/rx_freq_05.jpg,Secrin,2 mg,,handwritten,Glimepiride,1+0+1
+photos/rx_freq_05.jpg,Osartil Plus,50 mg + 12.5 mg,,handwritten,Losartan + Hydrochlorothiazide,1+0+0
+photos/rx_freq_05.jpg,Naprosyn,250 mg,,handwritten,Naproxen,1+0+0
+photos/rx_freq_06.jpg,Napa,500 mg,,handwritten,Paracetamol,1+1+1
+photos/rx_freq_06.jpg,Amdocal Plus,5 mg + 25 mg,,handwritten,Amlodipine + Atenolol,0+1+0
+photos/rx_freq_06.jpg,Ecosprin,75 mg,,handwritten,Aspirin,1+0+0
+photos/rx_freq_07.jpg,Tryptin,10 mg,,handwritten,Amitriptyline,1+0+1
+photos/rx_freq_07.jpg,Maxpro,20 mg,,handwritten,Esomeprazole,1+1+0
+photos/rx_freq_07.jpg,Comet,500 mg,,handwritten,Metformin Hydrochloride,1+0+0
+photos/rx_freq_08.jpg,Osartil Plus,50 mg + 12.5 mg,,handwritten,Losartan + Hydrochlorothiazide,০+০+১
+photos/rx_freq_08.jpg,Comet,500 mg,,handwritten,Metformin Hydrochloride,০+১+০
+photos/rx_freq_08.jpg,Angilock,50 mg,,handwritten,Losartan Potassium,১+০+০
+photos/rx_freq_09.jpg,Osartil,50 mg,,handwritten,Losartan Potassium,১+০+০
+photos/rx_freq_09.jpg,Ecosprin,75 mg,,handwritten,Aspirin,1+1+0
+photos/rx_freq_10.jpg,Osartil,50 mg,,handwritten,Losartan Potassium,1+1+0
+photos/rx_freq_10.jpg,Napa,500 mg,,handwritten,Paracetamol,০+১+০
+photos/rx_freq_11.jpg,Ace,500 mg,,handwritten,Paracetamol,১+০+১
+photos/rx_freq_11.jpg,Rivotril,0.5 mg,,handwritten,Clonazepam,০+০+১
+photos/rx_freq_12.jpg,Naprosyn,250 mg,,handwritten,Naproxen,1+1+1
+photos/rx_freq_12.jpg,Secrin,2 mg,,handwritten,Glimepiride,০+০+১
+photos/rx_freq_13.jpg,Tryptin,10 mg,,handwritten,Amitriptyline,1+1+0
+photos/rx_freq_13.jpg,Napa Extra,500 mg + 65 mg,,handwritten,Paracetamol + Caffeine,০+০+১
+photos/rx_freq_13.jpg,Ecosprin,75 mg,,handwritten,Aspirin,১+১+১
+photos/rx_freq_14.jpg,Osartil,50 mg,,handwritten,Losartan Potassium,1+0+0
+photos/rx_freq_14.jpg,Naprosyn,250 mg,,handwritten,Naproxen,1+0+1
+photos/rx_freq_15.jpg,Ace,500 mg,,handwritten,Paracetamol,০+১+০
+photos/rx_freq_15.jpg,Maxpro,20 mg,,handwritten,Esomeprazole,0+1+0
+photos/rx_freq_15.jpg,Atova,10 mg,,handwritten,Atorvastatin,১+০+১

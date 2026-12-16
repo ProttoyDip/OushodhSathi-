@@ -13,7 +13,7 @@ strips; and a registered pharmacist or doctor confirms every finding before the 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2A3B91)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-2A3B91)](backend/requirements.txt)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-0E1530)](frontend/package.json)
-[![Tests: 444](https://img.shields.io/badge/tests-444%20passing-067647)](docs/EVALUATION.md#6-software-tests)
+[![Tests: 761](https://img.shields.io/badge/tests-761%20passing-067647)](docs/EVALUATION.md#6-software-tests)
 [![International AI Builders Congress 2026](https://img.shields.io/badge/AI%20Builders%20Congress%202026-HealthSphere%20AI-8F9BD6)](#acknowledgements)
 
 | | |
@@ -22,7 +22,7 @@ strips; and a registered pharmacist or doctor confirms every finding before the 
 | **Guided walkthrough** | [/demo](https://oushodhsathi.vercel.app/demo): the whole story, step by step with the arrow keys, on an invented household |
 | **Demo video** | [Watch on YouTube](https://youtu.be/4otfEkUm2-I) |
 | **Live numbers** | [/docs](https://oushodhsathi.vercel.app/docs): evaluation results, served from the results files |
-| **Reviewer dashboard** | [/review](https://oushodhsathi.vercel.app/review): judges receive a reviewer token in the submission's Judge Access Note |
+| **Reviewer dashboard** | [/review](https://oushodhsathi.vercel.app/review): on the judge demo, "Sign in as demo pharmacist" or "Sign in as demo doctor" |
 | **Try it yourself** | [/start](https://oushodhsathi.vercel.app/start) creates a private household that opens only with its own link |
 
 The API runs on a free hosting plan. It is kept awake from 06:00 to 24:00 Bangladesh time; outside those hours the first visit can take a minute or two while it starts, and the app shows a "Starting the server" notice and continues by itself.
@@ -48,7 +48,7 @@ The API runs on a free hosting plan. It is kept awake from 06:00 to 24:00 Bangla
 - **How we use AI.** Models *read*; deterministic rules *judge*; people *decide*. No model can create, remove or
   grade a safety finding.
 - **Where it stands.** Live and working end to end. Brands read correctly on **35 of 40 real medicine photos
-  (88%)**. **444 automated tests**. No pilot with real families yet.
+  (88%)**. **761 automated tests**. No pilot with real families yet.
 
 ## A 3-minute tour for judges
 
@@ -132,7 +132,7 @@ samples are small. Real and computer-drawn test images are never mixed. Full met
 | Emergencies, sent to the 999 card | **10 / 10** |
 | Help search finds the right article first | 95%, 95% CI 88%–98% |
 | Computer-drawn benchmark (not real-photo accuracy) | brand 40 / 45; blood-pressure screens 20 / 20 |
-| Automated tests | **444 passing**, on every push |
+| Automated tests | **761 passing**, on every push |
 
 The photo labels were checked against each photo with AI assistance and have not yet been re-checked by a person.
 
@@ -148,13 +148,19 @@ code and covered by a test ([docs/SAFETY.md](docs/SAFETY.md)):
 5. **Names stay out of models.** Only medicine photos and names are sent, never patient names or phone numbers.
 6. **Photos are not kept.** They are read in memory and discarded.
 
+Around those rules: patient questions go only to model providers that keep nothing (OpenRouter only with zero
+data retention forced in the request); the API answers only through the site's own address, with an origin
+secret and no caching; a pilot refuses to start without a real database, so families' records never vanish when
+the free server sleeps.
+
 ## What's inside
 
 | For | What they get |
 | --- | --- |
-| **Families** | Photo scanning with quality warnings; "Is it one of these?" for unknown brands; confirmed findings in plain Bangla; *Today's medicines* with pictures and a Listen button; a printable medicine passport with an emergency QR; a before-the-doctor-visit page; blood pressure from a photo; Ramadan medicine plans; a daily check-in by phone call or WhatsApp; export, link rotation and delete |
-| **Pharmacists and doctors** | A personal invite login; a queue ordered by an explainable risk score; evidence side by side with keyboard shortcuts; a "Why?" knowledge-graph path for every finding; a cited AI case summary; kidney-function (eGFR) checks; blood-pressure trend and adherence with confidence intervals |
-| **Everyone** | *Sathi* (সাথী, "companion"), an in-app helper that answers only from the app guide and passes every medical question to a person; Bangla ⇄ English and light ⇄ dark on every page |
+| **Families** | Photo scanning with quality warnings; "Is it one of these?" for unknown brands; confirmed findings in plain Bangla; *Today's medicines* with pictures and a Listen button; a printable medicine passport with an emergency QR; a before-the-doctor-visit page; blood pressure from a photo; Ramadan medicine plans; a daily check-in by phone call or WhatsApp; medicine cards with the pack photo, the generic name in Bangla and English, how often to take it, and "what it's for" text that only a pharmacist can approve; push reminders with a "Taken" button; reminder calls never between 22:00 and 07:00 Dhaka time, one per dose, within a daily cap; missed-dose alerts in the app, and by WhatsApp, Telegram or email when the family turns them on; family accounts with email sign-in, owner, caregiver and viewer roles and one-use invites; export, link rotation and delete |
+| **Pharmacists and doctors** | A personal login from an invite that an admin checks first; each reviewer decides only the findings routed to their role; a queue ordered by an explainable risk score; evidence side by side with keyboard shortcuts; a "Why?" knowledge-graph path for every finding; a cited AI case summary; kidney-function (eGFR) checks; blood-pressure trend and adherence with confidence intervals |
+| **Everyone** | *Sathi* (সাথী, "companion"), an in-app helper that answers only from the app guide and passes every medical question to a person; Bangla ⇄ English and light ⇄ dark on every page; `/check`, a public pack check against the national brand list, its registered maker, the printed expiry, recall alerts and the reference price (it never says fake or genuine) |
+| **Admins** | A one-time setup token, reviewer invites with a verification checklist, an audit log of every admin action, and the email queue under its daily cap |
 | **Judges and developers** | The `/demo` walkthrough, a resettable invented household, `/docs` with live numbers, `/models` showing which AI model answered, a read-only MCP server, and an evaluation for every model |
 
 Every feature, where it lives and whether it is live: [docs/FEATURES.md](docs/FEATURES.md).
@@ -195,8 +201,11 @@ All screenshots use the invented demo household of Rahima Begum, 68, from Cumill
 | **Safety findings** | **No model.** Deterministic rules | Pure functions with tests; a clinician confirms every one |
 | **Photo quality, risk score, eGFR, check-in calls** | **No model** | Fixed, tested code |
 
-When one provider runs out of credit or rate-limits, the next in the chain answers. The full table, the
-fallback chain and the prompt versions are in [docs/AI.md](docs/AI.md).
+Every model call goes through one fallback chain: when a provider times out, runs out of credit or
+rate-limits, the next answers, within a fixed deadline (the helper answers within 8 seconds). Each step keeps the
+privacy rules and a Bangla check, a breaker skips a failing provider for a minute, and a laptop running Ollama
+can join over a token-protected tunnel ([docs/LLM_FALLBACK.md](docs/LLM_FALLBACK.md),
+[docs/OLLAMA_TUNNEL.md](docs/OLLAMA_TUNNEL.md)). The full table and the prompt versions are in [docs/AI.md](docs/AI.md).
 
 ## Architecture
 
@@ -209,8 +218,8 @@ Hosted on Vercel and Render. Diagrams, the data model and the life of one scan: 
 | Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS 4, next-intl (Bangla + English), motion |
 | Backend | Python 3.12+, FastAPI, Pydantic 2, Pydantic-AI, RapidFuzz, NetworkX, Postgres / SQLite with pgvector |
 | AI | NVIDIA API (Nemotron vision and text, embeddings, OCR, Whisper), OpenRouter free models, Ollama, Tavily |
-| Messaging | WhatsApp Cloud API, Resend email, a provider-agnostic phone-call (IVR) interface |
-| Quality | pytest (444 tests), ESLint, GitHub Actions; Lighthouse accessibility 100 on the landing page |
+| Messaging | WhatsApp Cloud API, Telegram, Web Push, email (Resend, then the Gmail API, then SMTP), a provider-agnostic phone-call (IVR) interface |
+| Quality | pytest (761 tests), ESLint, GitHub Actions; Lighthouse accessibility 100 on the landing page |
 
 ## Quick start
 
@@ -238,8 +247,8 @@ npm ci
 npm run dev                                    # http://localhost:3000
 ```
 
-Open <http://localhost:3000>. The family app is at `/p/1`, the reviewer dashboard at `/review` (token
-`demo-reviewer`), the walkthrough at `/demo` and the check-in simulator at `/call-demo`.
+Open <http://localhost:3000>. The family app is at `/p/1`, the reviewer dashboard at `/review` (the two
+demo sign-in buttons), the walkthrough at `/demo` and the check-in simulator at `/call-demo`.
 
 With `DEMO_MODE=true` (the default) everything works **without API keys**: fixed templates replace model wording
 and the check-ins run as simulators. To read real photos, add an OpenRouter or NVIDIA key to `backend/.env`.
@@ -264,7 +273,8 @@ cd frontend && npm run lint && npm run build
 | [Architecture](docs/ARCHITECTURE.md) | System, deployment, data model, code map |
 | [Data and licences](docs/DATA.md) | The reference tables, the national brand list, every licence |
 | [API](docs/API.md) · [Configuration](docs/CONFIGURATION.md) | All 96 endpoints and every setting (generated from the code) |
-| [Deployment](docs/DEPLOY.md) · [Check-ins](docs/CHECKINS.md) | Hosting; connecting the phone and WhatsApp check-ins |
+| [Costs](docs/COSTS.md) | What it costs for 10, 100 and 1,000 families; every paid path is off by default |
+| [Deployment](docs/DEPLOY.md) · [Keeping it awake](docs/KEEP_AWAKE.md) · [Check-ins](docs/CHECKINS.md) | Hosting; free cron jobs that keep the API awake and run due work; connecting the phone and WhatsApp check-ins |
 | [`AGENTS.md`](AGENTS.md) · [`DESIGN.md`](DESIGN.md) · [`PRODUCT.md`](PRODUCT.md) | Rules for every change, the design system, the product brief |
 
 The full index is in [docs/README.md](docs/README.md).

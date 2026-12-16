@@ -35,9 +35,10 @@ entered in the provider's dashboard.
 A free Render service sleeps after about 15 idle minutes and takes up to about 2 minutes to answer again
 (container start, then the start command). Two things cover this:
 
-- [`.github/workflows/keep-awake.yml`](../.github/workflows/keep-awake.yml) pings the site's API every 10 minutes
-  from 06:00 to 24:00 Bangladesh time. Not around the clock, because the free plan's 750 instance-hours a month are
-  shared by every service in the workspace; one service awake all month uses about 720.
+- **[Keeping the free API awake](KEEP_AWAKE.md)**: cron-job.org (main) and
+  [`.github/workflows/keep-awake.yml`](../.github/workflows/keep-awake.yml) (backup) call `/ping` every 10 minutes
+  and `/jobs/tick` every 5. Keep only the demo API awake around the clock: the free plan's 750 hours a month cover
+  one service, not two.
 - The frontend never shows an error just because the API is asleep: `lib/api.ts` waits for `/health` and retries
   once (only if the server really was down, so nothing runs twice), and `components/ServerWaking.tsx` tells the
   visitor it is starting up. The landing page starts waking the API silently as soon as someone arrives.
@@ -61,12 +62,35 @@ A free Render service sleeps after about 15 idle minutes and takes up to about 2
 4. The API creates its tables on first start. A free Supabase project **pauses after
    about 7 days without activity**; resume it from the Supabase dashboard (one click),
    and data is kept.
+5. The daily `/ping/db` from cron-job.org and [`.github/workflows/keep-awake.yml`](../.github/workflows/keep-awake.yml)
+   runs one query on both APIs, so neither Supabase project counts as inactive ([Keeping it awake](KEEP_AWAKE.md)).
+
+### Families must never disappear (do this for both APIs)
+
+Without `DATABASE_URL` the API keeps everything in a SQLite file, and Render's free plan **wipes the disk on every
+sleep and redeploy**. Every household created there is deleted, while the family's browser still holds its family
+key, so the household seems to vanish. That is what happened on the judge demo.
+
+- **Pilot API (`DEMO_MODE=false`)** now refuses to start without `DATABASE_URL` and says why in the log.
+- **Demo API (`DEMO_MODE=true`)** still starts without it, reports `"storage": "temporary"` on `/health`, and
+  every family page shows: *Demo storage resets when the server sleeps. Don't use real data.*
+
+Steps for Prottoy (by hand, in the dashboards):
+
+1. Supabase → the second free project `oushodhsathi-demo` (Singapore) → run the SQL in step 2 above.
+2. Render → `oushodhsathi-demo-api` → **Environment** → `DATABASE_URL` = that project's **session pooler** URL.
+   Save; Render redeploys.
+3. Check `https://oushodhsathi-demo-api.onrender.com/health` shows `"storage": "postgres"`. The family banner then
+   disappears by itself.
+4. Optional, $7/month: switch **one** API service to Render **Starter**, which never sleeps. Reminders need a clock
+   that is always on; without Starter, the free `/jobs/tick` schedule in GitHub Actions does the same job (Stage E).
 
 ### Abuse limits
 
-Rate limits are kept in memory per client IP (`CF-Connecting-IP`, which Cloudflare sets in
-front of Render and clients cannot forge; elsewhere the first `X-Forwarded-For` entry), which is
-enough for the single free instance; they reset on restart. Defaults: 10 scans per IP per
+Rate limits are counted per client IP (`CF-Connecting-IP`, which Cloudflare sets in
+front of Render and clients cannot forge; elsewhere the first `X-Forwarded-For` entry) in the
+database table `rate_counter`, so they survive restarts and a sleeping instance. If the database
+cannot be reached, the API counts in memory for that moment instead of failing. Defaults: 10 scans per IP per
 hour, 200 scans per day overall, 5 new households per IP per hour, 120 writes per IP per
 hour, 60 questions to Sathi per IP per hour. Over the limit the API answers `429`.
 
@@ -79,11 +103,90 @@ family** on the household home, which sends `/p/<id>?key=…`. Reviewers can lis
 household and its key with `GET /patients`. The n8n report workflows read
 `OUSHODH_FAMILY_KEY` alongside `OUSHODH_PATIENT_ID`.
 
-Ollama does not run on Render (`OLLAMA_DISABLED=1`), so hosted Bangla explanations use
-the cloud fallback, then the fixed templates. Run locally for private explanations.
+Ollama does not run on Render. A localhost `OLLAMA_BASE_URL` is skipped there; for Congress Day the API can reach
+Ollama on the laptop through a Cloudflare quick tunnel and a token gate ([OLLAMA_TUNNEL.md](OLLAMA_TUNNEL.md)).
 
 `DEMO_MODE=true` lets the scan flow work without any keys (it returns the demo shelf).
 Set it to `false` once a vision key is configured.
+
+### The API behind the site's own address
+
+Browsers reach the API through the site (`https://<site>/api/...`), not `onrender.com`, so the sign-in cookie is
+first-party (Safari blocks cookies between two sites) and nothing about the API's address is in the browser.
+
+- [`frontend/vercel.ts`](../frontend/vercel.ts) (`@vercel/config`) is a plain Vercel **external rewrite**: `/api/(.*)` goes to
+  `deploymentEnv("API_ORIGIN")/$1` with no function in between (functions cap request bodies at 4.5 MB). Its `requestHeaders`
+  set the header `x-origin-secret` from `deploymentEnv("ORIGIN_SECRET")`, and rewrite caching is off for the route.
+- The API answers `404` to anything without that secret, except `/ping`, `/ping/db`, `/health`, `/jobs/tick`
+  (its own secret) and the provider webhooks (their own signatures). It trusts `x-real-ip` / `x-forwarded-for`
+  for rate limits only when the secret is valid, sends `Cache-Control: private, no-store` on every answer, and
+  refuses writes whose `Origin` is not the site (`CORS_ORIGINS` / `CORS_ORIGIN_REGEX`).
+- The session cookie is `__Host-session` (HttpOnly, Secure, SameSite=Lax, Path=/, no Domain). Old family links
+  (`X-Family-Key`) keep working.
+- Photos are made smaller in the browser before upload (longest side 2000 px, JPEG 0.85), so they stay well under
+  4 MB.
+
+**Settings, for each pair (`oushodhsathi` → `oushodhsathi-api`, `oushodhsathi-demo` → `oushodhsathi-demo-api`):**
+
+1. Make one long random secret per pair: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Vercel project → Settings → Environment Variables: `API_ORIGIN` = the Render API URL (no trailing slash) and
+   `ORIGIN_SECRET` = the secret. Check the project's **Root Directory** is `frontend` (where `vercel.ts` lives).
+3. Render service → Environment: `ORIGIN_SECRET` = the same secret. Keep `CORS_ORIGINS` = the site's URL (it is
+   also the Origin check), and `CORS_ORIGIN_REGEX` if preview deploys should be able to write.
+4. The n8n automations and anything else that calls the API directly must now send `x-origin-secret`, or call
+   `https://<site>/api/...` instead.
+
+**Testing on a phone, locally.** The `__Host-session` cookie needs https, so `http://192.168.x.x:3000` cannot
+keep you signed in. A free Cloudflare quick tunnel gives the laptop an https address without an account or a
+system-wide install:
+
+1. Run the API (`cd backend && .venv/Scripts/uvicorn app.main:app --port 8000`) and the site
+   (`cd frontend && npm run build && npx next start -p 3000`); `/api/*` is rewritten to `localhost:8000`.
+2. Download the single `cloudflared` binary from Cloudflare's GitHub releases into any folder (nothing to install),
+   then run: `cloudflared tunnel --url http://localhost:3000`
+3. Open the `https://<random-words>.trycloudflare.com` address it prints on the phone. Set `CORS_ORIGINS` on the
+   local API to include that address, so sign-in and other writes pass the Origin check.
+
+The tunnel lasts while the command runs; stop it with Ctrl+C. Decisions behind this setup: [DECISIONS.md](DECISIONS.md).
+
+**Checklist on a Vercel preview, before merging to `main`:**
+
+- [ ] `https://<preview>/api/ping` answers `{"ok": true, ...}`; `https://<api>.onrender.com/patients` answers 404.
+- [ ] Response headers of an `/api/...` call show `Cache-Control: private, no-store` and no `x-vercel-cache: HIT`.
+- [ ] **Large photo:** scan a 12-megapixel phone photo (or 4+ MB file). It uploads, and the request body in the
+      browser's Network tab is under 4 MB.
+- [ ] **Sign-in cookie:** sign up on the preview in **Chrome** and in **Safari** (iPhone if possible). DevTools →
+      Application/Storage → Cookies shows `__Host-session` for the preview's own domain, and `/api/auth/me` answers
+      200 after a reload.
+- [ ] **Cold start:** with the Render API asleep (15+ idle minutes, or a fresh deploy), open the site: the
+      "starting up" notice appears and the page loads by itself within about two minutes.
+- [ ] A write from another site is refused: from the browser console on any other page,
+      `fetch("https://<preview>/api/patients", {method: "POST"})` fails (403, or blocked by the browser).
+
+### Accounts, reminders and the public pack check (December 2026)
+
+Set these on Render. Names only here; values go in Render's environment, never in the repository.
+
+| What | Settings | Off when unset? |
+| --- | --- | --- |
+| First admin | `ADMIN_SETUP_TOKEN` (a long random value), then open `/admin/setup` once and create the admin account. The token is compared in constant time; the route allows 5 tries an hour per IP and answers 404 while the token is unset and for good once an admin exists. Remove the value afterwards if you like; it opens nothing else. The old `ADMIN_TOKEN` is no longer read | yes: `/admin/setup` is 404 |
+| Email | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` (or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`), `EMAIL_DAILY_CAP` | yes: emails wait in the queue |
+| Push reminders | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (make them with `backend/scripts/make_vapid_keys.py`) | yes |
+| Missed doses | `WHATSAPP_MISSED_TEMPLATE` (Meta must approve the utility template `oushodh_missed_dose` first), `TELEGRAM_BOT_TOKEN` | yes: the in-app feed and push still work |
+| Phone calls | `CALL_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `CALLS_DAILY_CAP`; voice: `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | yes: the simulator is the default |
+| Public pack check | `TURNSTILE_SECRET_KEY` on Render and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on Vercel, `PUBLIC_CHECK_DAILY_BUDGET` | Turnstile is skipped without keys; limits still apply |
+| Photo storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes: photos stay in the database, capped at 500 |
+| Due work | `TICK_SECRET` for the `/jobs/tick` cron | the tick is refused without it |
+| Model fallback chains | `SATHI_CHAIN` (blank = pilot `nvidia,ollama,openrouter-zdr`; demo `nvidia,ollama,nararouter,explab,openrouter-zdr`), `EXPLAIN_CHAIN=nvidia,ollama`, `VISION_CHAIN=nvidia`, `TEXT_CHAIN` (blank = every configured provider), `NVIDIA_PRIVACY` (blank = no_retention; `may_log` keeps patient content and photos away from NVIDIA), `OPENROUTER_ZDR_MODEL` (blank = `z-ai/glm-5.3:free`; used by `openrouter-zdr`, which forces zero data retention in every request and needs `OPENROUTER_API_KEY`). Reorder the lists to change who answers first, no code change. Ollama is skipped on Render by itself unless `OLLAMA_BASE_URL` is an https tunnel with `OLLAMA_TUNNEL_TOKEN` set ([OLLAMA_TUNNEL.md](OLLAMA_TUNNEL.md)). See [LLM_FALLBACK.md](LLM_FALLBACK.md) | the defaults above apply |
+
+The `/jobs/tick` cron (cron-job.org, `POST /jobs/tick` with header `X-Tick-Secret`) runs reminders, missed doses,
+check-in calls, WhatsApp check-ins, the weekly email and the email queue (`_due_tasks` in `backend/app/main.py`;
+`backend/tests/test_jobs.py` checks it). The old `.github/workflows/weekly-email.yml` and `check-in-calls.yml` are
+deleted on this branch.
+
+> **Set TICK_SECRET on Render and the cron-job.org job before merging, or this work stops.**
+
+WhatsApp template text for Meta: [WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md). What each path costs: [COSTS.md](COSTS.md).
 
 ## 2. Frontend → Vercel
 

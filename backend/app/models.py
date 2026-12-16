@@ -1,7 +1,7 @@
 """Pydantic models shared by the API, store, rules engine and agent."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
@@ -65,6 +65,10 @@ class Patient(PatientIn):
     consent_at: datetime | None = None
     consent_version: str | None = None
     sex: Literal["female", "male"] | None = None  # needed for eGFR (CKD-EPI 2021); optional
+    missed_grace_min: int = 120
+    missed_whatsapp: bool = False
+    missed_email: bool = False
+    missed_telegram_chat: str | None = None
 
 
 class PatientPatch(BaseModel):
@@ -77,6 +81,9 @@ class PatientPatch(BaseModel):
     family_email: str | None = Field(default=None, max_length=254, pattern=EMAIL_PATTERN)
     email_opt_in: bool | None = None
     sex: Literal["female", "male"] | None = None
+    missed_whatsapp: bool | None = None  # missed-dose messages (Stage F), off until the family turns them on
+    missed_email: bool | None = None
+    missed_telegram_chat: str | None = Field(default=None, max_length=24, pattern=r"^-?\d{5,20}$")
 
 
 class MedicineItemIn(BaseModel):
@@ -94,6 +101,7 @@ class MedicineItemIn(BaseModel):
     doses_per_day: float | None = None
     per_dose: int = Field(default=1, ge=1, le=10)  # tablets each time
     prescriber_kind: PrescriberKind = "unknown"
+    frequency: str | None = Field(default=None, max_length=40)  # as written on the prescription, e.g. "1+0+1"
 
 
 class MedicineItemPatch(BaseModel):
@@ -142,6 +150,11 @@ class MedicineItem(MedicineItemIn):
     ramadan_slots: list[Literal["sehri", "iftar"]] = []
     # the OCR second reader: {"strength": agree|disagree|unknown, "expiry": ..., "model", "seen_*"}
     second_read: dict | None = None
+    # the medicine card (Stage D), filled per request from approved library rows only, never stored on the item
+    image_id: int | None = None
+    used_for_bn: str | None = None
+    used_for_en: str | None = None
+    used_for_source: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -214,21 +227,28 @@ class ReviewIn(BaseModel):
 
 
 class ReviewerAccount(BaseModel):
-    """A pharmacist or doctor with a personal, revocable login. The token itself is never stored."""
+    """A pharmacist or doctor: a user account (Prompt 22, Step 2) plus this profile with the admin's check.
+    Signs in only while status is active. Invite tokens are never stored, only their hash."""
 
     id: int
     name: str
     role: Literal["pharmacist", "doctor"]
     reg_no: str | None = None
+    email: str | None = None
+    status: Literal["invited", "verified", "active", "revoked"] = "active"
+    user_id: int | None = None
+    checked_on: date | None = None  # BMDC checked (doctor) / certificate seen (pharmacist), on this date
+    checked_by: str | None = None
     created_at: datetime
     revoked_at: datetime | None = None
-    is_demo: bool = False  # the shared demo token (DEMO_MODE only), not a real person
+    is_demo: bool = False  # the shared demo token or a demo account (DEMO_MODE only), not a real person
 
 
-class ReviewerCreate(BaseModel):
+class ReviewerInvite(BaseModel):
     name: str = Field(min_length=2, max_length=80)
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
     role: Literal["pharmacist", "doctor"]
-    reg_no: str | None = Field(default=None, max_length=40)  # BMDC or Pharmacy Council registration
+    reg_no: str = Field(min_length=2, max_length=40)  # BMDC number, or the Pharmacy Council (A-grade) certificate
 
 
 class Review(ReviewIn):

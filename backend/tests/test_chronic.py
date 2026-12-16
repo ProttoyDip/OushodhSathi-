@@ -6,6 +6,7 @@ import time
 import pytest
 
 from app import agent, guard, sathi
+from tests.conftest import DOCTOR
 from app.models import MedicineItem
 from app.savings import NOTICE_BN, find_savings
 
@@ -105,7 +106,7 @@ def test_only_a_reviewer_approves_a_ramadan_plan(client):
     plan = {"reviewer": "Dr. R", "note": "Metformin split between sehri and iftar; check sugar if unwell.",
             "items": [{"item_id": comet, "slots": ["iftar", "sehri"]}, {"item_id": angilock, "slots": ["iftar"]}]}
     assert client.post(f"/patients/{pid}/ramadan-approve", json=plan).status_code == 401
-    r = client.post(f"/patients/{pid}/ramadan-approve", json=plan, headers=TOKEN).json()
+    r = client.post(f"/patients/{pid}/ramadan-approve", json=plan, headers=DOCTOR).json()  # the doctor's call
     ram = r["ramadan"]
     assert [m["brand"] for m in ram["sehri"]] == ["Comet"]
     assert sorted(m["brand"] for m in ram["iftar"]) == ["Angilock", "Comet"]
@@ -123,7 +124,7 @@ def test_ramadan_plan_rejects_other_households_items(client):
     other = client.post("/patients", json={"name": "Other", "age": 70, "consent": True}).json()
     item = client.post(f"/patients/{other['id']}/items?confirmed=true", json={"brand": "Napa"},
                        headers={"X-Family-Key": other["family_key"]}).json()
-    r = client.post(f"/patients/{pid}/ramadan-approve", headers=TOKEN,
+    r = client.post(f"/patients/{pid}/ramadan-approve", headers=DOCTOR,
                     json={"reviewer": "P", "note": "ok ok", "items": [{"item_id": item["id"], "slots": ["sehri"]}]})
     assert r.status_code == 422
 
@@ -169,8 +170,9 @@ def test_demo_reset_gives_both_views_something_to_show(client, store):
     family = client.get(f"/patients/{pid}/flags").json()
     assert sorted(sorted(i["brand"] for i in f["items"]) for f in family) == [["Ace", "Napa"], ["Angilock", "Clofenac"]]
     assert all(f["explanation_bn"] and f["note"] for f in family)
-    queue = client.get("/flags", headers=TOKEN).json()
-    pending = {(f["code"], tuple(sorted(i["brand"] for i in f["items"]))) for f in queue["flags"]}
+    queue = client.get("/flags", headers=TOKEN).json()  # the demo pharmacist's queue ...
+    doctor_queue = client.get("/flags", headers=DOCTOR).json()  # ... and the demo doctor's: each sees only its own
+    pending = {(f["code"], tuple(sorted(i["brand"] for i in f["items"]))) for f in queue["flags"] + doctor_queue["flags"]}
     assert ("DUPLICATE_GENERIC", ("Amdocal", "Camlodin")) in pending
     assert ("INTERACTION", ("Rivotril", "Tryptin")) in pending and ("EXPIRED", ("Tryptin",)) in pending
     assert queue["counts"]["red"] >= 1 and queue["counts"]["amber"] >= 1
@@ -198,7 +200,7 @@ def test_prescription_photos_get_no_thumbnail(monkeypatch):
     async def fake_extract(photo, providers, router, deps):
         return extracted[photo], "fake", "fake-model", False
 
-    monkeypatch.setattr(agent, "configured_providers", lambda task, client=None: ["fake"])
+    monkeypatch.setattr(agent, "configured_providers", lambda task, client=None: [agent.Provider("nvidia", "u", "k", "m")])
     monkeypatch.setattr(agent, "_extract_one", fake_extract)
     out = asyncio.run(agent.read_shelf([b"strip", b"rx"], router=object()))
     thumbs = {s.item.brand: s.thumbnail for s in out.items}

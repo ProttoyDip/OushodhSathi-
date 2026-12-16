@@ -91,6 +91,9 @@ const chipSet = (code?: StepCode) => Object.entries(CHIPS).find(([, codes]) => c
 /** Sathi: a floating button that opens the helper. Only on a household's pages. */
 export function Sathi() {
   const { id } = useParams<{ id?: string }>();
+  const pathname = usePathname();
+  // a family helper: not on the clinicians' and the team's screens, where it would cover their controls
+  if (/^\/(review|admin)(\/|$)/.test(pathname)) return null;
   // On every page: inside a household it knows the family's step; elsewhere (landing, docs) it answers
   // from the app guide only, and anything needing a household leads to /start.
   const pid = id && Number.isFinite(Number(id)) ? Number(id) : null;
@@ -107,6 +110,11 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<StepCode>();
   const fabRef = useRef<HTMLButtonElement>(null);
+  // pads the page bottom (globals.css body[data-sathi]) so the button never covers the last card
+  useEffect(() => {
+    document.body.dataset.sathi = "";
+    return () => { delete document.body.dataset.sathi; };
+  }, []);
   const fab = useDraggable();
   // where Sathi's eyes look comes from what the chat is doing (lib/sathiGaze.ts)
   const [typing, setTyping] = useState(false);
@@ -143,6 +151,13 @@ function SathiHelper({ pid }: { pid: number | null }) {
     cycle(greetedOnce.current ? GREET_EVERY_MS : GREET_FIRST_MS);
     return () => timers.forEach(clearTimeout);
   }, [open]);
+  // the greeting never sits over what the user is reading: scrolling puts it away
+  useEffect(() => {
+    if (!greet) return;
+    const hide = () => setGreet(false);
+    window.addEventListener("scroll", hide, { passive: true, once: true });
+    return () => window.removeEventListener("scroll", hide);
+  }, [greet]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);

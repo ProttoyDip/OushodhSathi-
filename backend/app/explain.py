@@ -10,6 +10,9 @@ import logging
 import re
 
 from . import prompts
+from .llm.redact import _PHONE, redact_phones  # noqa: F401 - re-exported: the old import path keeps working
+from .llm.chain import GuardFailure
+from .llm.redact import redact as _redact  # noqa: F401 - re-exported
 from .llm_router import NoProviderAvailable, Router
 from .models import MedicineItem, StoredFlag
 from .tables import load_generics_bn
@@ -17,6 +20,10 @@ from .tables import load_generics_bn
 log = logging.getLogger("oushodh.explain")
 
 SAFETY_SENTENCE = "ডাক্তারের সাথে কথা না বলে কোনো ওষুধ বন্ধ বা পরিবর্তন করবেন না।"
+# Only in EXPLAIN_CHAIN's last resort (no model answered), naming whoever reviewed the finding:
+# "the pharmacist / the doctor will explain this". A doctor's finding is never sent on to the pharmacist.
+PHARMACIST_EXPLAINS = "ফার্মাসিস্ট আপনাকে বিষয়টি বুঝিয়ে বলবেন।"
+DOCTOR_EXPLAINS = "ডাক্তার আপনাকে বিষয়টি বুঝিয়ে বলবেন।"
 
 # digits (Latin or Bangla) followed by a dose unit/count, or stop/skip instructions
 _DOSE = re.compile(r"[0-9০-৯]+(?:[.,][0-9০-৯]+)?\s*(?:mg|ml|mcg|মিগ্রা|মিলিগ্রাম|মিলি|টি|টা|বার)", re.I)
@@ -126,11 +133,11 @@ def template(flag: StoredFlag, items: list[MedicineItem]) -> str:
     return with_safety_sentence(" ".join(text.split()))
 
 
-def _redact(text: str, names: list[str]) -> str:
-    for n in names:
-        if n:
-            text = text.replace(n, "রোগী")
-    return text
+def last_resort(flag: StoredFlag, items: list[MedicineItem]) -> str:
+    """EXPLAIN_CHAIN's final step: the fixed template, plus who will explain it."""
+    explains = DOCTOR_EXPLAINS if flag.routed_to == "doctor" else PHARMACIST_EXPLAINS
+    body = template(flag, items).replace(SAFETY_SENTENCE, "").strip()
+    return with_safety_sentence(f"{body} {explains}")
 
 
 def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
@@ -142,27 +149,30 @@ def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
     """
     if flag.status != "confirmed":
         raise ValueError("explanations are only written for confirmed flags")
-    fallback = template(flag, items)
     if router is None:
-        return fallback, "template"
+        return template(flag, items), "template"
     finding = "\n".join([
         f"Finding: {flag.code} ({flag.severity})",
         "Medicines: " + "; ".join(f"{it.brand} = {it.generic or 'unknown'}" for it in items),
         f"Evidence: {flag.evidence}",
         f"Reviewed by: {flag.routed_to}",
-        f"Note from the reviewer: {_redact(note or '', redact or []) or '(none)'}",
+        f"Note from the reviewer: {note or '(none)'}",  # names and phones: removed once in Router.chat
     ])
     messages = [
         {"role": "system", "content": prompts.load("explain_bn")},
         {"role": "user", "content": finding},
     ]
+
+    def check(raw: str) -> str:
+        text = raw.strip().strip('"')
+        if not text or not is_safe(text) or not is_good_bangla(text):
+            raise GuardFailure("explanation post-check")
+        return with_safety_sentence(text)
+
     try:
-        result = router.chat("explain_bn", messages, temperature=0.2)
-    except NoProviderAvailable as e:
-        log.info("explanation via template (%s)", e)
-        return fallback, "template"
-    text = result.text.strip().strip('"')
-    if not text or not is_safe(text) or not is_good_bangla(text):
-        log.warning("explanation from %s rejected by post-check; using template", result.provider)
-        return fallback, "template"
-    return with_safety_sentence(text), f"llm:{result.provider}/{result.model}"
+        result = router.chat("explain_bn", messages, temperature=0.2, validate=check, redact=redact or [])
+        text = result.value if isinstance(result.value, str) else check(result.text)
+    except (NoProviderAvailable, ValueError) as e:  # the chain's final step: fixed text naming the reviewer
+        log.info("explanation via template (%s)", type(e).__name__)
+        return last_resort(flag, items), "template"
+    return text, f"llm:{result.provider}/{result.model}"

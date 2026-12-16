@@ -1,9 +1,9 @@
+from tests.conftest import owner_of
 """Pilot hardening: personal reviewer logins, family data rights, consent, email, private photos."""
 import pytest
 
 from app import llm_router, notify
-
-ADMIN = {"X-Admin-Token": "test-admin"}
+from tests.conftest import active_reviewer, admin_login
 DEMO_TOKEN = {"X-Reviewer-Token": "test-token"}
 
 
@@ -20,10 +20,12 @@ def with_duplicate(client, pid, h):
     return client.get(f"/patients/{pid}/flags?view=reviewer", headers=DEMO_TOKEN).json()
 
 
-def new_reviewer(client, name="Pharm. Rahman", role="pharmacist"):
-    r = client.post("/admin/reviewers", headers=ADMIN, json={"name": name, "role": role, "reg_no": "P-1234"})
-    assert r.status_code == 201, r.text
-    return r.json()
+def new_reviewer(client, name="Pharm. Rahman", role="pharmacist", admin=None):
+    """An active reviewer account (Step 2): the headers to act as them, plus their id."""
+    admin = admin or admin_login(client)
+    email = f"{role}.{len(name)}@example.org"
+    h = active_reviewer(client, admin, {"name": name, "email": email, "role": role, "reg_no": "P-1234"})
+    return {"headers": h, "id": client.get("/reviewer/me", headers=h).json()["id"], "admin": admin}
 
 
 # ---- consent and input limits ----------------------------------------------------------
@@ -51,28 +53,9 @@ def test_email_opt_in_needs_an_email(client):
 
 # ---- personal reviewer logins ----------------------------------------------------------
 
-def test_admin_routes_need_the_admin_token(client):
-    assert client.get("/admin/reviewers").status_code == 401
-    assert client.get("/admin/reviewers", headers={"X-Admin-Token": "wrong"}).status_code == 401
-    assert client.get("/admin/reviewers", headers=DEMO_TOKEN).status_code == 401
-
-
-def test_admin_routes_are_off_without_an_admin_token(client, monkeypatch):
-    monkeypatch.setenv("ADMIN_TOKEN", "")
-    assert client.get("/admin/reviewers", headers=ADMIN).status_code == 503
-
-
-def test_only_the_token_hash_is_stored(client, store):
-    rev = new_reviewer(client)
-    assert rev["token"] and rev["invite_url"].endswith(rev["token"])
-    rows = store._all("SELECT * FROM reviewers")
-    assert rev["token"] not in str(rows)
-    assert "token" not in str(client.get("/admin/reviewers", headers=ADMIN).json())
-
-
 def test_a_review_records_the_signed_in_person_not_a_typed_name(client):
-    rev = new_reviewer(client)
-    me = {"X-Reviewer-Token": rev["token"]}
+    rev = new_reviewer(client, role="doctor")  # a duplicate is a doctor's finding (Stage C: no cross-reviewing)
+    me = rev["headers"]
     assert client.get("/reviewer/me", headers=me).json()["name"] == "Pharm. Rahman"
     pid, h = household(client)
     flag = with_duplicate(client, pid, h)[0]
@@ -84,21 +67,10 @@ def test_a_review_records_the_signed_in_person_not_a_typed_name(client):
     assert trail[0]["reviewer"] == "Pharm. Rahman" and trail[0]["reviewer_id"] == rev["id"]
 
 
-def test_a_revoked_reviewer_is_locked_out_and_can_be_reissued(client):
-    rev = new_reviewer(client)
-    me = {"X-Reviewer-Token": rev["token"]}
-    assert client.get("/flags", headers=me).status_code == 200
-    assert client.post(f"/admin/reviewers/{rev['id']}/revoke", headers=ADMIN).json()["revoked_at"]
-    assert client.get("/flags", headers=me).status_code == 401
-    again = client.post(f"/admin/reviewers/{rev['id']}/reissue", headers=ADMIN).json()
-    assert client.get("/flags", headers={"X-Reviewer-Token": again["token"]}).status_code == 200
-    assert client.get("/flags", headers=me).status_code == 401  # the old link stays dead
-
-
 def test_a_reviewer_login_opens_households(client):
     rev = new_reviewer(client)
     pid, _ = household(client)
-    assert client.get(f"/patients/{pid}", headers={"X-Reviewer-Token": rev["token"]}).status_code == 200
+    assert client.get(f"/patients/{pid}", headers=rev["headers"]).status_code == 200
 
 
 def test_the_shared_demo_token_only_works_on_the_demo_server(client, monkeypatch):
@@ -121,7 +93,7 @@ def test_rotating_the_family_link_kills_the_old_one(client):
 
 def test_admin_can_reissue_a_lost_family_link(client):
     pid, h = household(client)
-    r = client.post(f"/admin/patients/{pid}/family-key", headers=ADMIN).json()
+    r = client.post(f"/admin/patients/{pid}/family-key", headers=admin_login(client)).json()
     assert r["family_url"].endswith(r["family_key"])
     assert client.get(f"/patients/{pid}", headers=h).status_code == 404
     assert client.get(f"/patients/{pid}", headers={"X-Family-Key": r["family_key"]}).status_code == 200
@@ -133,7 +105,7 @@ def test_export_has_confirmed_findings_only(client):
         client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": b, "prescriber": b}, headers=h)
     client.post(f"/patients/{pid}/check", headers=h)
     flags = client.get(f"/patients/{pid}/flags?view=reviewer", headers=DEMO_TOKEN).json()
-    client.post(f"/flags/{flags[0]['id']}/review", headers=DEMO_TOKEN, json={"status": "confirmed", "note": "ok"})
+    client.post(f"/flags/{flags[0]['id']}/review", headers=owner_of(client, flags[0]['id']), json={"status": "confirmed", "note": "ok"})
     data = client.get(f"/patients/{pid}/export", headers=h).json()
     assert len(data["confirmed_findings"]) == 1 and len(data["medicines"]) == 4
     assert "pending_review" not in str(data["confirmed_findings"])
@@ -176,27 +148,28 @@ def test_results_email_is_sent_once_after_the_last_decision_and_never_carries_no
     assert flags
     for f in flags:
         assert not outbox  # nothing while findings are still pending
-        client.post(f"/flags/{f['id']}/review", headers=DEMO_TOKEN,
+        client.post(f"/flags/{f['id']}/review", headers=owner_of(client, f['id']),
                     json={"status": "confirmed", "note": "SECRET-NOTE stop one of them"})
     assert len(outbox) == 1
     mail = outbox[0]
     assert mail.to == "nusrat@example.com" and "Napa" in mail.text
     assert "SECRET-NOTE" not in mail.text and h["X-Family-Key"] not in mail.text
     # undo + decide again with the same timestamp batch does not double-send
-    client.post(f"/flags/{flags[0]['id']}/review", headers=DEMO_TOKEN, json={"status": "confirmed", "note": "x"})
+    client.post(f"/flags/{flags[0]['id']}/review", headers=owner_of(client, flags[0]['id']), json={"status": "confirmed", "note": "x"})
     assert len(outbox) <= 2
 
 
 def test_no_email_without_opt_in(client, outbox):
     pid, h = household(client, family_email="nusrat@example.com", email_opt_in=False)
     for f in with_duplicate(client, pid, h):
-        client.post(f"/flags/{f['id']}/review", headers=DEMO_TOKEN, json={"status": "confirmed", "note": "ok"})
+        client.post(f"/flags/{f['id']}/review", headers=owner_of(client, f['id']), json={"status": "confirmed", "note": "ok"})
     assert outbox == []
 
 
 def test_weekly_email_is_once_per_week(client, outbox):
     household(client, family_email="a@example.com", email_opt_in=True)
     household(client, family_email="b@example.com", email_opt_in=False)
+    ADMIN = admin_login(client)
     first = client.post("/admin/notify/weekly", headers=ADMIN).json()
     second = client.post("/admin/notify/weekly", headers=ADMIN).json()
     assert first["sent"] == 1 and second["sent"] == 0
@@ -232,7 +205,7 @@ def test_openrouter_requests_deny_data_collection(store, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
     monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "some/model")
     router = llm_router.Router(store=store, client=httpx.Client(transport=httpx.MockTransport(handler)))
-    router.chat("text", [{"role": "user", "content": "hi"}])
+    router.chat("text", [{"role": "user", "content": "hi"}], patient=False)
     assert seen["provider"] == {"data_collection": "deny"}
 
 

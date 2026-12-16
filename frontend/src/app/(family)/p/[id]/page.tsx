@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { ClaimHousehold } from "@/components/account/ClaimHousehold";
 import { buttonStyles, FamilyHeader, familyWidth } from "@/components/Chrome";
 import { FamilyActivity } from "@/components/FamilyActivity";
 import { JudgeBar } from "@/components/JudgeBar";
@@ -45,6 +46,7 @@ export default function FamilyHome() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-10">
             <div {...reveal(0)} className="grid gap-6 lg:col-start-1 lg:row-start-1">
             <NextStepCard pid={pid} />
+            {!p.is_demo && <ClaimHousehold pid={pid} />}
             <div>
             {/* the patient, written like the head of a prescription */}
             <section aria-labelledby="patient-name" className="rounded-card border border-rule bg-paper-raised px-5 pb-4 pt-5 shadow-soft">

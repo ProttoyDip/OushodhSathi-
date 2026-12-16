@@ -1,7 +1,7 @@
 """Admin and reviewer accounts (Prompt 22, Step 2 = Prompt 20, Stage C).
 
 Admins and reviewers are users (Stage B tables) with the role admin, reviewer_pharmacist or reviewer_doctor.
-ADMIN_TOKEN only bootstraps the first admin, once, through /admin/setup; after that it opens nothing.
+ADMIN_SETUP_TOKEN only bootstraps the first admin, once, through /admin/setup; after that the route is 404.
 A reviewer is invited by email (7 days, single use; the link sets their password), checked by an admin
 (BMDC for a doctor, Pharmacy Council certificate for a pharmacist), and only then signs in.
 Status: invited -> verified -> active -> revoked. Every admin action is written to audit_log.
@@ -28,13 +28,38 @@ def actions(store) -> list[str]:
     return [r["action"] for r in store._all("SELECT action FROM audit_log ORDER BY id")]
 
 
-# ---- the first admin, bootstrapped once by ADMIN_TOKEN ---------------------------------------------------
+# ---- the first admin, bootstrapped once by ADMIN_SETUP_TOKEN ---------------------------------------------
 
-def test_setup_needs_the_admin_token(client, monkeypatch):
+def test_setup_needs_the_setup_token(client, monkeypatch):
     assert client.post("/admin/setup", json=SETUP).status_code == 401
     assert client.post("/admin/setup", json=SETUP, headers={"X-Admin-Token": "wrong"}).status_code == 401
-    monkeypatch.setenv("ADMIN_TOKEN", "")
-    assert client.post("/admin/setup", json=SETUP, headers=TOKEN).status_code == 503
+
+
+def test_setup_is_not_found_when_the_setup_token_is_unset(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_SETUP_TOKEN", "")
+    assert client.post("/admin/setup", json=SETUP, headers=TOKEN).status_code == 404
+    monkeypatch.setenv("ADMIN_TOKEN", "test-admin")  # the old name opens nothing
+    assert client.post("/admin/setup", json=SETUP, headers=TOKEN).status_code == 404
+
+
+def test_setup_is_not_found_once_any_admin_exists(client, store):
+    store._insert("INSERT INTO users (email, password_hash, name, locale, role, created_at) "
+                  "VALUES ('x@example.org', 'h', 'X', 'bn', 'admin', '2026-12-16T00:00:00+00:00')")
+    assert client.post("/admin/setup", json=SETUP, headers=TOKEN).status_code == 404
+    assert client.post("/admin/setup", json=SETUP).status_code == 404  # no hint whether a token would work
+
+
+def test_setup_compares_the_token_in_constant_time():
+    import inspect
+    from app import admin
+    src = inspect.getsource(admin)
+    assert "compare_digest" in src and 'os.getenv("ADMIN_SETUP_TOKEN"' in src and '"ADMIN_TOKEN"' not in src
+
+
+def test_setup_is_rate_limited(client, monkeypatch):
+    codes = [client.post("/admin/setup", json=SETUP, headers={"X-Admin-Token": "wrong"}).status_code
+             for _ in range(7)]
+    assert codes[:5] == [401] * 5 and codes[5:] == [429, 429]
 
 
 def test_setup_makes_one_admin_then_turns_itself_off(client, store):
@@ -43,7 +68,7 @@ def test_setup_makes_one_admin_then_turns_itself_off(client, store):
     assert r.json()["user"]["role"] == "admin"
     assert store._all("SELECT role FROM users WHERE email = ?", (SETUP["email"],))[0]["role"] == "admin"
     again = client.post("/admin/setup", json={**SETUP, "email": "second@example.org"}, headers=TOKEN)
-    assert again.status_code == 410
+    assert again.status_code == 404
     assert store._all("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")[0]["n"] == 1
     assert actions(store) == ["admin.setup"]
 

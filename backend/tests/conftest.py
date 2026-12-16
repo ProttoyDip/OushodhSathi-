@@ -29,7 +29,8 @@ def _isolated_env(monkeypatch):
     monkeypatch.setattr(llm_router, "_auto_models", {"vision": [], "text": []})
     monkeypatch.setattr(llm_router, "_preferred", {})
     monkeypatch.setenv("REVIEWER_TOKEN", "test-token")
-    monkeypatch.setenv("ADMIN_TOKEN", "test-admin")
+    monkeypatch.setenv("ADMIN_SETUP_TOKEN", "test-admin")
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
     monkeypatch.setenv("DEMO_MODE", "true")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from app import ratelimit

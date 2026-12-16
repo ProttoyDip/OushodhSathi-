@@ -1,7 +1,8 @@
 """The admin (Prompt 22, Step 2 = Prompt 20, Stage C).
 
-An admin is a signed-in user with role admin. ADMIN_TOKEN does one thing: /admin/setup makes the first admin,
-once; after that the route answers 410 and the token opens nothing. The admin invites pharmacists and doctors
+An admin is a signed-in user with role admin. ADMIN_SETUP_TOKEN does one thing: /admin/setup makes the first
+admin, once (5 tries an hour per IP). The route is 404 while the token is unset and as soon as any admin exists,
+so it cannot be probed; the token is compared in constant time and opens nothing else. The admin invites pharmacists and doctors
 by email, checks each one by hand (a doctor's BMDC number on https://verify.bmdc.org.bd, a pharmacist's
 Pharmacy Council A-grade certificate; no scraping), revokes and re-invites them, and reads the audit log.
 Every admin action is written to audit_log. Permissions are checked here, never only in the UI.
@@ -16,7 +17,7 @@ from typing import Callable, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
 
-from . import accounts, notify
+from . import accounts, notify, ratelimit
 from .models import EMAIL_PATTERN, ReviewerInvite
 from .store import Store
 
@@ -62,16 +63,15 @@ def make_router(get_store: Callable[[], Store], require_admin: Callable, limit_a
             out |= {"token": token, "invite_url": invite_url(token)}
         return out
 
-    @r.post("/admin/setup", status_code=201, dependencies=[Depends(limit_auth)])
+    @r.post("/admin/setup", status_code=201, dependencies=[Depends(limit_auth), Depends(ratelimit.limit_setup)])
     def setup(body: SetupIn, response: Response, x_admin_token: str | None = Header(default=None),
               store: Store = Depends(get_store)) -> dict:
-        expected = os.getenv("ADMIN_TOKEN", "").strip()
-        if not expected:
-            raise HTTPException(503, "ADMIN_TOKEN is not configured on the server")
+        expected = os.getenv("ADMIN_SETUP_TOKEN", "").strip()
+        if not expected or store._all("SELECT id FROM users WHERE role = 'admin'") or \
+                store._all("SELECT id FROM audit_log WHERE action = 'admin.setup'"):
+            raise HTTPException(404, "Not Found")
         if not (x_admin_token and hmac.compare_digest(x_admin_token.encode(), expected.encode())):
-            raise HTTPException(401, "Admin token required")
-        if store._all("SELECT id FROM audit_log WHERE action = 'admin.setup'"):
-            raise HTTPException(410, "Setup is done. Sign in as the admin.")
+            raise HTTPException(401, "Setup token required")
         email = body.email.strip().lower()
         if store._all("SELECT id FROM users WHERE email = ?", (email,)):
             raise HTTPException(409, "An account with this email already exists")

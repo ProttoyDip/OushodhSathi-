@@ -193,7 +193,7 @@ def _rid(rev: ReviewerAccount) -> int | None:
 
 
 def require_admin(request: Request, store: Store = Depends(get_store)) -> dict:
-    """A signed-in user with role admin (Prompt 22, Step 2). ADMIN_TOKEN opens nothing here: it only makes the
+    """A signed-in user with role admin (Prompt 22, Step 2). ADMIN_SETUP_TOKEN opens nothing here: it only makes the
     first admin, once, through /admin/setup."""
     user = accounts.session_user(store, request.cookies.get(accounts.COOKIE))
     if user is None:

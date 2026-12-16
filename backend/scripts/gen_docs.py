@@ -91,7 +91,7 @@ def api_md() -> str:
         "- **reviewer**: the session cookie of an active pharmacist or doctor account (the shared demo token in "
         "`X-Reviewer-Token` and the two demo accounts work only when `DEMO_MODE=true`).",
         "- **admin**: the session cookie of the admin account.",
-        "- **admin token (once)**: `ADMIN_TOKEN` in `X-Admin-Token`, only to make the first admin; then it answers 410.",
+        "- **setup token (once)**: `ADMIN_SETUP_TOKEN` in `X-Admin-Token`, only to make the first admin; 404 when unset or once an admin exists.",
         "",
         "Webhook routes check the provider's signature themselves.",
         "",
@@ -110,7 +110,7 @@ def api_md() -> str:
 
 CONFIG_GROUPS = [
     ("AI providers", ("NVIDIA_", "OPENROUTER_", "NARAROUTER_", "EXPLAB_", "AGENTROUTER_", "OLLAMA_", "PERPLEXITY_", "TAVILY_")),
-    ("Access, modes and photo privacy", ("REVIEWER_TOKEN", "DEMO_MODE", "ADMIN_TOKEN", "PRIVATE_VISION", "VISION_PROVIDERS")),
+    ("Access, modes and photo privacy", ("REVIEWER_TOKEN", "DEMO_MODE", "ADMIN_SETUP_TOKEN", "PRIVATE_VISION", "VISION_PROVIDERS")),
     ("Photo reading", ("OCR_CHECK_DISABLED",)),
     ("Notifications", ("RESEND_", "NOTIFY_FROM", "GMAIL_", "EMAIL_", "SMTP_", "PUBLIC_APP_URL", "N8N_")),
     ("Daily check-in call", ("CALL_PROVIDER", "PUBLIC_API_URL", "PHONE_ENCRYPTION_KEY", "AZURE_SPEECH_")),

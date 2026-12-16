@@ -11,7 +11,7 @@ The interactive version with request and response schemas runs at `/docs` on the
 - **family link**: the household's private key in the `X-Family-Key` header (the invented demo household needs none). A wrong key answers "not found", so household ids cannot be probed.
 - **reviewer**: the session cookie of an active pharmacist or doctor account (the shared demo token in `X-Reviewer-Token` and the two demo accounts work only when `DEMO_MODE=true`).
 - **admin**: the session cookie of the admin account.
-- **admin token (once)**: `ADMIN_TOKEN` in `X-Admin-Token`, only to make the first admin; then it answers 410.
+- **setup token (once)**: `ADMIN_SETUP_TOKEN` in `X-Admin-Token`, only to make the first admin; 404 when unset or once an admin exists.
 
 Webhook routes check the provider's signature themselves.
 

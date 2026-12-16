@@ -43,7 +43,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | --- | --- | --- |
 | `REVIEWER_TOKEN` (secret) | unset | shared DEMO reviewer token; works only when DEMO_MODE=true |
 | `DEMO_MODE` | `true` | false on the pilot server: reviewer accounts only, no demo logins or reset |
-| `ADMIN_TOKEN` (secret) | unset | makes the first admin account once (/admin/setup), then opens nothing |
+| `ADMIN_SETUP_TOKEN` (secret) | unset | makes the first admin account once (/admin/setup); 404 when unset or once an admin exists |
 | `PRIVATE_VISION` | unset | blank = on when DEMO_MODE=false: photos only go to VISION_PROVIDERS |
 | `VISION_PROVIDERS` | `nvidia,ollama` | providers allowed to see photos when PRIVATE_VISION is on |
 

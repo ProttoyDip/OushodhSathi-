@@ -169,7 +169,7 @@ Set these on Render. Names only here; values go in Render's environment, never i
 
 | What | Settings | Off when unset? |
 | --- | --- | --- |
-| First admin | `ADMIN_TOKEN`, then open `/admin/setup` once and create the admin account | setup is refused without it |
+| First admin | `ADMIN_SETUP_TOKEN` (a long random value), then open `/admin/setup` once and create the admin account. The token is compared in constant time; the route allows 5 tries an hour per IP and answers 404 while the token is unset and for good once an admin exists. Remove the value afterwards if you like; it opens nothing else. The old `ADMIN_TOKEN` is no longer read | yes: `/admin/setup` is 404 |
 | Email | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` (or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`), `EMAIL_DAILY_CAP` | yes: emails wait in the queue |
 | Push reminders | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (make them with `backend/scripts/make_vapid_keys.py`) | yes |
 | Missed doses | `WHATSAPP_MISSED_TEMPLATE` (Meta must approve the utility template `oushodh_missed_dose` first), `TELEGRAM_BOT_TOKEN` | yes: the in-app feed and push still work |

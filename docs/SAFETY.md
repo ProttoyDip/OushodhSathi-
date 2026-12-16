@@ -70,7 +70,7 @@ Details in [`CHECKINS.md`](CHECKINS.md).
   which AI model everyone uses.
 - **Pilot mode** (`DEMO_MODE=false`): photos go only to providers that do not keep them, and the shared demo
   reviewer token and the two demo reviewer accounts stop working. Only an active reviewer account (checked by the
-  admin) signs in; `ADMIN_TOKEN` only makes the first admin, once.
+  admin) signs in; `ADMIN_SETUP_TOKEN` only makes the first admin, once.
 
 ## Medical position
 

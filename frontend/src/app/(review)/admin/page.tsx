@@ -16,7 +16,7 @@ const button = "press inline-flex h-11 items-center justify-center gap-2 rounded
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** The admin (Prompt 22, Step 2): a signed-in account with role admin. Every action here is written to the
- * audit log on the server; permissions are checked there, never only on this page. ADMIN_TOKEN is typed
+ * audit log on the server; permissions are checked there, never only on this page. ADMIN_SETUP_TOKEN is typed
  * only once on a new server, to make the first admin. */
 export default function AdminPage() {
   const t = useTranslations("admin");
@@ -71,7 +71,7 @@ function SignIn() {
     } catch (err) {
       const s = err instanceof ApiError ? err.status : 0;
       setError(s === 401 ? (setup ? t("badToken") : t("wrongPassword")) : s === 410 ? t("setupDone")
-        : s === 503 ? t("notConfigured") : s === 409 ? t("emailTaken") : t("offline"));
+        : s === 404 ? t("notConfigured") : s === 409 ? t("emailTaken") : t("offline"));
       setBusy(false);
     }
   }

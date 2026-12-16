@@ -45,3 +45,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Vercel config (schema, then vercel build in a temp worktree with dummy env)
+        run: npm run check:vercel

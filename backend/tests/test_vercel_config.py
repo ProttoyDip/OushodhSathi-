@@ -16,7 +16,9 @@ def test_one_vercel_config_file_and_it_reads_both_settings_from_the_deployment()
     assert re.search(r"routes\.rewrite\(\s*[\"']/api/", src)
     assert "deploymentEnv(\"API_ORIGIN\")" in src or "deploymentEnv('API_ORIGIN')" in src
     assert re.search(r"[\"']x-origin-secret[\"']\s*:\s*deploymentEnv\([\"']ORIGIN_SECRET[\"']\)", src)
-    assert "x-vercel-enable-rewrite-caching" in src  # never cache API answers
+    # Vercel rejects `headers` on a transform route (preview, Dec 2026); API answers stay uncached through the
+    # API's own Cache-Control: private, no-store, which Vercel follows by default (test_proxy.py)
+    assert "x-vercel-enable-rewrite-caching" not in src and "respectOriginCacheControl" not in src
 
 
 def _load_next_config(env: dict) -> subprocess.CompletedProcess:
@@ -45,4 +47,5 @@ def test_the_compiled_config_uses_routes_only_because_vercel_refuses_transforms_
     (api,) = [x for x in cfg["routes"] if "api" in x["src"]]
     assert api["dest"] == "$API_ORIGIN/$1" and api["env"] == ["API_ORIGIN"]
     assert api["transforms"][0]["target"]["key"] == "x-origin-secret" and api["transforms"][0]["args"] == "$ORIGIN_SECRET"
-    assert api["headers"]["x-vercel-enable-rewrite-caching"] == "0"
+    assert "headers" not in api  # "routes[0] should NOT have additional property headers"
+    assert api.get("respectOriginCacheControl", True) is True  # true (default) = follow the origin's no-store

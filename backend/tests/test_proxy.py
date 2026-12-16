@@ -29,6 +29,15 @@ def test_every_response_is_private_and_not_stored(client):
         assert r.headers["cache-control"] == "private, no-store", r.request.url
 
 
+def test_proxied_answers_stay_private_and_not_stored(client, gated):
+    """frontend/vercel.ts leaves Vercel following the origin's Cache-Control, so this header is what keeps
+    every answer through the site's /api/* out of Vercel's rewrite cache."""
+    created = client.post("/patients", json={"name": "A", "age": 70, "consent": True}, headers=VIA_SITE)
+    for r in (created, client.get(f"/patients/{created.json()['id']}", headers=VIA_SITE),
+              client.get("/patients/999999", headers=VIA_SITE), client.get("/health", headers=VIA_SITE)):
+        assert r.headers["cache-control"] == "private, no-store", (r.request.url, r.status_code)
+
+
 # ---- the origin secret -----------------------------------------------------------------------------
 
 def test_without_the_secret_the_api_is_not_found(client, gated):

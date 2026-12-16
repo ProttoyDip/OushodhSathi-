@@ -21,7 +21,8 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from . import guard, help_index, intent_classifier, prompts
-from .explain import is_good_bangla, is_safe, redact_phones
+from .explain import is_good_bangla, is_safe
+from .llm.redact import redact as _redact  # re-exported: sathi._redact keeps working
 from .llm_router import NoProviderAvailable, Router, parse_json
 from .next_step import NextStep
 
@@ -76,13 +77,6 @@ def not_in_guide_reply(lang: Lang, pid: int) -> SathiReply:
     return SathiReply(kind="not_in_guide", text=_t(lang, guard.NOT_IN_GUIDE_BN, guard.NOT_IN_GUIDE_EN),
                       actions=[Action(label=_t(lang, "ফার্মাসিস্টকে জিজ্ঞেস করুন", "Ask the pharmacist"),
                                       route=f"/p/{pid}/questions")])
-
-
-def _redact(text: str, names: list[str]) -> str:
-    for n in names:
-        if n and len(n) >= 2:
-            text = re.sub(re.escape(n), "রোগী", text, flags=re.IGNORECASE)
-    return redact_phones(text)
 
 
 def _guide_answer(hit: help_index.Hit, lang: Lang, pid: int) -> SathiReply:

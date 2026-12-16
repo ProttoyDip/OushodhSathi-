@@ -10,6 +10,8 @@ import logging
 import re
 
 from . import prompts
+from .llm.redact import _PHONE, redact_phones  # noqa: F401 - re-exported: the old import path keeps working
+from .llm.redact import redact as _redact
 from .llm_router import NoProviderAvailable, Router
 from .models import MedicineItem, StoredFlag
 from .tables import load_generics_bn
@@ -124,23 +126,6 @@ def template(flag: StoredFlag, items: list[MedicineItem]) -> str:
     else:
         text = f"{reviewer} একটি বিষয় দেখেছেন।"
     return with_safety_sentence(" ".join(text.split()))
-
-
-# Bangladeshi mobiles (01X-XXXXXXXX, +880 1X..., Bangla or Latin digits, dashes or spaces), then any long digit run
-_PHONE = re.compile(r"(?:(?:\+?(?:880|৮৮০))[-\s]?|[0০])[1১][3-9৩-৯](?:[-\s]?[0-9০-৯]){8}"
-                    r"|\+?[0-9০-৯](?:[-\s]?[0-9০-৯]){9,}")
-
-
-def redact_phones(text: str) -> str:
-    """No phone number ever goes to a model (AGENTS.md: never names, phone numbers or addresses)."""
-    return _PHONE.sub("[ফোন]", text)
-
-
-def _redact(text: str, names: list[str]) -> str:
-    for n in names:
-        if n:
-            text = text.replace(n, "রোগী")
-    return redact_phones(text)
 
 
 def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,

@@ -188,8 +188,8 @@ def test_private_vision_drops_openrouter_on_a_real_server(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "false")
     assert [p.name for p in llm_router.configured_providers("vision")] == ["nvidia"]
     assert "openrouter" in [p.name for p in llm_router.configured_providers("text")]  # text is unaffected
-    monkeypatch.setenv("PRIVATE_VISION", "0")
-    assert "openrouter" in [p.name for p in llm_router.configured_providers("vision")]
+    monkeypatch.setenv("PRIVATE_VISION", "0")  # the allow-list off still never opens photos to a may_log provider
+    assert [p.name for p in llm_router.configured_providers("vision")] == ["nvidia"]
 
 
 def test_openrouter_requests_deny_data_collection(store, monkeypatch):

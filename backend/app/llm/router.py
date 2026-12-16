@@ -282,6 +282,8 @@ def configured_providers(task: Task, client: httpx.Client | None = None) -> list
             out.append(ollama)
     if allowed is not None:
         out = [p for p in out if p.name in allowed]
+    if task == "vision":  # a photo never goes to a provider that may keep it, in any mode (demo included)
+        out = [p for p in out if privacy(p.name) != "may_log"]
     # the user's chosen model goes first; the rest of the chain stays as the fallback
     if (pref := _preferred.get(kind)) and task not in LOCAL_FIRST:
         chosen = [p for p in out if (p.name, p.model) == pref]
@@ -293,6 +295,8 @@ def provider_names(task: Task) -> list[str]:
     """For /health: names only, never keys. Does not trigger model auto-pick."""
     names = _provider_names(task)
     allowed = vision_allowed() if task == "vision" else None
+    if task == "vision":
+        names = [n for n in names if privacy(n) != "may_log"]
     return names if allowed is None else [n for n in names if n in allowed]
 
 

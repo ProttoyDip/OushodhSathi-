@@ -56,6 +56,9 @@ def configured() -> bool:
     private = os.getenv("PRIVATE_VISION", "").strip().lower() in ("1", "true", "yes")
     if private and allowed and "nvidia" not in allowed.split(","):
         return False  # a family's photo goes only to the providers they were promised
+    from .llm.router import privacy
+    if privacy("nvidia") == "may_log":
+        return False  # NVIDIA_PRIVACY=may_log: photos never go there
     return bool(os.getenv("NVIDIA_API_KEY", "").strip())
 
 

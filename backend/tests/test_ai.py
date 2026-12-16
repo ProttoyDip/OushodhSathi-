@@ -291,8 +291,9 @@ def test_malformed_llm_bangla_falls_back_to_template(two_providers):
 
 
 def test_text_only_router_stays_out_of_photo_reading(two_providers, monkeypatch):
+    monkeypatch.setenv("NARAROUTER_PRIVACY", "no_retention")  # so only "none" can keep it out of photos
     monkeypatch.setenv("NARAROUTER_VISION_MODEL", "none")
-    assert [p.name for p in llm_router.configured_providers("vision")] == ["openrouter"]
+    assert [p.name for p in llm_router.configured_providers("vision")] == []  # openrouter may log: never photos
     assert [p.name for p in llm_router.configured_providers("text")] == ["openrouter", "nararouter"]
     monkeypatch.setenv("NARAROUTER_VISION_MODEL", "seeing/model")
     vision = {p.name: p.model for p in llm_router.configured_providers("vision")}

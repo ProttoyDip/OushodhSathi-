@@ -80,7 +80,7 @@ Photos are never stored (see [`SAFETY.md`](SAFETY.md)).
 1. **Upload.** The family takes photos on `/p/{id}/scan`. The browser checks blur, glare, darkness and size first;
    nothing leaves the phone for that check.
 2. **Read.** `POST /patients/{id}/scan` sends the photos to the shelf agent ([`agent.py`](../backend/app/agent.py)),
-   which asks the model chain ([`llm_router.py`](../backend/app/llm_router.py)) for typed JSON: brand, strength,
+   which asks the model chain ([`llm/router.py`](../backend/app/llm/router.py), [fallback chain](LLM_FALLBACK.md)) for typed JSON: brand, strength,
    expiry, confidence. The OCR second reader compares strength and expiry. Photos are then discarded.
 3. **Match.** Each brand goes through [`brands.py`](../backend/app/brands.py): an exact match on the curated seed
    or the 13,622-brand dataset, then a strict spelling match, then Bangla spellings. If nothing matches,
@@ -99,7 +99,7 @@ Photos are never stored (see [`SAFETY.md`](SAFETY.md)).
 backend/app/
   main.py              every API endpoint (reference: API.md, generated)
   rules.py             the rules engine: the only place findings are made
-  agent.py             photo reading · ocr_check.py  the second reader · llm_router.py  the model chain
+  agent.py             photo reading · ocr_check.py  the second reader · llm/  the model fallback chain
   brands.py            brand → generic · brand_suggest.py  suggestions · generic_names.py  salt names
   tables.py            loads the reference tables in backend/data
   medgraph.py          the medicine knowledge graph · clinical.py  case summary, BP photos

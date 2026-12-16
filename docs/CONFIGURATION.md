@@ -36,6 +36,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `PERPLEXITY_API_KEY` (secret) | unset |  |
 | `PERPLEXITY_EFFORT` | `fast` | Perplexity Agent API tier ("fast" = the old Sonar) |
 | `TAVILY_API_KEY` (secret) | unset |  |
+| `NVIDIA_PRIVACY` | unset | blank = no_retention; may_log keeps patient content and photos away from NVIDIA |
 
 ## Access, modes and photo privacy
 
@@ -110,6 +111,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| `SATHI_CHAIN` | `nvidia,nararouter,explab,ollama` | Sathi's fallback chain in order (8 s; docs/LLM_FALLBACK.md) |
 | `SATHI_INTENT_MODEL` | `off` | escalate-only intent classifier; turn on only after eval/run_intent_eval.py passes (200+ human held-out examples) |
 | `EMBEDDINGS_DISABLED` | unset | 1 = never call the embeddings API (Sathi uses keyword search only) |
 | `HELP_INDEX_ON_START` | unset | 1 = build Sathi's vector index at start-up if it is empty (needs NVIDIA_API_KEY) |
@@ -136,6 +138,9 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
+| `EXPLAIN_CHAIN` | `nvidia,ollama` | explanations and clinical summaries; final = the fixed template |
+| `VISION_CHAIN` | `nvidia` | photos; never a may_log provider; final = needs confirmation |
+| `TEXT_CHAIN` | unset | intent check and brand research; blank = every configured provider |
 | `CALLS_DAILY_CAP` | `20` | calls a day across all households; one per household per slot, never 22:00-07:00 |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
 | `ORIGIN_SECRET` (secret) | unset | long random string; Vercel adds it to every /api request (frontend/vercel.ts). When set, requests without it get 404, except /ping, /ping/db, /health, /jobs/tick and the provider webhooks. Blank = no gate (local work). Same value in Vercel. |

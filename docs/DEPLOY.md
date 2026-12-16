@@ -177,6 +177,7 @@ Set these on Render. Names only here; values go in Render's environment, never i
 | Public pack check | `TURNSTILE_SECRET_KEY` on Render and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on Vercel, `PUBLIC_CHECK_DAILY_BUDGET` | Turnstile is skipped without keys; limits still apply |
 | Photo storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | yes: photos stay in the database, capped at 500 |
 | Due work | `TICK_SECRET` for the `/jobs/tick` cron | the tick is refused without it |
+| Model fallback chains | `SATHI_CHAIN=nvidia,nararouter,explab,ollama`, `EXPLAIN_CHAIN=nvidia,ollama`, `VISION_CHAIN=nvidia`, `TEXT_CHAIN` (blank = every configured provider), `NVIDIA_PRIVACY` (blank = no_retention; `may_log` keeps patient content and photos away from NVIDIA). Reorder the lists to change who answers first, no code change. Ollama is skipped on Render by itself. See [LLM_FALLBACK.md](LLM_FALLBACK.md) | the defaults above apply |
 
 The `/jobs/tick` cron (cron-job.org, `POST /jobs/tick` with header `X-Tick-Secret`) runs reminders, missed doses,
 check-in calls, WhatsApp check-ins, the weekly email and the email queue (`_due_tasks` in `backend/app/main.py`;

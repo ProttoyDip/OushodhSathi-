@@ -20,11 +20,12 @@ const isDev = process.env.NODE_ENV !== "production";
 const csp = [
   "default-src 'self'",
   // inline: the theme and reveal scripts that must run before paint; eval only for the dev server
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://va.vercel-scripts.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://va.vercel-scripts.com https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   `connect-src 'self' https://vitals.vercel-insights.com${isDev ? " ws:" : ""}`,  // the API is /api, same origin
+  "frame-src https://challenges.cloudflare.com",  // Turnstile on /check, only when its site key is set
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

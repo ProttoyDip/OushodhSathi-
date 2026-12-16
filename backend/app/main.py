@@ -52,7 +52,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts, admin, edge, jobs, library  # noqa: E402
+from . import accounts, admin, check, edge, jobs, library  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -2248,6 +2248,7 @@ async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) 
 app.include_router(accounts.make_router(get_store, limit_auth, limit_writes, demo_mode))
 app.include_router(admin.make_router(get_store, require_admin, limit_auth))
 app.include_router(library.make_router(get_store, _reviewer_from, limit_writes))
+app.include_router(check.make_router(get_store, require_admin))
 
 
 # ---- keep the free server awake and run due work on a schedule (Prompt 21; docs/KEEP_AWAKE.md) -----------

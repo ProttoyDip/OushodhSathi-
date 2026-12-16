@@ -52,6 +52,10 @@ The app never tells a patient to stop or change a medicine.
 5. Never send patient names or phone numbers to any LLM. Only medicine photos and
    medicine names.
 6. Full uploaded photos (strips, boxes and prescriptions, including any prescription header with the patient's name) are processed in memory and discarded after extraction; nothing is stored on the server. For visual strip verification only, a photo of strips or boxes gets a small downscaled thumbnail, returned once and kept only in the family's browser. A photo with a prescription in it gets no thumbnail.
+7. Never call a medicine or pack fake, counterfeit, genuine or authentic (or আসল / নকল / ভেজাল), in any language,
+   on any screen, message or API answer. The public check at `/check` says only how a pack compares with the
+   records the app holds, with each source and its date, and asks people to show a pharmacist; it is covered by
+   `tests/test_stage_g.py`.
 
 ## Sathi (সাথী), the in-app helper
 

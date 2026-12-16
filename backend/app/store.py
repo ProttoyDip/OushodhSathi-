@@ -23,7 +23,7 @@ from .models import (
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
 
 REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
-TABLES = ("push_subscription", "password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("recall_alert", "pack_report", "push_subscription", "password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -86,6 +86,14 @@ CREATE TABLE IF NOT EXISTS dose_events (
 CREATE TABLE IF NOT EXISTS kidney_tests (
   id {id}, patient_id {ref} NOT NULL REFERENCES patients(id), taken_on TEXT NOT NULL,
   creatinine_mg_dl {real} NOT NULL, entered_by TEXT, source TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recall_alert (
+  id {id}, brand TEXT NOT NULL, batch TEXT, maker TEXT, reason TEXT NOT NULL, source_url TEXT NOT NULL,
+  issued_on TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pack_report (
+  id {id}, brand TEXT NOT NULL, maker TEXT, batch TEXT, expiry TEXT, note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS notifications (
   id {id}, patient_id {ref} NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL, sent_at TEXT NOT NULL,
@@ -382,6 +390,31 @@ class Store:
             return n
 
         return self._run(go) <= limit
+
+    def rate_count(self, key: str, window: int, at: float | None = None) -> int:
+        """The current window's count for a key, without counting a hit."""
+        t = int(at if at is not None else datetime.now(timezone.utc).timestamp())
+        rows = self._all("SELECT count FROM rate_counter WHERE key = ? AND window_start = ?", (key, t - t % window))
+        return rows[0]["count"] if rows else 0
+
+    # ---- public pack check (Stage G): recall alerts from the admin, and reports with no sender --
+    def recall_add(self, brand: str, batch: str | None, maker: str | None, reason: str, source_url: str,
+                   issued_on: str, created_by: str) -> int:
+        return self._insert("INSERT INTO recall_alert (brand, batch, maker, reason, source_url, issued_on, created_by, "
+                            "created_at) VALUES (?,?,?,?,?,?,?,?)",
+                            (brand, batch, maker, reason, source_url, issued_on, created_by, now()))
+
+    def recalls(self, brand: str | None = None) -> list[dict]:
+        if brand is None:
+            return self._all("SELECT * FROM recall_alert ORDER BY issued_on DESC, id DESC")
+        return self._all("SELECT * FROM recall_alert WHERE LOWER(brand) = LOWER(?) ORDER BY issued_on DESC", (brand,))
+
+    def pack_report_add(self, brand: str, maker: str | None, batch: str | None, expiry: str | None, note: str) -> None:
+        self._insert("INSERT INTO pack_report (brand, maker, batch, expiry, note, created_at) VALUES (?,?,?,?,?,?)",
+                     (brand, maker, batch, expiry, note, now()))
+
+    def pack_report_count(self) -> int:
+        return self._all("SELECT COUNT(*) AS n FROM pack_report")[0]["n"]
 
     def rate_count(self, key: str, window: int) -> int:
         """Hits so far in the current window, without counting one."""

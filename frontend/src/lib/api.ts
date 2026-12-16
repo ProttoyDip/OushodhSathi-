@@ -118,6 +118,21 @@ export type MissedAlerts = {
   whatsapp_estimate: { max_per_month: number; usd: number }; whatsapp_cap: number;
 };
 
+/** The public pack check (Stage G). Never says fake or genuine: only how a pack compares with our records. */
+export type PackCheckRow = {
+  key: "register" | "maker" | "expiry" | "recall" | "price" | "qr" | "checklist";
+  status: string; source: string; as_of: string;
+  registered?: string | null; reason?: string; reference?: number | null; host?: string | null; concerns?: string[];
+};
+export type PackCheck = {
+  level: "matches_records" | "ask_pharmacist" | "do_not_use"; checks: PackCheckRow[]; checked_at: string;
+  read?: { brand: string; strength: string | null; expiry: string | null }; cached?: boolean;
+};
+export type PackTyped = {
+  brand: string; maker?: string | null; expiry?: string | null; batch?: string | null; price_per_unit?: number | null;
+  qr_text?: string | null; checklist?: Record<string, boolean>; turnstile?: string | null;
+};
+
 export const api = {
   health: () => request<Health>("/health"),
   evalRetrieval: () => request<{ run_at: string | null; cases: number | null; sources: Record<string, number> | null;
@@ -282,6 +297,18 @@ export const api = {
       request<{ subscribed: boolean }>(`/patients/${id}/push`, { method: "POST", pid: id, body: json(sub) }),
     unsubscribe: (id: number, endpoint: string) =>
       request<void>(`/patients/${id}/push`, { method: "DELETE", pid: id, body: json({ endpoint }) }),
+  },
+  packCheck: {
+    typed: (body: PackTyped) => request<PackCheck>("/check/typed", { method: "POST", body: json(body) }),
+    photo: async (photo: File, turnstile: string | null) => {
+      const fd = new FormData();
+      fd.append("photo", await shrinkPhoto(photo));
+      if (turnstile) fd.append("turnstile", turnstile);
+      return request<PackCheck>("/check/photo", { method: "POST", body: fd });
+    },
+    report: (body: { brand: string; maker?: string | null; batch?: string | null; expiry?: string | null; note: string;
+      turnstile?: string | null }) => request<{ reported: boolean }>("/check/report", { method: "POST", body: json(body) }),
+    usage: () => request<{ typed_today: number; photos_today: number; budget: number; reports: number }>("/admin/check-usage"),
   },
   missedAlerts: (id: number) => request<MissedAlerts>(`/patients/${id}/missed-alerts`, { pid: id }),
   library: {

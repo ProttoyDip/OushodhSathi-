@@ -1568,7 +1568,8 @@
     },
     "storageTitle": "Pack photos",
     "storageDb": "{n} of {cap} photos · {size} in the database",
-    "storageSupabase": "{n} photos in Supabase Storage"
+    "storageSupabase": "{n} photos in Supabase Storage",
+    "checkUsage": "Public checks today: {typed} typed, {photos} / {budget} photos · {reports} reports in all"
   },
   "legal": {
     "back": "Back to home",
@@ -1922,5 +1923,106 @@
     "unsupported": "This browser cannot show notifications. On an iPhone, add the site to the Home Screen first.",
     "denied": "Notifications are blocked. Allow them in the browser settings.",
     "serverOff": "Reminders are not switched on for this server yet."
+  },
+  "check": {
+    "title": "Check a medicine pack",
+    "intro": "Type what the pack says, or add a photo. We show how it compares with the records we hold, each with its source and date. This is not a verdict: if in doubt, show a pharmacist.",
+    "tabTyped": "Type it",
+    "tabPhoto": "Use a photo",
+    "brand": "Brand name",
+    "maker": "Maker (as printed)",
+    "expiry": "Expiry month",
+    "batch": "Batch number",
+    "price": "Price per tablet (৳)",
+    "qr": "QR code text or link",
+    "optional": "optional",
+    "checklistTitle": "Look at the pack",
+    "yes": "Yes",
+    "no": "No",
+    "checklist": {
+      "seal_intact": "The seal or foil is intact",
+      "print_clear": "The print is sharp, not blurred",
+      "spelling_ok": "The names are spelled correctly",
+      "expiry_printed": "An expiry date is printed",
+      "price_printed": "A price (MRP) is printed"
+    },
+    "submit": "Check",
+    "checking": "Checking…",
+    "photoPick": "Choose or take a photo",
+    "photoHelp": "The side with the name, maker and expiry. The photo is not kept.",
+    "read": "Read from the photo: {brand}",
+    "cached": "This photo was checked before; showing that result.",
+    "level": {
+      "matches_records": {
+        "title": "Matches the records we checked",
+        "body": "This does not prove anything about the pack. If anything looks unusual once opened, show a pharmacist."
+      },
+      "ask_pharmacist": {
+        "title": "Show this pack to a pharmacist",
+        "body": "Something did not match, or we hold no record of it. Show the pack to a pharmacist before using it."
+      },
+      "do_not_use": {
+        "title": "Put this pack aside until a pharmacist has seen it",
+        "body": "It is past its expiry, has a recall notice, or its maker does not match our records. Do not change any medicine on your own; ask a pharmacist or doctor what to do."
+      }
+    },
+    "row": {
+      "register": {
+        "label": "Registered brand list",
+        "match": "A brand with this name is on the list",
+        "not_found": "This name is not on the list (our list may be incomplete)"
+      },
+      "maker": {
+        "label": "Maker",
+        "match": "The maker matches",
+        "mismatch": "The maker on record is {registered}",
+        "unknown": "We have no maker on record for this brand"
+      },
+      "expiry": {
+        "label": "Expiry",
+        "in_date": "Within its expiry date",
+        "expired": "Past its expiry date"
+      },
+      "recall": {
+        "label": "Recall notices",
+        "recalled": "Recall notice: {reason}",
+        "none_found": "No recall notice on our list"
+      },
+      "price": {
+        "label": "Price",
+        "above_reference": "Above our reference price (৳{reference})",
+        "within_reference": "Close to our reference price",
+        "no_reference": "We hold no reference price for this brand"
+      },
+      "qr": {
+        "label": "QR code",
+        "match": "The QR code points to dgda.gov.bd",
+        "elsewhere": "The QR code points elsewhere: {host}",
+        "not_a_link": "The QR code holds no link"
+      },
+      "checklist": {
+        "label": "What you saw",
+        "ok": "Nothing unusual in your answers",
+        "concern": "Something unusual in your answers"
+      }
+    },
+    "source": "Source",
+    "asOf": "As of",
+    "sources": {
+      "printed_on_pack": "The date printed on the pack",
+      "qr_code": "The QR code you gave",
+      "your_answers": "Your answers"
+    },
+    "report": "Report this pack",
+    "reportNote": "What looked unusual? (optional)",
+    "reportSend": "Send report",
+    "reported": "Thank you. Our team will look at it. Your name and phone number were not kept.",
+    "errors": {
+      "limitTyped": "Too many checks this hour. Please try again later.",
+      "limitPhoto": "Today's photo checks are used up. You can still type what the pack says.",
+      "noBrand": "No brand name could be read. Please type it.",
+      "robot": "Please confirm you are a person, then try again.",
+      "offline": "Could not check right now. Please try again later."
+    }
   }
 }

@@ -156,6 +156,7 @@ function Panel() {
       </Link>
       <EmailToday />
       <PhotoStorage />
+      <CheckUsage />
       <Later />
       {error && <p role="alert" className="text-red">{t("error")}</p>}
     </div>
@@ -440,6 +441,23 @@ function PhotoStorage() {
           : t("storageSupabase", { n: num(u.photos, locale) })}
       </p>
     </section>
+  );
+}
+
+/** The public pack check today (Stage G): typed checks, photo reads against PUBLIC_CHECK_DAILY_BUDGET, reports. */
+function CheckUsage() {
+  const t = useTranslations("admin");
+  const locale = useLocale();
+  const [u, setU] = useState<Awaited<ReturnType<typeof api.packCheck.usage>>>();
+  useEffect(() => {
+    api.packCheck.usage().then(setU).catch(() => setU(undefined));
+  }, []);
+  if (!u) return null;
+  return (
+    <p className="rounded-card border border-rule bg-paper-raised p-4 text-lg font-semibold tabular text-ink">
+      {t("checkUsage", { typed: num(u.typed_today, locale), photos: num(u.photos_today, locale),
+        budget: num(u.budget, locale), reports: num(u.reports, locale) })}
+    </p>
   );
 }
 

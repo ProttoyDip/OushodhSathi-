@@ -26,3 +26,7 @@ eval/raw/
 
 # Third-party raw datasets (never committed; see README Data sources)
 backend/data/raw/
+
+# secrets for Prottoy to paste into Render, Vercel and cron-job.org; never committed
+secrets.local.txt
+*.local.txt

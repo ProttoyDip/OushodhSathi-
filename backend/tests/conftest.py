@@ -28,6 +28,10 @@ def _isolated_env(monkeypatch):
     from app import llm_router
     monkeypatch.setattr(llm_router, "_auto_models", {"vision": [], "text": []})
     monkeypatch.setattr(llm_router, "_preferred", {})
+    llm_router.fallback.BREAKER.reset()  # the breaker is per process: no test inherits another's failures
+    monkeypatch.delenv("RENDER", raising=False)
+    for k in ("SATHI_CHAIN", "EXPLAIN_CHAIN", "VISION_CHAIN", "TEXT_CHAIN", "NVIDIA_PRIVACY"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("REVIEWER_TOKEN", "test-token")
     monkeypatch.setenv("ADMIN_SETUP_TOKEN", "test-admin")
     monkeypatch.delenv("ADMIN_TOKEN", raising=False)

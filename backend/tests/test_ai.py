@@ -31,6 +31,14 @@ def two_providers(monkeypatch):
     monkeypatch.setenv("NARAROUTER_MODEL", "second/model")
 
 
+@pytest.fixture
+def nvidia(monkeypatch):
+    """Patient content (explanations, photos) only goes to providers that keep nothing: NVIDIA here."""
+    monkeypatch.setenv("NVIDIA_API_KEY", "nv")
+    monkeypatch.setenv("NVIDIA_MODEL", "nv/text")
+    monkeypatch.setenv("NVIDIA_VISION_MODEL", "nv/vision")
+
+
 def _reply(text):
     return httpx.Response(200, json={"choices": [{"message": {"content": text}}]})
 
@@ -49,10 +57,10 @@ def test_router_falls_back_when_first_provider_fails(two_providers, store):
         return _reply("hello from second")
 
     router = _router(handler, store)
-    out = router.chat("text", [{"role": "user", "content": "hi"}])
+    out = router.chat("text", [{"role": "user", "content": "hi"}], patient=False)  # no patient data
     assert out.provider == "nararouter" and out.text == "hello from second"
     assert calls == ["openrouter.ai", "second.example"]
-    again = router.chat("text", [{"role": "user", "content": "hi"}])
+    again = router.chat("text", [{"role": "user", "content": "hi"}], patient=False)
     assert again.cached  # served from the SQLite cache after OpenRouter fails again
 
 
@@ -168,7 +176,7 @@ def test_explanation_falls_back_to_template_when_llm_gives_dosing(two_providers)
     assert text.endswith(SAFETY_SENTENCE) and is_safe(text)
 
 
-def test_explanation_appends_safety_sentence(two_providers):
+def test_explanation_appends_safety_sentence(nvidia):
     router = _router(lambda r: _reply("নাপা ও এস দুটোই প্যারাসিটামল। ডাক্তার বিষয়টি দেখেছেন।"))
     text, how = explain_flag(_flag(), ITEMS, "seen", router)
     assert how.startswith("llm:") and text.endswith(SAFETY_SENTENCE)
@@ -187,7 +195,7 @@ def test_every_template_is_safe():
         assert is_safe(t) and t.endswith(SAFETY_SENTENCE)
 
 
-def test_explanation_redacts_patient_name(two_providers):
+def test_explanation_redacts_patient_name(nvidia):
     seen = []
 
     def handler(request):
@@ -199,7 +207,7 @@ def test_explanation_redacts_patient_name(two_providers):
     assert seen and "Rahima" not in json.dumps(seen, ensure_ascii=False)
 
 
-def test_explanation_redacts_phone_numbers(two_providers):
+def test_explanation_redacts_phone_numbers(nvidia):
     seen = []
 
     def handler(request):
@@ -220,7 +228,7 @@ def test_agent_output_validation_rejects_bad_json():
     assert ok.expiry == "2027-03" and ok.prescriber is None
 
 
-def test_plain_extraction_retries_once_then_marks_needs_review(two_providers):
+def test_plain_extraction_retries_once_then_marks_needs_review(nvidia):
     replies = iter(["not json at all", '{"items": [{"brand": "Napa", "confidence": "high"}]}'])
     items, _provider, _model, needs_review = _extract_plain(_router(lambda r: _reply(next(replies))),
                                                             b"img", "image/jpeg")
@@ -228,7 +236,7 @@ def test_plain_extraction_retries_once_then_marks_needs_review(two_providers):
     assert [i.brand for i in items] == ["Napa"] and items[0].confidence < 0.75
 
 
-def test_plain_extraction_accepts_fenced_json(two_providers):
+def test_plain_extraction_accepts_fenced_json(nvidia):
     text = ('```json\n{"items":[{"brand":"Seclo","strength":"20 mg","form":"capsule","expiry":"2027-01",'
             '"source":"strip","prescriber":null,"confidence":0.92}]}\n```')
     items, _p, _m, needs_review = _extract_plain(_router(lambda r: _reply(text)), b"img", "image/jpeg")

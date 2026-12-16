@@ -200,7 +200,7 @@ def test_prescription_photos_get_no_thumbnail(monkeypatch):
     async def fake_extract(photo, providers, router, deps):
         return extracted[photo], "fake", "fake-model", False
 
-    monkeypatch.setattr(agent, "configured_providers", lambda task, client=None: ["fake"])
+    monkeypatch.setattr(agent, "configured_providers", lambda task, client=None: [agent.Provider("nvidia", "u", "k", "m")])
     monkeypatch.setattr(agent, "_extract_one", fake_extract)
     out = asyncio.run(agent.read_shelf([b"strip", b"rx"], router=object()))
     thumbs = {s.item.brand: s.thumbnail for s in out.items}

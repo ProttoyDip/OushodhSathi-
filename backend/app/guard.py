@@ -15,7 +15,7 @@ import re
 from functools import lru_cache
 from typing import Literal
 
-from .explain import _DOSE, _FORBIDDEN
+from .explain import _DOSE, _FORBIDDEN, SAFETY_SENTENCE
 from .llm_router import NoProviderAvailable, Router
 from .tables import load_brands, load_generics_bn
 
@@ -106,8 +106,9 @@ def looks_medical(text: str) -> bool:
     return bool(_MEDICAL.search(text) or _DOSE_NUMBER.search(text))
 
 
-def classify(question: str, router: Router | None) -> Intent:
-    """One-word intent from a tiny model. Any failure or doubt -> MEDICAL (fail safe)."""
+def classify(question: str, router: Router | None, *, patient: bool = True, redact: list[str] | None = None) -> Intent:
+    """One-word intent from a tiny model. Any failure or doubt -> MEDICAL (fail safe).
+    patient=False only for the general helper (no patient): then may_log providers may answer too."""
     if router is None:
         return "MEDICAL"
     from . import prompts
@@ -116,7 +117,7 @@ def classify(question: str, router: Router | None) -> Intent:
         result = router.chat("text", [
             {"role": "system", "content": prompts.load("sathi_intent")},
             {"role": "user", "content": question},
-        ], budget_s=6.0)  # too slow counts as unsure, and unsure counts as MEDICAL
+        ], budget_s=6.0, patient=patient, redact=redact or [])  # too slow counts as unsure, unsure = MEDICAL
     except NoProviderAvailable:
         return "MEDICAL"
     word = result.text.strip().strip(".\"'` ").upper()
@@ -165,4 +166,29 @@ def output_problems(answer: str, allowed_text: str) -> list[str]:
         problems.append(f"medicine not in input: {', '.join(sorted(extra))}")
     if _DIAGNOSIS.search(answer):
         problems.append("diagnosis")
+    return problems
+
+
+# ---- the one guard every step of every fallback chain runs (llm_router.Router.chat) ------------
+
+# never "take it now" or "take it late": a missed dose is the pharmacist's call
+_TIMING_EN = _any(("take it now", "take it late", "take it later", "take it as soon as", "take the missed dose",
+                   "take the missed", "take two", "take both", "stop taking", "start taking", "stop the", "stop it",
+                   "start the", "double the dose", "reduce the dose", "change the dose", "switch to", "skip"))
+_TIMING_BN = ("এখনই খেয়ে নিন", "এখন খেয়ে নিন", "দেরিতে খান", "দেরি হলেও খান", "পরে খেয়ে নিন",
+              "মনে পড়লেই খান", "মনে পড়লে খেয়ে নিন")
+# an answer that sends someone to hospital or to 999 must use the fixed emergency sentence
+_EMERGENCY_CUE = re.compile(r"(?<![0-9])999(?![0-9])|৯৯৯|হাসপাতালে যান|nearest hospital|go to (?:the )?hospital|"
+                            r"call (?:an )?ambulance", re.IGNORECASE)
+
+
+def chain_problems(answer: str) -> list[str]:
+    """Why no provider's answer may be used, whatever the task: stop/start/change advice, "take it
+    now/late", or emergency wording other than the fixed sentence. Empty list = passes."""
+    body = answer.replace(SAFETY_SENTENCE, "")
+    problems = []
+    if any(w in body for w in _FORBIDDEN + _TIMING_BN) or _TIMING_EN.search(body):
+        problems.append("medicine advice (stop/start/change, take now or late)")
+    if _EMERGENCY_CUE.search(body) and EMERGENCY_BN not in body and EMERGENCY_EN not in body:
+        problems.append("emergency wording that is not the fixed sentence")
     return problems

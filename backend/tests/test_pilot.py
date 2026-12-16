@@ -205,7 +205,7 @@ def test_openrouter_requests_deny_data_collection(store, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
     monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "some/model")
     router = llm_router.Router(store=store, client=httpx.Client(transport=httpx.MockTransport(handler)))
-    router.chat("text", [{"role": "user", "content": "hi"}])
+    router.chat("text", [{"role": "user", "content": "hi"}], patient=False)
     assert seen["provider"] == {"data_collection": "deny"}
 
 

@@ -25,7 +25,8 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 from . import prompts
 from .brands import match_brand as _match_brand
-from .llm_router import NO_DATA_COLLECTION, NoProviderAvailable, Provider, Router, configured_providers, parse_json
+from .llm_router import (NO_DATA_COLLECTION, NoProviderAvailable, Provider, Router, configured_providers, parse_json,
+                         photo_providers)
 from .models import MedicineItemIn, RuleItem
 from .research import lookup_unknown_brand as _lookup
 from .rules import run_rules
@@ -195,6 +196,7 @@ def _extract_plain(router: Router, image: bytes, media_type: str) -> tuple[list[
             {"type": "image_url", "image_url": {"url": url}},
         ]},
     ]
+    # no schema check in the chain here: invalid JSON gets this reader's own retry, then salvage + needs_review
     result = router.chat("vision", messages, json_mode=True)
     try:
         return Extraction.model_validate(parse_json(result.text)).items, result.provider, result.model, False
@@ -246,7 +248,8 @@ async def _extract_one(photo: bytes, providers: list[Provider], router: Router, 
 async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
                      router: Router | None = None) -> ScanOutcome:
     """Photos are held in memory only for this call (AGENTS.md rule 6)."""
-    providers = configured_providers("vision")
+    # the pydantic-ai reader calls these itself: VISION_CHAIN order, never a provider that may keep a photo
+    providers = photo_providers(configured_providers("vision"))
     if not providers:
         raise NoProviderAvailable("no vision provider configured")
     router = router or Router(store=store)

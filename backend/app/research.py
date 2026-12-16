@@ -67,7 +67,8 @@ def _from_snippets(brand: str, strength: str, results: list[dict], router: Route
         {"role": "system", "content": prompts.load("brand_lookup")},
         {"role": "user", "content": f"Brand: {brand}\nStrength: {strength or 'not given'}\n\nSearch results:\n{numbered}"},
     ]
-    out = parse_json(router.chat("text", messages, json_mode=True).text)
+    # a brand name and web snippets, nothing about a patient: any provider in TEXT_CHAIN may answer
+    out = router.chat("text", messages, json_mode=True, validate=parse_json, patient=False).value
     generic, idx = _clean_generic(out.get("generic")), out.get("source_index")
     if generic and isinstance(idx, int) and 1 <= idx <= len(results):
         return _result(generic, results[idx - 1]["url"], "tavily")

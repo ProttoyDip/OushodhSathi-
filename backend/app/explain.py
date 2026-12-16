@@ -11,7 +11,8 @@ import re
 
 from . import prompts
 from .llm.redact import _PHONE, redact_phones  # noqa: F401 - re-exported: the old import path keeps working
-from .llm.redact import redact as _redact
+from .llm.chain import GuardFailure
+from .llm.redact import redact as _redact  # noqa: F401 - re-exported
 from .llm_router import NoProviderAvailable, Router
 from .models import MedicineItem, StoredFlag
 from .tables import load_generics_bn
@@ -19,6 +20,8 @@ from .tables import load_generics_bn
 log = logging.getLogger("oushodh.explain")
 
 SAFETY_SENTENCE = "ডাক্তারের সাথে কথা না বলে কোনো ওষুধ বন্ধ বা পরিবর্তন করবেন না।"
+# the explanation chain's final step: every fixed template ends with it ("a pharmacist will explain this")
+PHARMACIST_EXPLAINS = "ফার্মাসিস্ট আপনাকে বিষয়টি বুঝিয়ে বলবেন।"
 
 # digits (Latin or Bangla) followed by a dose unit/count, or stop/skip instructions
 _DOSE = re.compile(r"[0-9০-৯]+(?:[.,][0-9০-৯]+)?\s*(?:mg|ml|mcg|মিগ্রা|মিলিগ্রাম|মিলি|টি|টা|বার)", re.I)
@@ -125,7 +128,7 @@ def template(flag: StoredFlag, items: list[MedicineItem]) -> str:
             text = f"{brands} ওষুধটির মেয়াদ শীঘ্রই শেষ হবে। {reviewer} বিষয়টি দেখেছেন।"
     else:
         text = f"{reviewer} একটি বিষয় দেখেছেন।"
-    return with_safety_sentence(" ".join(text.split()))
+    return with_safety_sentence(" ".join(f"{text} {PHARMACIST_EXPLAINS}".split()))
 
 
 def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
@@ -145,19 +148,23 @@ def explain_flag(flag: StoredFlag, items: list[MedicineItem], note: str | None,
         "Medicines: " + "; ".join(f"{it.brand} = {it.generic or 'unknown'}" for it in items),
         f"Evidence: {flag.evidence}",
         f"Reviewed by: {flag.routed_to}",
-        f"Note from the reviewer: {_redact(note or '', redact or []) or '(none)'}",
+        f"Note from the reviewer: {note or '(none)'}",  # names and phones: removed once in Router.chat
     ])
     messages = [
         {"role": "system", "content": prompts.load("explain_bn")},
         {"role": "user", "content": finding},
     ]
+
+    def check(raw: str) -> str:
+        text = raw.strip().strip('"')
+        if not text or not is_safe(text) or not is_good_bangla(text):
+            raise GuardFailure("explanation post-check")
+        return with_safety_sentence(text)
+
     try:
-        result = router.chat("explain_bn", messages, temperature=0.2)
-    except NoProviderAvailable as e:
-        log.info("explanation via template (%s)", e)
+        result = router.chat("explain_bn", messages, temperature=0.2, validate=check, redact=redact or [])
+        text = result.value if isinstance(result.value, str) else check(result.text)
+    except (NoProviderAvailable, ValueError) as e:  # the chain's final step: the fixed template
+        log.info("explanation via template (%s)", type(e).__name__)
         return fallback, "template"
-    text = result.text.strip().strip('"')
-    if not text or not is_safe(text) or not is_good_bangla(text):
-        log.warning("explanation from %s rejected by post-check; using template", result.provider)
-        return fallback, "template"
-    return with_safety_sentence(text), f"llm:{result.provider}/{result.model}"
+    return text, f"llm:{result.provider}/{result.model}"

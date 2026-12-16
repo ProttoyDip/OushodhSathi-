@@ -190,22 +190,43 @@ def test_other_intent_is_not_in_guide():
     assert r.kind == "not_in_guide"
 
 
-def test_patient_name_never_reaches_the_model():
-    router = FakeRouter({"text": "APP", "sathi": "not json"})
-    sathi.ask("Rahima passport print kora jay?", "bn", 1, router, redact=["Rahima"])
-    sent = json.dumps([m for _, msgs in router.calls for m in msgs], ensure_ascii=False)
-    assert router.calls and "Rahima" not in sent
+@pytest.fixture
+def real_router(monkeypatch):
+    """Redaction happens once, inside Router.chat: these tests go through the real Router (mocked HTTP)
+    and look at what each provider was actually sent."""
+    import httpx
+
+    from app.llm_router import Router
+
+    monkeypatch.setenv("NVIDIA_API_KEY", "nv")
+    monkeypatch.setenv("NVIDIA_MODEL", "nv/text")
+    sent = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        sent.append(body["messages"])
+        content = "not json" if "response_format" in body else "APP"
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    router = Router(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    router.sent = sent
+    return router
+
+
+def test_patient_name_never_reaches_the_model(real_router):
+    sathi.ask("Rahima passport print kora jay?", "bn", 1, real_router, redact=["Rahima"])
+    sent = json.dumps(real_router.sent, ensure_ascii=False)
+    assert real_router.sent and "Rahima" not in sent
 
 
 PHONES = ("01711000000", "+8801711000000", "8801711000000", "01711-000000", "০১৭১১০০০০০০", "+৮৮০১৭১১-০০০০০০")
 
 
 @pytest.mark.parametrize("phone", PHONES)
-def test_phone_numbers_never_reach_the_model(phone):
-    router = FakeRouter({"text": "APP", "sathi": "not json"})
-    sathi.ask(f"amar number {phone}, passport print kora jay?", "bn", 1, router)
-    sent = json.dumps([m for _, msgs in router.calls for m in msgs], ensure_ascii=False)
-    assert router.calls and "1711" not in sent and "১৭১১" not in sent, phone
+def test_phone_numbers_never_reach_the_model(phone, real_router):
+    sathi.ask(f"amar number {phone}, passport print kora jay?", "bn", 1, real_router)
+    sent = json.dumps(real_router.sent, ensure_ascii=False)
+    assert real_router.sent and "1711" not in sent and "১৭১১" not in sent, phone
 
 
 def test_next_step_rewording_keeps_numbers_honest():
@@ -221,8 +242,8 @@ def test_router_budget_stops_trying_slow_providers(monkeypatch):
 
     from app.llm_router import Router
 
-    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
-    monkeypatch.setenv("OPENROUTER_TEXT_MODEL", "slow/model")
+    monkeypatch.setenv("NVIDIA_API_KEY", "k")
+    monkeypatch.setenv("NVIDIA_MODEL", "slow/model")
     calls = []
 
     def handler(request):
@@ -231,7 +252,7 @@ def test_router_budget_stops_trying_slow_providers(monkeypatch):
 
     router = Router(client=httpx.Client(transport=httpx.MockTransport(handler)))
     with pytest.raises(NoProviderAvailable, match="budget"):
-        router.chat("sathi", [{"role": "user", "content": "hi"}], budget_s=0.5)
+        router.chat("sathi", [{"role": "user", "content": "hi"}], budget_s=0.5, patient=False)
     assert calls == []  # not even started: the family gets the guide's answer instead
 
 

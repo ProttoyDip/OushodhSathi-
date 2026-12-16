@@ -13,7 +13,7 @@ strips; and a registered pharmacist or doctor confirms every finding before the 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2A3B91)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-2A3B91)](backend/requirements.txt)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-0E1530)](frontend/package.json)
-[![Tests: 444](https://img.shields.io/badge/tests-444%20passing-067647)](docs/EVALUATION.md#6-software-tests)
+[![Tests: 761](https://img.shields.io/badge/tests-761%20passing-067647)](docs/EVALUATION.md#6-software-tests)
 [![International AI Builders Congress 2026](https://img.shields.io/badge/AI%20Builders%20Congress%202026-HealthSphere%20AI-8F9BD6)](#acknowledgements)
 
 | | |
@@ -48,7 +48,7 @@ The API runs on a free hosting plan. It is kept awake from 06:00 to 24:00 Bangla
 - **How we use AI.** Models *read*; deterministic rules *judge*; people *decide*. No model can create, remove or
   grade a safety finding.
 - **Where it stands.** Live and working end to end. Brands read correctly on **35 of 40 real medicine photos
-  (88%)**. **444 automated tests**. No pilot with real families yet.
+  (88%)**. **761 automated tests**. No pilot with real families yet.
 
 ## A 3-minute tour for judges
 
@@ -132,7 +132,7 @@ samples are small. Real and computer-drawn test images are never mixed. Full met
 | Emergencies, sent to the 999 card | **10 / 10** |
 | Help search finds the right article first | 95%, 95% CI 88%–98% |
 | Computer-drawn benchmark (not real-photo accuracy) | brand 40 / 45; blood-pressure screens 20 / 20 |
-| Automated tests | **444 passing**, on every push |
+| Automated tests | **761 passing**, on every push |
 
 The photo labels were checked against each photo with AI assistance and have not yet been re-checked by a person.
 
@@ -148,13 +148,19 @@ code and covered by a test ([docs/SAFETY.md](docs/SAFETY.md)):
 5. **Names stay out of models.** Only medicine photos and names are sent, never patient names or phone numbers.
 6. **Photos are not kept.** They are read in memory and discarded.
 
+Around those rules: patient questions go only to model providers that keep nothing (OpenRouter only with zero
+data retention forced in the request); the API answers only through the site's own address, with an origin
+secret and no caching; a pilot refuses to start without a real database, so families' records never vanish when
+the free server sleeps.
+
 ## What's inside
 
 | For | What they get |
 | --- | --- |
-| **Families** | Photo scanning with quality warnings; "Is it one of these?" for unknown brands; confirmed findings in plain Bangla; *Today's medicines* with pictures and a Listen button; a printable medicine passport with an emergency QR; a before-the-doctor-visit page; blood pressure from a photo; Ramadan medicine plans; a daily check-in by phone call or WhatsApp; push reminders with a "Taken" button; missed-dose alerts in the app, and by WhatsApp, Telegram or email when the family turns them on; family accounts with caregiver and viewer roles; export, link rotation and delete |
-| **Pharmacists and doctors** | A personal invite login; a queue ordered by an explainable risk score; evidence side by side with keyboard shortcuts; a "Why?" knowledge-graph path for every finding; a cited AI case summary; kidney-function (eGFR) checks; blood-pressure trend and adherence with confidence intervals |
+| **Families** | Photo scanning with quality warnings; "Is it one of these?" for unknown brands; confirmed findings in plain Bangla; *Today's medicines* with pictures and a Listen button; a printable medicine passport with an emergency QR; a before-the-doctor-visit page; blood pressure from a photo; Ramadan medicine plans; a daily check-in by phone call or WhatsApp; medicine cards with the pack photo, the generic name in Bangla and English, how often to take it, and "what it's for" text that only a pharmacist can approve; push reminders with a "Taken" button; reminder calls never between 22:00 and 07:00 Dhaka time, one per dose, within a daily cap; missed-dose alerts in the app, and by WhatsApp, Telegram or email when the family turns them on; family accounts with email sign-in, owner, caregiver and viewer roles and one-use invites; export, link rotation and delete |
+| **Pharmacists and doctors** | A personal login from an invite that an admin checks first; each reviewer decides only the findings routed to their role; a queue ordered by an explainable risk score; evidence side by side with keyboard shortcuts; a "Why?" knowledge-graph path for every finding; a cited AI case summary; kidney-function (eGFR) checks; blood-pressure trend and adherence with confidence intervals |
 | **Everyone** | *Sathi* (সাথী, "companion"), an in-app helper that answers only from the app guide and passes every medical question to a person; Bangla ⇄ English and light ⇄ dark on every page; `/check`, a public pack check against the national brand list, its registered maker, the printed expiry, recall alerts and the reference price (it never says fake or genuine) |
+| **Admins** | A one-time setup token, reviewer invites with a verification checklist, an audit log of every admin action, and the email queue under its daily cap |
 | **Judges and developers** | The `/demo` walkthrough, a resettable invented household, `/docs` with live numbers, `/models` showing which AI model answered, a read-only MCP server, and an evaluation for every model |
 
 Every feature, where it lives and whether it is live: [docs/FEATURES.md](docs/FEATURES.md).
@@ -195,8 +201,11 @@ All screenshots use the invented demo household of Rahima Begum, 68, from Cumill
 | **Safety findings** | **No model.** Deterministic rules | Pure functions with tests; a clinician confirms every one |
 | **Photo quality, risk score, eGFR, check-in calls** | **No model** | Fixed, tested code |
 
-When one provider runs out of credit or rate-limits, the next in the chain answers. The full table, the
-fallback chain and the prompt versions are in [docs/AI.md](docs/AI.md).
+Every model call goes through one fallback chain: when a provider times out, runs out of credit or
+rate-limits, the next answers, within a fixed deadline (the helper answers within 8 seconds). Each step keeps the
+privacy rules and a Bangla check, a breaker skips a failing provider for a minute, and a laptop running Ollama
+can join over a token-protected tunnel ([docs/LLM_FALLBACK.md](docs/LLM_FALLBACK.md),
+[docs/OLLAMA_TUNNEL.md](docs/OLLAMA_TUNNEL.md)). The full table and the prompt versions are in [docs/AI.md](docs/AI.md).
 
 ## Architecture
 
@@ -209,8 +218,8 @@ Hosted on Vercel and Render. Diagrams, the data model and the life of one scan: 
 | Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS 4, next-intl (Bangla + English), motion |
 | Backend | Python 3.12+, FastAPI, Pydantic 2, Pydantic-AI, RapidFuzz, NetworkX, Postgres / SQLite with pgvector |
 | AI | NVIDIA API (Nemotron vision and text, embeddings, OCR, Whisper), OpenRouter free models, Ollama, Tavily |
-| Messaging | WhatsApp Cloud API, Resend email, a provider-agnostic phone-call (IVR) interface |
-| Quality | pytest (444 tests), ESLint, GitHub Actions; Lighthouse accessibility 100 on the landing page |
+| Messaging | WhatsApp Cloud API, Telegram, Web Push, email (Resend, then the Gmail API, then SMTP), a provider-agnostic phone-call (IVR) interface |
+| Quality | pytest (761 tests), ESLint, GitHub Actions; Lighthouse accessibility 100 on the landing page |
 
 ## Quick start
 
@@ -293,26 +302,6 @@ What is not built or not measured yet, so nothing here is read as more than it i
 4. Connect the check-ins to a real phone provider and a WhatsApp Business number, with native-speaker audio.
 5. Partner pharmacies as scan points for families without a smartphone.
 6. Authenticity checks through DGDA (Bangladesh's drug regulator) or manufacturer verification codes. The app itself will never judge whether a pack is genuine.
-
-## Changes after the submission deadline
-
-The code as submitted for CloudCamp is tagged
-[`submission-2026-12-15`](https://github.com/ProttoyDip/OushodhSathi-/tree/submission-2026-12-15). Added since then:
-
-- **Families never disappear:** the pilot refuses to start without a database, rate limits survive restarts, and a demo without a database says its data resets.
-- **Accounts and families:** email and password sign-in, owner, caregiver and viewer roles, one-use invites, claiming a family-key household.
-- **Reviewer and admin accounts:** one-time admin setup, pharmacist and doctor invites with checks, an audit log, no cross-reviewing.
-- **The API behind the site's own address:** an origin secret, no caching, Origin checks on writes, and a scheduled `/jobs/tick` that keeps the free API awake.
-- **Medicine cards:** photo, generic name in Bangla and English, frequency, and "what it's for" text that only a pharmacist can approve.
-- **Reminders and calls:** quiet hours 22:00 to 07:00 Dhaka, one call per household per slot, a daily cap.
-- **Missed-dose alerts:** after 120 minutes, by WhatsApp, Telegram, email or push, within daily caps.
-- **Public pack check (`/check`):** a typed pack or one photo compared with the brand list and its registered maker.
-- **Email:** Resend, then the Gmail API, then SMTP, with a daily cap and a queue on `/admin`.
-- **Model fallback chain:** every model call tries providers in order within one deadline, with privacy rules, a Bangla guard and a breaker ([LLM_FALLBACK.md](docs/LLM_FALLBACK.md)).
-- **Zero-retention OpenRouter:** patient content reaches OpenRouter only with zero data retention forced in the request.
-- **Sathi within 8 seconds:** rules first, a short intent check, then the answer chain.
-- **Ollama through a tunnel:** a laptop model reachable from Render behind a token gate ([OLLAMA_TUNNEL.md](docs/OLLAMA_TUNNEL.md)).
-- **Security fixes:** push endpoints only on browser push services, phone numbers never reach a model, admin setup by a one-time token.
 
 ## Team
 

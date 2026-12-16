@@ -158,25 +158,37 @@ def _digest(store: Store, p, today: date, out: dict) -> None:
     out["emails"] += 1
 
 
+def new_out() -> dict:
+    return {"missed": 0, "push": 0, "whatsapp": 0, "telegram": 0, "emails": 0, "dropped": 0, "skipped": {}}
+
+
+def announce(store: Store, p, at: datetime, out: dict) -> None:
+    """One household's missed slots at `at`: feed entry, then the channels (or dropped). The tick runs it for
+    every real household; the demo seed runs it once for the demo household (demo_seed.py)."""
+    at = at.astimezone(calls.DHAKA)
+    quiet = calls.quiet(at)
+    for slot, due in missed_slots_due(store, p, at):
+        if not store.notification_once(p.id, f"missed:{slot}", at.date().isoformat()):
+            continue
+        out["missed"] += 1
+        store.log_activity(p.id, f"missed_{slot}")
+        why = "quiet hours" if quiet else "late" if at > due + ALERT_WINDOW else None
+        if why:
+            out["dropped"] += 1
+            log.info("missed alert dropped: pid=%s slot=%s %s (%d min after due)", p.id, slot, why,
+                     (at - due).total_seconds() // 60)
+        else:
+            _send(store, p, slot, at.date(), out)
+
+
 def run_due(store: Store, at: datetime) -> dict:
     """Idempotent: each (household, slot, day) is announced once."""
     at = at.astimezone(calls.DHAKA)
-    out = {"missed": 0, "push": 0, "whatsapp": 0, "telegram": 0, "emails": 0, "dropped": 0, "skipped": {}}
+    out = new_out()
     quiet = calls.quiet(at)
     patients = [p for p in store.list_patients() if not p.is_demo]
     for p in patients:  # alerts first, every household, before any digest
-        for slot, due in missed_slots_due(store, p, at):
-            if not store.notification_once(p.id, f"missed:{slot}", at.date().isoformat()):
-                continue
-            out["missed"] += 1
-            store.log_activity(p.id, f"missed_{slot}")
-            why = "quiet hours" if quiet else "late" if at > due + ALERT_WINDOW else None
-            if why:
-                out["dropped"] += 1
-                log.info("missed alert dropped: pid=%s slot=%s %s (%d min after due)", p.id, slot, why,
-                         (at - due).total_seconds() // 60)
-            else:
-                _send(store, p, slot, at.date(), out)
+        announce(store, p, at, out)
     if not quiet:
         for p in patients:
             _digest(store, p, at.date(), out)

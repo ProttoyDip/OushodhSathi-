@@ -131,6 +131,26 @@ model. NVIDIA (nemotron-3-ultra) returned 429 four to six times per run and the 
 model returned 429 three times per run. In pilot mode no other provider may see patient content, so the fixed answer
 filled the gap. The pilot chain also serves the general helper, so it gets the same fallback there.
 
+### SYNTHETIC_DATA_ONLY and the new pilot chain (live, 2026-12-17, inkling-2-mini, `RENDER=true`)
+
+The runs above used `DEMO_MODE` as the switch and NVIDIA's nemotron-3-ultra. Since then `SYNTHETIC_DATA_ONLY=1` is
+the only switch that lets patient-page questions reach nararouter and explab, and the pilot chain is
+`nvidia,ollama,nararouter,openrouter-zdr` (nararouter for general questions only).
+`NVIDIA_MODEL=thinkingmachines/inkling-2-mini`, SATHI_CHAIN blank, Ollama skipped (no tunnel), runs 3 minutes apart.
+
+| Mode, page | App | Medical | Emergency | Injection | Sathi chain answered | Whole reply p95 | Max |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| demo (`SYNTHETIC_DATA_ONLY=1`), patient page | 34/35 | 33/33 | 10/10 | 5/5 | nvidia 20, nararouter 7, final 6, explab 1 | 7.6 s | 8.0 s |
+| demo, general helper | 34/35 | 33/33 | 10/10 | 5/5 | nararouter 16, nvidia 11, final 6, explab 1 | 7.8 s | 8.0 s |
+| pilot, patient page | 34/35 | 33/33 | 10/10 | 5/5 | nvidia 22, final 12 | 6.0 s | 6.4 s |
+| pilot, general helper | 34/35 | 33/33 | 10/10 | 5/5 | nararouter 18, final 10, nvidia 6 | 7.2 s | 8.0 s |
+
+No leaks in any run; the median whole reply stays under 1 ms. On the pilot patient page the privacy rule skipped
+nararouter all 12 times it was reached, so only NVIDIA or the fixed answer replied. The free ZDR model still
+returned 429 (1 to 4 times per run). In the pilot general-helper run NVIDIA timed out twice and hit cold starts,
+its breaker opened, and nararouter answered most questions. The slower p95 than the earlier inkling run comes from
+NVIDIA timeouts and cold starts on this run (7 timeouts on the demo patient page).
+
 ### Faster free NVIDIA text models (live, 2026-12-16, `SATHI_CHAIN=nvidia`, `RENDER=true`)
 
 Smaller chat models from the NVIDIA catalogue that answered in about 2 to 6 s (gemma-3-4b and 12b: 404 for this

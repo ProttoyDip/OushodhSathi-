@@ -1,3 +1,4 @@
+from tests.conftest import PHARMACIST
 """STOPP/START v3 engine: verified rows only; START is never a family finding.
 
 The rows below are FAKE test fixtures, not real criteria: real ones are entered and verified by
@@ -73,7 +74,7 @@ def test_start_notes_endpoint_is_reviewer_only(client):
     r = client.post("/patients", json={"name": "S", "age": 70, "consent": True, "conditions": ["type 2 diabetes"]})
     pid, h = r.json()["id"], {"X-Family-Key": r.json()["family_key"]}
     assert client.get(f"/patients/{pid}/start-notes", headers=h).status_code == 401
-    assert client.get(f"/patients/{pid}/start-notes", headers={"X-Reviewer-Token": "test-token"}).json() == []
+    assert client.get(f"/patients/{pid}/start-notes", headers=PHARMACIST).json() == []
 
 
 def test_stopp_template_is_safe():

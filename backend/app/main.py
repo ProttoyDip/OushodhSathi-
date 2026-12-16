@@ -38,7 +38,8 @@ from . import missed, push  # noqa: E402
 from .whatsapp_checkin import cloud as wa_cloud  # noqa: E402
 from .whatsapp_checkin import service as wa  # noqa: E402
 from . import adherence_risk, asr, llm_router, notify  # noqa: E402
-from .llm_router import NoProviderAvailable, Router, _env, configured_providers, mode_line, ollama_headers, provider_names  # noqa: E402
+from .llm_router import (NoProviderAvailable, Router, _env, configured_providers, mode_line, ollama_headers,  # noqa: E402
+                         provider_names, synthetic_only)
 from .models import (  # noqa: E402
     ClinicalPatch, MedicineItem, MedicineItemIn, MedicineItemPatch, Patient, PatientCreate, PatientPatch,
     ReviewerAccount, ReviewIn, RuleItem, StoredFlag,
@@ -80,6 +81,9 @@ async def _lifespan(_app: FastAPI):
     """A pilot must never keep families in a file that vanishes: refuse to start (see store.check_storage)."""
     try:
         kind = check_storage(demo_mode())
+        if synthetic_only() and (n := get_store().real_household_count()):
+            raise StorageError(f"SYNTHETIC_DATA_ONLY=1 but the database holds {n} real household(s): patient "
+                               "questions would reach providers that may keep them. Unset it (pilot) or use the demo database.")
     except StorageError as e:
         logging.getLogger("oushodh").critical("refusing to start: %s", e)
         raise
@@ -166,7 +170,33 @@ def current_reviewer(request: Request, x_reviewer_token: str | None = Header(def
     rev = _reviewer_from(x_reviewer_token, request.cookies, store)
     if rev is None:
         raise HTTPException(401, "Reviewer login required")
+    if rev.is_demo and (p := _household(store, request.path_params)) is not None and not p.is_demo:
+        raise HTTPException(404, "Patient not found")  # demo logins open demo households only
     return rev
+
+
+def _household(store: Store, params: dict):
+    """The household a reviewer route is about, from its path (None when the path names none)."""
+    try:
+        if "pid" in params:
+            return store.get_patient(int(params["pid"]))
+        if "flag_id" in params:
+            ref = store.get_flag(int(params["flag_id"]))
+        elif "item_id" in params:
+            ref = store.get_item(int(params["item_id"]))
+        elif "qid" in params:
+            q = store.get_question(int(params["qid"]))
+            return store.get_patient(q["patient_id"]) if q else None
+        else:
+            return None
+    except ValueError:
+        return None  # FastAPI answers 422 for the bad id
+    return store.get_patient(ref.patient_id) if ref else None
+
+
+def _visible(rev: ReviewerAccount, patients: list[Patient]) -> list[Patient]:
+    """A demo login sees demo households only; a real reviewer account sees every household."""
+    return [p for p in patients if p.is_demo or not rev.is_demo]
 
 
 def require_reviewer(rev: ReviewerAccount = Depends(current_reviewer)) -> None:
@@ -228,7 +258,8 @@ def _family_check(store: Store, pid: int, cookies, x_family_key: str | None, x_r
     p = store.get_patient(pid)
     if p is None:
         raise HTTPException(404, "Patient not found")
-    if p.is_demo or _reviewer_from(x_reviewer_token, cookies, store) is not None:
+    rev = _reviewer_from(x_reviewer_token, cookies, store)
+    if p.is_demo or (rev is not None and not rev.is_demo):  # a demo login opens demo households only
         return
     family_id, claimed_at = accounts.patient_family(store, pid)
     user = accounts.session_user(store, cookies.get(accounts.COOKIE))
@@ -331,10 +362,10 @@ def health(store: Store = Depends(get_store)) -> dict:
 
 # ---- patients and items ---------------------------------------------------------------
 
-@app.get("/patients", dependencies=[Depends(require_reviewer)])
-def list_patients(store: Store = Depends(get_store)) -> list[dict]:
+@app.get("/patients")
+def list_patients(rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> list[dict]:
     """Reviewer only. Never includes family keys: a lost link is re-issued by an admin."""
-    return [p.model_dump(mode="json", exclude={"family_email"}) for p in store.list_patients()]
+    return [p.model_dump(mode="json", exclude={"family_email"}) for p in _visible(rev, store.list_patients())]
 
 
 @app.post("/patients", status_code=201, dependencies=[Depends(limit_new_patient)])
@@ -592,10 +623,10 @@ def review_queue(
     """Reviewer queue across patients: red first, then the higher-risk household, then
     longest waiting. The risk score only orders the queue (app/triage.py); it never
     changes a flag."""
-    everyone = store.list_flags(statuses=None if status == "all" else (status,))
+    patients = {p.id: p for p in _visible(rev, store.list_patients())}
+    everyone = [f for f in store.list_flags(statuses=None if status == "all" else (status,)) if f.patient_id in patients]
     flags = [f for f in everyone if f.routed_to == rev.role]  # my team's queue; the other's is a count only
-    patients = {p.id: p for p in store.list_patients()}
-    pending = store.list_flags(statuses=("pending_review",))
+    pending = [f for f in store.list_flags(statuses=("pending_review",)) if f.patient_id in patients]
     acb = load_rule_tables().acb
     risk: dict[int, dict] = {}
     for pid in {f.patient_id for f in flags}:
@@ -1132,17 +1163,18 @@ def mark_seen(pid: int, body: SeenIn, store: Store = Depends(get_store)) -> None
     store.update_patient(pid, **{f"{body.what}_seen_at": now()})
 
 
-@app.get("/questions", dependencies=[Depends(require_reviewer)])
-def reviewer_questions(status: Literal["open", "all"] = "open", store: Store = Depends(get_store)) -> dict:
-    qs = store.list_questions(open_only=status == "open")
-    patients = {p.id: p for p in store.list_patients()}
+@app.get("/questions")
+def reviewer_questions(status: Literal["open", "all"] = "open", rev: ReviewerAccount = Depends(current_reviewer),
+                       store: Store = Depends(get_store)) -> dict:
+    patients = {p.id: p for p in _visible(rev, store.list_patients())}
+    qs = [q for q in store.list_questions(open_only=status == "open") if q["patient_id"] in patients]
     rows = []
     for q in qs:
         p = patients.get(q["patient_id"])
         rows.append({**q, "patient": {"id": p.id, "name": p.name, "name_bn": p.name_bn, "age": p.age,
                                       "is_demo": p.is_demo} if p else None})
     rows.sort(key=lambda q: q["created_at"])  # oldest first: the 1-2 day target
-    return {"questions": rows, "open": len(store.list_questions(open_only=True))}
+    return {"questions": rows, "open": sum(q["patient_id"] in patients for q in store.list_questions(open_only=True))}
 
 
 class ReplyIn(BaseModel):
@@ -1513,11 +1545,11 @@ def ramadan_end(pid: int, store: Store = Depends(get_store)) -> None:
     store.log_activity(pid, "ramadan_ended")
 
 
-@app.get("/ramadan/requests", dependencies=[Depends(require_reviewer)])
-def ramadan_requests(store: Store = Depends(get_store)) -> list[dict]:
+@app.get("/ramadan/requests")
+def ramadan_requests(rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> list[dict]:
     """Fasting reviews waiting for a pharmacist or doctor, oldest first."""
     out = []
-    for p in store.list_patients():
+    for p in _visible(rev, store.list_patients()):
         if p.ramadan_status != "requested":
             continue
         items = [it for it in store.list_items(p.id, confirmed_only=True) if counts(it)]

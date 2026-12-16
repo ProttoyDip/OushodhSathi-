@@ -10,7 +10,7 @@ from app.next_step import StepContext, next_step
 from app.refills import days_left, refills_due
 from app.tables import load_brands
 
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 
 
 class FakeRouter:
@@ -295,7 +295,7 @@ def test_question_to_the_pharmacist_and_reply(client):
     client.post(f"/questions/{q['id']}/reply", headers=TOKEN, json={"reply": "Please keep taking it until "
                 "we talk at the next visit.", "reviewer": "Pharm. S"})
     assert client.get(f"/patients/{pid}/next-step").json()["code"] == "PHARMACIST_REPLIED"
-    assert client.get(f"/patients/{pid}/questions").json()[0]["replied_by"] == "Pharm. S"
+    assert client.get(f"/patients/{pid}/questions").json()[0]["replied_by"] == "Test pharmacist"
     client.post(f"/patients/{pid}/questions/seen")
     assert client.get(f"/patients/{pid}/next-step").json()["code"] == "NO_SCAN"
 

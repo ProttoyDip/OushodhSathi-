@@ -1,3 +1,4 @@
+from tests.conftest import PHARMACIST
 """Antibiotics: WHO AWaRe groups and ANTIBIOTIC_NO_PRESCRIPTION."""
 from datetime import datetime
 
@@ -62,11 +63,11 @@ def test_prescriber_kind_round_trips_through_the_api(client):
     it = client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": "Zimax"}, headers=h).json()
     assert it["prescriber_kind"] == "unknown" and it["aware_group"] == "Watch"
     client.post(f"/patients/{pid}/check", headers=h)
-    reviewer = client.get(f"/patients/{pid}/flags?view=reviewer", headers={"X-Reviewer-Token": "test-token"}).json()
+    reviewer = client.get(f"/patients/{pid}/flags?view=reviewer", headers=PHARMACIST).json()
     assert [f["code"] for f in reviewer] == ["ANTIBIOTIC_NO_PRESCRIPTION"]
     assert client.patch(f"/items/{it['id']}", json={"prescriber_kind": "doctor"}, headers=h).json()["prescriber_kind"] == "doctor"
     client.post(f"/patients/{pid}/check", headers=h)
-    reviewer = client.get(f"/patients/{pid}/flags?view=reviewer", headers={"X-Reviewer-Token": "test-token"}).json()
+    reviewer = client.get(f"/patients/{pid}/flags?view=reviewer", headers=PHARMACIST).json()
     assert reviewer == []  # resolved: the doctor prescribed it
     assert client.patch(f"/items/{it['id']}", json={"prescriber_kind": "pharmacy"}, headers=h).status_code == 422
 

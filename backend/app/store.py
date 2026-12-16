@@ -581,6 +581,10 @@ class Store:
     def list_patients(self) -> list[Patient]:
         return [self._patient(r) for r in self._all("SELECT * FROM patients ORDER BY id")]
 
+    def real_household_count(self) -> int:
+        """Households that are not seed data (SYNTHETIC_DATA_ONLY refuses to start if any exist)."""
+        return self._all("SELECT COUNT(*) AS n FROM patients WHERE is_demo = 0")[0]["n"]
+
     def mark_checked(self, pid: int) -> None:
         self._exec("UPDATE patients SET last_checked_at = ? WHERE id = ?", (now(), pid))
 

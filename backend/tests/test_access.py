@@ -4,7 +4,7 @@ import pytest
 
 from app.models import Flag, MedicineItemIn, PatientIn, ReviewIn
 
-TOKEN = {"X-Reviewer-Token": "test-token"}
+from tests.conftest import PHARMACIST as TOKEN
 PHOTO = ("photos", ("shelf.jpg", b"not-really-a-jpeg", "image/jpeg"))
 
 

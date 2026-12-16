@@ -238,15 +238,22 @@ def demo_mode() -> bool:
     return _env("DEMO_MODE").lower() in ("1", "true", "yes")
 
 
-# demo instance only: may_log providers that may get patient-page questions, after redaction (never photos)
+def synthetic_only() -> bool:
+    """Every household is made up (the demo API only). The ONLY switch that lets patient-page questions reach
+    may_log providers; DEMO_MODE alone does not. main.py refuses to start if a real household exists."""
+    return _env("SYNTHETIC_DATA_ONLY").lower() in ("1", "true", "yes")
+
+
+# SYNTHETIC_DATA_ONLY only: may_log providers that may get patient-page questions, after redaction (never photos)
 DEMO_PATIENT_OK = frozenset({"nararouter", "explab"})
 
 
 def mode_line() -> str:
-    if demo_mode():
-        return ("mode: demo (made-up patients): patient-page questions may also go to nararouter and explab, "
-                "after redaction; photos only to no_retention or local providers")
-    return "mode: pilot (real families): patient content only to no_retention or local providers"
+    flags = f"DEMO_MODE={int(demo_mode())} SYNTHETIC_DATA_ONLY={int(synthetic_only())}"
+    if synthetic_only():
+        return (f"mode: {flags}: made-up patients only: patient-page questions may also go to nararouter and "
+                "explab, after redaction; photos only to no_retention or local providers")
+    return f"mode: {flags}: patient content only to no_retention or local providers"
 
 
 def configured_providers(task: Task, client: httpx.Client | None = None) -> list[Provider]:
@@ -320,14 +327,15 @@ class ChainSpec:
     budget_s: float
     first_timeout_s: float
     other_timeout_s: float
-    demo_default: str = ""  # the default on the demo instance, when it differs
+    demo_default: str = ""  # the default with SYNTHETIC_DATA_ONLY, when it differs
 
 
 CHAINS = {
     # a family is waiting: 8 s in all, the first provider gets 6 s, the rest 3 s each (the only allowed one: all 8).
-    # Pilot: nvidia, ollama (the laptop, through the tunnel), openrouter-zdr, then the fixed answer.
-    # Demo (made-up patients): nararouter and explab join before openrouter-zdr.
-    "sathi": ChainSpec("sathi", "SATHI_CHAIN", "nvidia,ollama,openrouter-zdr", 8, 6, 3,
+    # Pilot: nvidia, ollama (the laptop, through the tunnel), nararouter, openrouter-zdr, then the fixed answer.
+    # nararouter is may_log: the privacy rule skips it for patient-page questions, so it serves general how-to only.
+    # SYNTHETIC_DATA_ONLY (made-up patients): explab joins too, and both may take patient-page questions.
+    "sathi": ChainSpec("sathi", "SATHI_CHAIN", "nvidia,ollama,nararouter,openrouter-zdr", 8, 6, 3,
                        demo_default="nvidia,ollama,nararouter,explab,openrouter-zdr"),
     "explain": ChainSpec("explain", "EXPLAIN_CHAIN", "nvidia,ollama", 60, 45, 30),
     "vision": ChainSpec("vision", "VISION_CHAIN", "nvidia", 90, 60, 60),
@@ -355,7 +363,7 @@ def chain_spec(task: str) -> ChainSpec:
 
 
 def chain_names(spec: ChainSpec) -> list[str]:
-    default = spec.demo_default if spec.demo_default and demo_mode() else spec.default
+    default = spec.demo_default if spec.demo_default and synthetic_only() else spec.default
     return [n.strip().lower() for n in (_env(spec.env) or default).split(",") if n.strip()]
 
 
@@ -426,7 +434,7 @@ class Router:
                                      final=lambda: None).invoke(
             messages, validate=check, patient_content=patient or spec.name == "vision",
             redact=lambda m: redact_messages(m, redact),
-            patient_ok=DEMO_PATIENT_OK if demo_mode() and spec.name != "vision" else ())
+            patient_ok=DEMO_PATIENT_OK if synthetic_only() and spec.name != "vision" else ())
         if out.provider == "final":
             raise NoProviderAvailable("all providers failed: " + "; ".join(
                 f"{a.provider}: {a.outcome}" for a in out.attempts))

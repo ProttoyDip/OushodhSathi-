@@ -3,7 +3,7 @@ from tests.conftest import owner_of
 import pytest
 
 from app import llm_router, notify
-from tests.conftest import active_reviewer, admin_login
+from tests.conftest import PHARMACIST, active_reviewer, admin_login
 DEMO_TOKEN = {"X-Reviewer-Token": "test-token"}
 
 
@@ -17,7 +17,7 @@ def with_duplicate(client, pid, h):
     for brand in ("Napa", "Ace"):
         assert client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": brand}, headers=h).status_code == 201
     client.post(f"/patients/{pid}/check", headers=h)
-    return client.get(f"/patients/{pid}/flags?view=reviewer", headers=DEMO_TOKEN).json()
+    return client.get(f"/patients/{pid}/flags?view=reviewer", headers=PHARMACIST).json()
 
 
 def new_reviewer(client, name="Pharm. Rahman", role="pharmacist", admin=None):
@@ -104,7 +104,7 @@ def test_export_has_confirmed_findings_only(client):
     for b in ("Napa", "Ace", "Rivotril", "Tryptin"):
         client.post(f"/patients/{pid}/items?confirmed=true", json={"brand": b, "prescriber": b}, headers=h)
     client.post(f"/patients/{pid}/check", headers=h)
-    flags = client.get(f"/patients/{pid}/flags?view=reviewer", headers=DEMO_TOKEN).json()
+    flags = client.get(f"/patients/{pid}/flags?view=reviewer", headers=PHARMACIST).json()
     client.post(f"/flags/{flags[0]['id']}/review", headers=owner_of(client, flags[0]['id']), json={"status": "confirmed", "note": "ok"})
     data = client.get(f"/patients/{pid}/export", headers=h).json()
     assert len(data["confirmed_findings"]) == 1 and len(data["medicines"]) == 4

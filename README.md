@@ -18,12 +18,13 @@ strips; and a registered pharmacist or doctor confirms every finding before the 
 
 | | |
 | --- | --- |
-| **Live app** | <https://oushodhsathi.vercel.app> (English and Bangla; switch at the top right) |
-| **Guided walkthrough** | [/demo](https://oushodhsathi.vercel.app/demo): the whole story, step by step with the arrow keys, on an invented household |
+| **Judge demo** | <https://oushodhsathi-demo.vercel.app>: use this for the walkthrough. Invented households only, demo sign-in buttons, resets itself (English and Bangla; switch at the top right) |
+| **Pilot** | <https://oushodhsathi.vercel.app>: the real-family pilot with demo mode off. Personal, checked reviewer accounts only; no demo logins |
+| **Guided walkthrough** | [/demo](https://oushodhsathi-demo.vercel.app/demo): the whole story, step by step with the arrow keys, on an invented household |
 | **Demo video** | [Watch on YouTube](https://youtu.be/4otfEkUm2-I) |
-| **Live numbers** | [/docs](https://oushodhsathi.vercel.app/docs): evaluation results, served from the results files |
-| **Reviewer dashboard** | [/review](https://oushodhsathi.vercel.app/review): on the judge demo, "Sign in as demo pharmacist" or "Sign in as demo doctor" |
-| **Try it yourself** | [/start](https://oushodhsathi.vercel.app/start) creates a private household that opens only with its own link |
+| **Live numbers** | [/docs](https://oushodhsathi-demo.vercel.app/docs): evaluation results, served from the results files |
+| **Reviewer dashboard** | [/review](https://oushodhsathi-demo.vercel.app/review): on the judge demo, "Sign in as demo pharmacist" or "Sign in as demo doctor" |
+| **Try it yourself** | [/start](https://oushodhsathi-demo.vercel.app/start) creates a private household that opens only with its own link |
 
 The API runs on a free hosting plan. It is kept awake from 06:00 to 24:00 Bangladesh time; outside those hours the first visit can take a minute or two while it starts, and the app shows a "Starting the server" notice and continues by itself.
 
@@ -52,14 +53,17 @@ The API runs on a free hosting plan. It is kept awake from 06:00 to 24:00 Bangla
 
 ## A 3-minute tour for judges
 
-1. **Open the [walkthrough](https://oushodhsathi.vercel.app/demo)** and press → to step through: a shelf of strips
+Everything below is on the judge demo, <https://oushodhsathi-demo.vercel.app>. The pilot
+(<https://oushodhsathi.vercel.app>) runs with demo mode off, so its demo buttons and the shared token do not work there.
+
+1. **Open the [walkthrough](https://oushodhsathi-demo.vercel.app/demo)** and press → to step through: a shelf of strips
    is scanned, the list builds itself, and *Napa* and *Ace* snap together as the same medicine.
 2. **Open the family app** from the demo bar at the top of the walkthrough: confirmed findings in Bangla,
    *Today's medicines* and the printable passport (switch to English at the top right).
-3. **Open the [reviewer dashboard](https://oushodhsathi.vercel.app/review)** with the token from the Judge Access
+3. **Open the [reviewer dashboard](https://oushodhsathi-demo.vercel.app/review)** with the token from the Judge Access
    Note. Press **J/K** to move through findings, open **"Why?"** on one, and press **C** to confirm.
-4. **Try the [daily check-in simulator](https://oushodhsathi.vercel.app/call-demo):** the Bangla call with keys 1, 2 and 9.
-5. **Check the numbers on [/docs](https://oushodhsathi.vercel.app/docs)**: they are read from the same results files as this page.
+4. **Try the [daily check-in simulator](https://oushodhsathi-demo.vercel.app/call-demo):** the Bangla call with keys 1, 2 and 9.
+5. **Check the numbers on [/docs](https://oushodhsathi-demo.vercel.app/docs)**: they are read from the same results files as this page.
 
 A demo bar on `/demo`, `/p/1` and `/review` resets the invented household in about a second.
 

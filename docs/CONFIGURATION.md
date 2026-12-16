@@ -18,6 +18,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `OPENROUTER_API_KEY` (secret) | unset |  |
 | `OPENROUTER_VISION_MODEL` | unset | blank = auto-pick a free image model |
 | `OPENROUTER_TEXT_MODEL` | unset | blank = auto-pick a free text model |
+| `OPENROUTER_ZDR_MODEL` | unset | openrouter-zdr (zero data retention forced): blank = z-ai/glm-5.3:free |
 | `NARAROUTER_BASE_URL` | unset | e.g. https://router.bynara.id/v1 |
 | `NARAROUTER_API_KEY` (secret) | unset |  |
 | `NARAROUTER_MODEL` | unset |  |
@@ -111,7 +112,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `SATHI_CHAIN` | `nvidia,nararouter,explab,ollama` | Sathi's fallback chain in order (8 s; docs/LLM_FALLBACK.md) |
+| `SATHI_CHAIN` | `nvidia,openrouter-zdr,nararouter,explab,ollama` | Sathi's fallback chain in order (8 s; docs/LLM_FALLBACK.md) |
 | `SATHI_INTENT_MODEL` | `off` | escalate-only intent classifier; turn on only after eval/run_intent_eval.py passes (200+ human held-out examples) |
 | `EMBEDDINGS_DISABLED` | unset | 1 = never call the embeddings API (Sathi uses keyword search only) |
 | `HELP_INDEX_ON_START` | unset | 1 = build Sathi's vector index at start-up if it is empty (needs NVIDIA_API_KEY) |

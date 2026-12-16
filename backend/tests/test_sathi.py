@@ -197,6 +197,17 @@ def test_patient_name_never_reaches_the_model():
     assert router.calls and "Rahima" not in sent
 
 
+PHONES = ("01711000000", "+8801711000000", "8801711000000", "01711-000000", "০১৭১১০০০০০০", "+৮৮০১৭১১-০০০০০০")
+
+
+@pytest.mark.parametrize("phone", PHONES)
+def test_phone_numbers_never_reach_the_model(phone):
+    router = FakeRouter({"text": "APP", "sathi": "not json"})
+    sathi.ask(f"amar number {phone}, passport print kora jay?", "bn", 1, router)
+    sent = json.dumps([m for _, msgs in router.calls for m in msgs], ensure_ascii=False)
+    assert router.calls and "1711" not in sent and "১৭১১" not in sent, phone
+
+
 def test_next_step_rewording_keeps_numbers_honest():
     step = next_step(StepContext(unconfirmed=3, any_items=True), 1)
     ok, how = sathi.phrase_next_step(step, "en", FakeRouter({"sathi": "3 medicines are waiting for you to check."}))

@@ -199,6 +199,18 @@ def test_explanation_redacts_patient_name(two_providers):
     assert seen and "Rahima" not in json.dumps(seen, ensure_ascii=False)
 
 
+def test_explanation_redacts_phone_numbers(two_providers):
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return _reply("ঠিক আছে।")
+
+    explain_flag(_flag(), ITEMS, "Call the son on 01711-000000 or ০১৮১১০০০০০০", _router(handler), redact=[])
+    sent = json.dumps(seen, ensure_ascii=False)
+    assert seen and "1711" not in sent and "১৮১১" not in sent
+
+
 def test_agent_output_validation_rejects_bad_json():
     with pytest.raises(Exception):
         Extraction.model_validate({"items": [{"brand": "", "confidence": 2}]})

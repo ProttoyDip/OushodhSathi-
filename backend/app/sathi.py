@@ -21,7 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from . import guard, help_index, intent_classifier, prompts
-from .explain import is_good_bangla, is_safe
+from .explain import is_good_bangla, is_safe, redact_phones
 from .llm_router import NoProviderAvailable, Router, parse_json
 from .next_step import NextStep
 
@@ -82,7 +82,7 @@ def _redact(text: str, names: list[str]) -> str:
     for n in names:
         if n and len(n) >= 2:
             text = re.sub(re.escape(n), "রোগী", text, flags=re.IGNORECASE)
-    return text
+    return redact_phones(text)
 
 
 def _guide_answer(hit: help_index.Hit, lang: Lang, pid: int) -> SathiReply:

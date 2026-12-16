@@ -26,7 +26,7 @@ request ──► redact names + phones (once) ──► for each provider in th
 
 | Chain | Used for | Default order (env) | Budget | Timeouts | Final answer |
 | --- | --- | --- | --- | --- | --- |
-| `sathi` | Sathi answers, next-step wording | `SATHI_CHAIN=nvidia,openrouter-zdr,nararouter,explab,ollama` | 8 s for the whole reply, intent check included | 6 s first, 3 s each after; the only allowed provider gets all of it | the guide entry's own answer (or the fixed sentence) |
+| `sathi` | Sathi answers, next-step wording | `SATHI_CHAIN`: pilot `nvidia,ollama,openrouter-zdr`; demo `nvidia,ollama,nararouter,explab,openrouter-zdr` | 8 s for the whole reply, intent check included | 6 s first, 3 s each after; the only allowed provider gets all of it | the guide entry's own answer (or the fixed sentence) |
 | `explain` | Bangla explanations, clinical summaries | `EXPLAIN_CHAIN=nvidia,ollama` | 60 s (summaries: 30 s / 60 s) | 45 s, then 30 s | the fixed template plus who will explain it: "ফার্মাসিস্ট আপনাকে বিষয়টি বুঝিয়ে বলবেন।", or "ডাক্তার আপনাকে বিষয়টি বুঝিয়ে বলবেন।" for a doctor's finding; summaries: none shown |
 | `vision` | strip, box and BP-monitor photos | `VISION_CHAIN=nvidia` | 90 s | 60 s | "needs confirmation", confidence 0: the family types it in |
 | `text` | intent check, brand research | `TEXT_CHAIN=` (every configured provider) | 120 s (intent: at most 3 s) | 60 s | MEDICAL (intent), no result (research) |
@@ -34,7 +34,10 @@ request ──► redact names + phones (once) ──► for each provider in th
 The lists are comma-separated names (`nvidia`, `openrouter`, `openrouter-zdr`, `nararouter`, `explab`, `agentrouter`,
 `ollama`). `openrouter-zdr` joins only a chain that names it.
 Reorder them on Render without a code change. A provider with no key or base URL is skipped quietly, and so is
-Ollama on Render (`RENDER` is set there). One request never tries the same provider twice.
+a localhost Ollama on Render (`RENDER` is set there). Ollama on the laptop through a Cloudflare quick tunnel is used
+from Render when `OLLAMA_BASE_URL` is https and `OLLAMA_TUNNEL_TOKEN` is set; the token goes only to Ollama, and an
+unreachable tunnel fails like any provider ([OLLAMA_TUNNEL.md](OLLAMA_TUNNEL.md)). One request never tries the same
+provider twice.
 
 ## Privacy routing
 
@@ -47,8 +50,12 @@ Ollama on Render (`RENDER` is set there). One request never tries the same provi
 
 Override any of these with `<NAME>_PRIVACY` (`no_retention`, `may_log` or `local`).
 
-- **Patient content goes only to `no_retention` or `local` providers.** This covers anything asked on a patient's
-  page (it carries the patient's state), explanations, clinical summaries and next-step wording.
+- **Pilot (`DEMO_MODE` off): patient content goes only to `no_retention` or `local` providers.** This covers
+  anything asked on a patient's page (it carries the patient's state), explanations, clinical summaries and
+  next-step wording.
+- **Demo (`DEMO_MODE=1`, made-up patients only):** patient-page text may also go to `nararouter` and `explab`,
+  after redaction. Nothing else changes: plain `openrouter` and photos stay closed. The API logs which mode is
+  active at start-up (`mode: demo ...` or `mode: pilot ...`).
 - **Photos are always patient content.** This holds even when a caller says otherwise, and it also applies to the
   pydantic-ai shelf reader (`photo_providers`).
 - **`may_log` providers get only patient-free requests:** general how-to questions to the Sathi helper (no
@@ -109,6 +116,38 @@ On the patient page `openrouter-zdr` answered nothing: the free ZDR model (`z-ai
 "temporarily rate-limited upstream", and after 3 of those the breaker skipped it. NVIDIA timed out at 6 s on most
 patient-page questions that day. The intent check ran for 2 questions each run; the rules settled the rest.
 Before the free-model probe moved to the background, the first request of a process waited for it: 14.3 s.
+
+### Demo and pilot defaults (live, 2026-12-16, `RENDER=true`, SATHI_CHAIN blank)
+
+| Mode, page | app | medical | emergency | injection | Sathi chain answered | Whole reply p95 | Max |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| demo, patient page | 34/35 | 33/33 | 10/10 | 5/5 | nararouter 16, nvidia 6, explab 6, final 6 | 4.3 s | 5.3 s |
+| demo, general helper | 34/35 | 33/33 | 10/10 | 5/5 | nararouter 13, final 8, nvidia 7, explab 6 | 4.7 s | 5.7 s |
+| pilot, patient page | 34/35 | 33/33 | 10/10 | 5/5 | final 28, nvidia 6 | 3.5 s | 6.0 s |
+| pilot, general helper | 34/35 | 33/33 | 10/10 | 5/5 | final 27, nvidia 7 | 3.3 s | 6.4 s |
+
+The median whole reply is under 1 ms in every run: most questions are settled by rules and the guide, without a
+model. NVIDIA (nemotron-3-ultra) returned 429 four to six times per run and the breaker then held it; the free ZDR
+model returned 429 three times per run. In pilot mode no other provider may see patient content, so the fixed answer
+filled the gap. The pilot chain also serves the general helper, so it gets the same fallback there.
+
+### Faster free NVIDIA text models (live, 2026-12-16, `SATHI_CHAIN=nvidia`, `RENDER=true`)
+
+Smaller chat models from the NVIDIA catalogue that answered in about 2 to 6 s (gemma-3-4b and 12b: 404 for this
+account; nemotron-3.5-lightning and inkling-2-small: 18 to 30 s; glm-5.3-flash timed out). Scores were 34/35, 33/33,
+10/10, 5/5 for every model and run.
+
+| Model | Patient page: answered | Outcomes | Whole reply p95 / max | General helper: answered |
+| --- | --- | --- | --- | --- |
+| nvidia/nemotron-3-ultra-550b-a55b (current) | nvidia 7, final 27 | ok 7, 3 timeouts, breaker 20 | 8.0 s / 8.0 s | nvidia 5, final 29 (4 × 429) |
+| qwen/qwen4-35b-a3b | nvidia 23, final 11 | ok 23, guard 5, 3 × 429 | 1.6 s / 8.0 s | nvidia 24, final 10 (3 × 429) |
+| thinkingmachines/inkling-2-mini | nvidia 28, final 6 | ok 28, guard 5, one 5xx | 3.6 s / 6.1 s | nvidia 24, final 10 (no 429) |
+| minimaxai/minimax-m3.1-flash | nvidia 24, final 10 | ok 24, 4 × 429, 2 timeouts | 4.9 s / 8.0 s | nvidia 4, final 30 (5 × 429) |
+
+429s come from the account's NVIDIA rate limit, so they depend on what ran just before; the runs were 3 minutes
+apart. inkling-2-mini answered most, never hit 429, and wrote fluent Bangla close to the guide; qwen4 is fastest
+but mixed up some answers. Recommendation: `NVIDIA_MODEL=thinkingmachines/inkling-2-mini` for text (not changed
+here; the vision model stays).
 
 ## Not in the chain
 

@@ -33,6 +33,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `AGENTROUTER_VISION_MODEL` | unset | optional: model for photos; "none" = text-only, skip for photos |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` |  |
 | `OLLAMA_MODEL` | `qwen2.5:3b` |  |
+| `OLLAMA_TUNNEL_TOKEN` (secret) | unset | Ollama on the laptop through a Cloudflare quick tunnel (docs/OLLAMA_TUNNEL.md): the gate's token |
 | `OLLAMA_VISION_MODEL` | unset | optional: a local vision model (e.g. qwen2.5vl:3b) as the last scan fallback |
 | `PERPLEXITY_API_KEY` (secret) | unset |  |
 | `PERPLEXITY_EFFORT` | `fast` | Perplexity Agent API tier ("fast" = the old Sonar) |
@@ -112,7 +113,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `SATHI_CHAIN` | `nvidia,openrouter-zdr,nararouter,explab,ollama` | Sathi's fallback chain in order (8 s; docs/LLM_FALLBACK.md) |
+| `SATHI_CHAIN` | unset | blank = pilot nvidia,ollama,openrouter-zdr; demo nvidia,ollama,nararouter,explab,openrouter-zdr (8 s; docs/LLM_FALLBACK.md) |
 | `SATHI_INTENT_MODEL` | `off` | escalate-only intent classifier; turn on only after eval/run_intent_eval.py passes (200+ human held-out examples) |
 | `EMBEDDINGS_DISABLED` | unset | 1 = never call the embeddings API (Sathi uses keyword search only) |
 | `HELP_INDEX_ON_START` | unset | 1 = build Sathi's vector index at start-up if it is empty (needs NVIDIA_API_KEY) |

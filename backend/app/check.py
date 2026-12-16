@@ -52,6 +52,7 @@ REPORTS_PER_DAY = 10
 CACHE_HOURS = 24
 DAY, HOUR = 86400, 3600
 MAX_PHOTO_BYTES = 12 * 1024 * 1024
+MAX_PIXELS = 40_000_000  # a 40 MP phone photo is the largest real pack picture
 BRANDS_FULL = Path(__file__).resolve().parent.parent / "data" / "brands_full.csv"
 
 REGISTER_SOURCE = "Medicinal Products in Bangladesh (Mendeley Data, doi:10.17632/zhtvkny53n.1)"
@@ -183,7 +184,11 @@ def phash(data: bytes) -> str:
     """dHash (9x8 grey, neighbour differences): the same photo, re-sent or re-compressed, gives the same 64 bits.
     shortcut: exact hash match only, not a Hamming-distance search; widen if near-duplicates slip through."""
     from PIL import Image
-    img = Image.open(io.BytesIO(data)).convert("L").resize((9, 8))
+    img = Image.open(io.BytesIO(data))  # reads the header only
+    if img.width * img.height > MAX_PIXELS:  # a few kB can declare a size that fills the server's memory
+        raise ValueError("too many pixels")
+    img.draft("RGB", (64, 64))  # JPEG decodes at reduced size; no-op for other formats
+    img = img.convert("L").resize((9, 8))
     px = img.tobytes()
     bits = "".join("1" if px[r * 9 + c] > px[r * 9 + c + 1] else "0" for r in range(8) for c in range(8))
     return f"{int(bits, 2):016x}"

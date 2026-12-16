@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -2095,6 +2095,13 @@ class PushKeysIn(BaseModel):
 class PushSubIn(BaseModel):
     endpoint: str = Field(max_length=1000, pattern=r"^https://")
     keys: PushKeysIn
+
+    @field_validator("endpoint")
+    @classmethod
+    def _push_service(cls, v: str) -> str:
+        if not push.allowed_endpoint(v):
+            raise ValueError("not a browser push service")
+        return v
 
 
 class PushEndpointIn(BaseModel):

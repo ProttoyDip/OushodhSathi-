@@ -30,6 +30,18 @@ def _env(name: str) -> str:
     return os.getenv(name, "").strip()
 
 
+# The server POSTs to a subscription endpoint, so only the browsers' own push services are accepted (no SSRF).
+PUSH_HOSTS = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
+
+
+def allowed_endpoint(url: str) -> bool:
+    from urllib.parse import urlsplit
+    u = urlsplit(url)
+    host = (u.hostname or "").lower()
+    return u.scheme == "https" and not u.username and u.port in (None, 443) and any(
+        host == h or host.endswith("." + h) for h in PUSH_HOSTS)
+
+
 def configured() -> bool:
     return bool(_env("VAPID_PUBLIC_KEY") and _env("VAPID_PRIVATE_KEY"))
 

@@ -38,6 +38,15 @@ Close: "AI reads, rules decide, a pharmacist or doctor confirms, and the family 
 
 Day before: follow the "Congress Day checklist" in [OLLAMA_TUNNEL.md](OLLAMA_TUNNEL.md).
 
+- [ ] Run the pre-flight from the repository root. It wakes both APIs (up to 90 s each) and covers the
+      next three lines; it prints PASS/FAIL per check and exits 1 on any failure:
+
+      ```
+      backend/.venv/Scripts/python scripts/congress_check.py
+      ```
+
+      It calls the pilot's `/jobs/tick` without the secret and expects it refused (the API answers 404 on
+      purpose); a 503 there means `TICK_SECRET` is not set on Render. It reads only the demo household.
 - [ ] Wake both APIs (each can take about a minute):
       `curl https://oushodhsathi-demo-api.onrender.com/health` shows `"demo_mode": true`;
       `curl https://oushodhsathi-api.onrender.com/health` shows `"demo_mode": false`.

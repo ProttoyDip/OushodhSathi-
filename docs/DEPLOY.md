@@ -37,7 +37,7 @@ A free Render service sleeps after about 15 idle minutes and takes up to about 2
 
 - **[Keeping the free API awake](KEEP_AWAKE.md)**: cron-job.org (main) and
   [`.github/workflows/keep-awake.yml`](../.github/workflows/keep-awake.yml) (backup) call `/ping` every 10 minutes
-  and `/jobs/tick` every 5. Keep only the demo API awake around the clock: the free plan's 750 hours a month cover
+  and `/jobs/tick` every 10. Keep only the demo API awake around the clock: the free plan's 750 hours a month cover
   one service, not two.
 - The frontend never shows an error just because the API is asleep: `lib/api.ts` waits for `/health` and retries
   once (only if the server really was down, so nothing runs twice), and `components/ServerWaking.tsx` tells the

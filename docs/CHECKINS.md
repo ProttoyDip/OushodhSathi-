@@ -29,7 +29,7 @@ greeting → for each approved slot: "সকালের ওষুধ খেয�
 ```
 
 - **Keys:** 1 is taken, 2 is not taken, 9 is emergency. With no key, the call repeats the question once, then moves on without recording anything.
-- **Scheduling:** `POST /jobs/tick` (header `X-Tick-Secret` = `TICK_SECRET`), called by cron-job.org every 5 minutes, places the due calls among its other work (`_due_tasks` in `backend/app/main.py`). The old `check-in-calls.yml` workflow is gone.
+- **Scheduling:** `POST /jobs/tick` (header `X-Tick-Secret` = `TICK_SECRET`), called by cron-job.org every 10 minutes, places the due calls among its other work (`_due_tasks` in `backend/app/main.py`). The old `check-in-calls.yml` workflow is gone.
   - One retry 15 minutes after an unanswered call, and at most two attempts a day.
   - Running it twice never places a call twice.
 - **Provider interface:** `place_call`, `parse_webhook` and `verify_signature`.

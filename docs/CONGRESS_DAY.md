@@ -58,7 +58,28 @@ Day before: follow the "Congress Day checklist" in [OLLAMA_TUNNEL.md](OLLAMA_TUN
       `OLLAMA_TUNNEL_TOKEN` set on Render. Optional: Sathi answers without it.
 - [ ] Optional cron-job.org job for the demo API's `/jobs/tick` (07:00 to 20:00 Dhaka, 26 Dec only).
 - [ ] Phone charged, on mobile data as well as the venue Wi-Fi.
-- [ ] Offline screenshots of every step above, plus the video downloaded, in one folder.
+- [ ] Offline screenshots of every step above, plus the video downloaded, in one folder. The screenshots are in
+      [congress/screens/](congress/screens/) (see the table below).
+
+### Walkthrough smoke test (17 Dec 2026)
+
+Playwright at phone width (390 x 844, English, reduced motion) on <https://oushodhsathi-demo.vercel.app>
+only; every request to the pilot site and pilot API was blocked. Read-only apart from the demo
+pharmacist sign-in and one typed pack check. Time is from the click or page open until the step's
+content was on screen; no step took over 5 s.
+
+| # | Step | Screenshot | Time | Console errors |
+| --- | --- | --- | --- | --- |
+| 1 | Landing `/` | [01-landing.jpg](congress/screens/01-landing.jpg) | 1.6 s | none |
+| 2 | "See the demo first" to `/p/1` | [02-demo-login.jpg](congress/screens/02-demo-login.jpg) | 1.0 s | 404 for `/5da4d691a7c354e8/script.js` (a Vercel analytics script the project does not serve); harmless |
+| 3 | Family feed: "Midday medicine not marked as taken" | [03-family-feed-missed-dose.jpg](congress/screens/03-family-feed-missed-dose.jpg) | 1.3 s | none |
+| 4 | Medicine card `/p/1/confirm` | [04-medicine-card.jpg](congress/screens/04-medicine-card.jpg) | 1.0 s | none |
+| 5 | `/review`, sign in as the demo pharmacist, queue (9) | [05-pharmacist-queue.jpg](congress/screens/05-pharmacist-queue.jpg) | 1.9 s | one 401 (a session check before sign-in) |
+| 6 | `/check`, typed "Napa": "Matches the records we checked" | [06-pack-check.jpg](congress/screens/06-pack-check.jpg) | 1.9 s | none |
+| 7 | Sathi: "How do I print the passport?" answered from the app guide | [07-sathi.jpg](congress/screens/07-sathi.jpg) | 3.0 s (answer 1.9 s) | none |
+
+In two of five runs React logged a hydration warning (#418) once, on `/check` or
+`/review/pharmacist`; the page rendered and worked each time.
 
 ## 4. What we built since the submission (15 Dec)
 

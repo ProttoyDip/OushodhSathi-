@@ -137,8 +137,9 @@ def evaluate(store: Store, brand: str, maker: str | None = None, expiry: str | N
     if qr_text and qr_text.strip():
         u = urlparse(qr_text.strip())
         host = (u.hostname or "").lower()
+        official = host == DGDA_HOST or host.endswith("." + DGDA_HOST) or qr_verify.listed(qr_text.strip(), store.official_domains())
         status = ("not_a_link" if u.scheme not in ("http", "https") or not host
-                  else "match" if host == DGDA_HOST or host.endswith("." + DGDA_HOST) else "elsewhere")
+                  else "match" if official else "elsewhere")
         add("qr", status, "qr_code", _today(), host=host or None)
     if checklist:
         concerns = sorted(k for k, v in checklist.items() if v is False)

@@ -45,6 +45,12 @@ export function JudgeBar({ pid = 1, className }: { pid?: number; className?: str
               <Link href={href} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 font-medium text-ink underline-offset-4 hover:underline">{label}</Link>
             </span>
           ))}
+          {demoMode === true && (
+            <span className="inline-flex items-center">
+              <span aria-hidden className="px-1 text-ink-faint">·</span>
+              <a href="/api/docs" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 font-medium text-ink underline-offset-4 hover:underline">{t("api")}</a>
+            </span>
+          )}
         </nav>
         {demoMode === true && <button
           type="button"

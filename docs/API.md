@@ -1,9 +1,9 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-107 endpoints.
+110 endpoints.
 
-The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
+The interactive version (Swagger) runs at `/docs` on the demo API only: <https://oushodhsathi-demo.vercel.app/api/docs>, or http://localhost:8000/docs with `DEMO_MODE=true`.
 
 **Who may call it**
 
@@ -186,3 +186,6 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/ping` | public | Instant: no database, no AI, no files. |
 | `GET` | `/ping/db` | public | One trivial query, once a day: a free Supabase project pauses after a week without activity. |
 | `POST` | `/jobs/tick` | public | Runs all due work within ~20 s (free cron services stop waiting at 30). |
+| `GET` | `/docs` | public | Swagger UI, on the demo API only. |
+| `GET` | `/openapi.json` | public | The OpenAPI schema behind /docs, on the demo API only. |
+| `GET` | `/docs-assets/{name}` | public | The two Swagger UI files, on the demo API only. |

@@ -81,3 +81,5 @@ One line per design decision: what was decided and why. Newest last.
   - The full waking screen also covers a household page that was already loaded if the phone loses its connection, until the API answers again. Nothing typed is lost. Fix: keep loaded pages visible under the small note.
   - On `/check`, a typed or photo check still running when the visitor opens the QR tab shows its result under the QR tab. Fix: drop the late result.
 - `npm audit --omit=dev` lists 2 high and 2 moderate advisories in packages we already had (`postcss` inside `next`, `es-toolkit` through `recharts`, `next`, `semver`); they go with the dependency upgrades (LOW 7).
+- Swagger UI (25 Dec) is served by the demo API only, at `/api/docs` on the demo site, from our own copy of swagger-ui-dist with relative addresses, so the site's Content-Security-Policy did not change. On the pilot `/docs`, `/redoc` and `/openapi.json` answer 404; before this they were public there.
+- The typed pack check now uses the same list of official sites as the QR tab: a listed site is named, any other link gets the fixed "can't confirm" sentence.

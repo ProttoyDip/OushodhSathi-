@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { buttonStyles, FamilyHeader, familyWidth } from "@/components/Chrome";
 import { FlagResult } from "@/components/FlagResult";
+import { SavingsCard } from "@/components/SavingsCard";
 import { ErrorState, Skeleton } from "@/components/States";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -76,6 +77,7 @@ export default function ResultsPage() {
             </Link>
           </>
         )}
+        <div className="mt-6 empty:hidden"><SavingsCard pid={pid} /></div>
       </main>
     </>
   );

@@ -126,3 +126,14 @@ def test_the_demo_has_one_ticked_alternative_and_a_reset_keeps_it_at_one(client,
         items = client.get(f"/patients/{pid}/savings").json()["items"]
         assert [(i["brand"], i["alternative"]["brand"]) for i in items] == [("Angilock", "Osartil")]
         assert len(store._all("SELECT * FROM savings_approval")) == 1
+
+
+@pytest.mark.parametrize("page", ["(family)/p/[id]/report", "(family)/p/[id]/results", "passport/[id]"])
+def test_every_family_page_that_should_show_an_approved_brand_asks_for_it(page):
+    """The endpoint answered, but the results and passport pages never asked (found on the live demo, 2026-12-25)."""
+    assert "<SavingsCard pid={pid} />" in (ROOT / "frontend/src/app" / page / "page.tsx").read_text(encoding="utf-8")
+
+
+def test_the_card_says_ask_before_changing():
+    m = json.loads((ROOT / "frontend/messages/bn.json").read_text(encoding="utf-8"))["savings"]["line"]
+    assert m.startswith("একই ওষুধের কম দামের ব্র্যান্ড: {alt}") and m.endswith("বদলানোর আগে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন।")

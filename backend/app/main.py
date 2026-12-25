@@ -1,4 +1,4 @@
-"""OushodhSathi API. OpenAPI docs at /docs."""
+"""OushodhSathi API. OpenAPI docs at /docs, on the demo API only (app/api_docs.py)."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -53,7 +53,7 @@ from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
 from .savings import basis, find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts, admin, check, edge, family_notice, features, jobs, library, triage_ml  # noqa: E402
+from . import accounts, admin, api_docs, check, edge, family_notice, features, jobs, library, triage_ml  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -95,8 +95,8 @@ async def _lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="OushodhSathi API",
-    description="Medicine-safety review for elderly Bangladeshis. AI for perception, rules and humans for judgement.",
     version="0.1.0",
+    docs_url=None, redoc_url=None, openapi_url=None,  # api_docs.py serves them, on the demo API only
     lifespan=_lifespan,
 )
 app.add_middleware(
@@ -2189,7 +2189,7 @@ def calls_run_due(store: Store = Depends(get_store)) -> dict:
     return {**calls.run_due(store, call_provider(), _callback_url()), "whatsapp": wa.run_due(store, calls.dhaka_now())}
 
 
-@app.post("/calls/webhook/{name}", dependencies=[Depends(limit_writes)], response_model=None)
+@app.post("/calls/webhook/{name}", include_in_schema=False, dependencies=[Depends(limit_writes)], response_model=None)
 async def calls_webhook(name: str, request: Request, seq: int = 0, store: Store = Depends(get_store)) -> dict | Response:
     """Provider callbacks. Signature checked first; unknown calls are refused; `seq` (sent back in the
     callback URL) makes repeated deliveries harmless."""
@@ -2368,7 +2368,7 @@ def whatsapp_sim_text(cid: int, body: WaTextIn, request: Request, x_family_key: 
     return _wa_view(wa.typed(store, c, body.text, lambda p: _notify_emergency(p, "whatsapp_emergency")))
 
 
-@app.get("/whatsapp/webhook")
+@app.get("/whatsapp/webhook", include_in_schema=False)
 def whatsapp_verify(request: Request):
     """Meta's subscription check: echo hub.challenge when hub.verify_token matches WHATSAPP_VERIFY_TOKEN."""
     from fastapi.responses import PlainTextResponse
@@ -2379,7 +2379,7 @@ def whatsapp_verify(request: Request):
     return PlainTextResponse(q.get("hub.challenge", ""))
 
 
-@app.post("/whatsapp/webhook", dependencies=[Depends(limit_writes)])
+@app.post("/whatsapp/webhook", include_in_schema=False, dependencies=[Depends(limit_writes)])
 async def whatsapp_webhook(request: Request, store: Store = Depends(get_store)) -> dict:
     """Taps and messages from WhatsApp. The X-Hub-Signature-256 HMAC is checked over the raw body first."""
     import json
@@ -2468,3 +2468,6 @@ def reassign_flag(flag_id: int, body: ReassignIn, admin_user: dict = Depends(req
     store.audit(admin_user["email"], "flag.reassign", f"flag:{flag_id}",
                 {"from": f.routed_to, "to": body.routed_to, "reason": body.reason.strip()})
     return {"id": flag_id, "routed_to": body.routed_to}
+
+
+api_docs.install(app, demo_mode)  # last: it describes every route above

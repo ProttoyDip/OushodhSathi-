@@ -134,6 +134,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | `PATIENT_LIMIT_PER_IP` | `5` | new households per IP per hour |
 | `WRITE_LIMIT_PER_IP` | `120` | item, check and BP writes per IP per hour |
 | `SATHI_LIMIT_PER_IP` | `60` | questions to Sathi per IP per hour |
+| `SATHI_LIMIT_GLOBAL` | `500` | questions to Sathi per day, all visitors; past it, the guide's fixed answer |
 
 ## Other
 
@@ -146,6 +147,10 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 | `TEXT_CHAIN` | unset | intent check and brand research; blank = every configured provider |
 | `CALLS_DAILY_CAP` | `20` | calls a day across all households; one per household per slot, never 22:00-07:00 |
 | `AUTH_LIMIT_PER_IP` | `20` | sign-up, sign-in and password-reset tries per IP per hour |
+| `BANGLISH` | unset | Banglish questions to Sathi are answered in Bangla script (emergency words in Banglish always work) |
+| `ML_TRIAGE` | unset | reviewer queue: priority badge and "Notify family" (docs/ML_TRIAGE.md) |
+| `QR_VERIFY` | unset | /check: scan the pack's QR and show what an official site on the admin's list says |
+| `SAVINGS` | unset | cheaper same-medicine brands, shown to the family only after a pharmacist ticks them |
 | `ORIGIN_SECRET` (secret) | unset | long random string; Vercel adds it to every /api request (frontend/vercel.ts). When set, requests without it get 404, except /ping, /ping/db, /health, /jobs/tick and the provider webhooks. Blank = no gate (local work). Same value in Vercel. |
 | `TICK_SECRET` (secret) | unset | long random string; cron-job.org and GitHub Actions send it to POST /jobs/tick (docs/KEEP_AWAKE.md) |
 | `TURNSTILE_SECRET_KEY` (secret) | unset | Cloudflare Turnstile secret, checked on the server for the public medicine check (Stage G) |

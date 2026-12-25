@@ -22,7 +22,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-from . import guard, help_index, intent_classifier, prompts
+from . import banglish, features, guard, help_index, intent_classifier, prompts
 from .explain import is_good_bangla, is_safe
 from .llm.redact import redact as _redact  # re-exported: sathi._redact keeps working
 from .llm.chain import _CALLS, MIN_CALL_S, GuardFailure
@@ -96,6 +96,11 @@ def _guide_answer(hit: help_index.Hit, lang: Lang, pid: int) -> SathiReply:
                       actions=[Action(label=_t(lang, "এই পাতায় যান", "Open this screen"), route=e.route_for(pid))])
 
 
+def reply_lang(question: str, lang: Lang) -> Lang:
+    """Bangla and Banglish questions get Bangla; clear English keeps the screen's language (BANGLISH switch)."""
+    return "bn" if features.on("BANGLISH") and banglish.detect(question) != "en" else lang
+
+
 def _search(question: str, clean: str) -> list[help_index.Hit]:
     """Keyword and vector retrieval; if the embedding call is slow, keywords alone (local, instant)."""
     job = _CALLS.submit(help_index.search, question, vector_text=clean)  # names removed before anything is embedded
@@ -114,10 +119,18 @@ def classify_question(question: str, router: Router | None, redact: list[str] | 
         return "EMERGENCY", []
     if guard.is_injection(question):
         return "INJECTION", []
-    if guard.looks_medical(question):
+    # Banglish is also read in Bangla script; either reading may only make the answer safer
+    bangla = banglish.to_bangla(question) if features.on("BANGLISH") and banglish.detect(question) == "banglish" else None
+    if bangla and guard.is_emergency(bangla):
+        return "EMERGENCY", []
+    if bangla and guard.is_injection(bangla):
+        return "INJECTION", []
+    if guard.looks_medical(question) or (bangla and guard.looks_medical(bangla)):
         return "MEDICAL", []
     clean = _redact(question, redact or [])
     hits = _search(question, clean)
+    if bangla and (alt := help_index.keyword_search(bangla)) and alt[0].score > (hits[0].score if hits else 0):
+        hits = alt  # the guide's Bangla wording matched better
     top = hits[0].score if hits else 0
     if top >= help_index.STRONG_MATCH:
         intent = "APP"
@@ -141,6 +154,7 @@ def ask(question: str, lang: Lang, pid: int, router: Router | None, *,
         state: str = "", redact: list[str] | None = None) -> SathiReply:
     deadline = _clock() + ANSWER_BUDGET_S  # one budget for the whole reply
     question = question.strip()[:500]
+    lang = reply_lang(question, lang)
     if not question:
         return not_in_guide_reply(lang, pid)
     # on a patient's page the request carries the patient's state: only no_retention or local providers
@@ -166,7 +180,9 @@ def ask(question: str, lang: Lang, pid: int, router: Router | None, *,
     )
     # names and phone numbers are removed once, in Router.chat, before the first provider sees this
     messages = [
-        {"role": "system", "content": prompts.load("sathi_bn")},
+        {"role": "system", "content": prompts.load("sathi_bn") + (
+            "\n\n" + prompts.load("sathi_banglish")
+            if features.on("BANGLISH") and banglish.detect(question) == "banglish" else "")},
         {"role": "user", "content": f"App state: {state or 'unknown'}\nReply language: {lang}\n\n"
                                     f"Guide entries:\n{entries_text}\n\nQuestion: {question}"},
     ]

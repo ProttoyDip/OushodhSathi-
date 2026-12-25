@@ -63,7 +63,8 @@ def test_items_in_a_duplicate_finding_wait_for_the_reviewer():
     assert find_savings([med(id=7)], {7})["items"] == []
 
 
-def test_savings_endpoint_excludes_duplicates(client):
+def test_savings_endpoint_excludes_duplicates(client, monkeypatch):
+    monkeypatch.setenv("SAVINGS", "1")
     pid = client.post("/patients", json={"name": "Savings", "age": 70, "consent": True}).json()
     client.headers["X-Family-Key"] = pid["family_key"]
     pid = pid["id"]
@@ -72,7 +73,7 @@ def test_savings_endpoint_excludes_duplicates(client):
                     json={"brand": brand, "strength": strength, "form": "tablet", "schedule": ["morning"], "doses_per_day": 1})
     client.post(f"/patients/{pid}/check")
     client.post(f"/patients/{pid}/schedule/approve", json={"reviewer": "P"}, headers=TOKEN)
-    rows = client.get(f"/patients/{pid}/savings").json()["items"]
+    rows = client.get(f"/patients/{pid}/savings/review", headers=TOKEN).json()["items"]
     # Camlodin and Amdocal are a duplicate pair (amlodipine): no price suggestion for them
     assert [r["brand"] for r in rows] == ["Angilock"]
 

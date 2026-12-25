@@ -130,6 +130,19 @@ export interface Flag {
   patient?: { id: number; name: string; name_bn: string | null; age: number; is_demo: boolean } | null;
   /** Reviewer queue only: household risk used to order the queue (backend/app/triage.py). */
   priority?: { score: number; reasons: { code: RiskReason; points: number; value: number }[] };
+  /** Reviewer queue only, ML_TRIAGE: "who to call first", a synthetic prototype (backend/app/triage_ml.py). */
+  triage?: { level: "high" | "medium" | "low"; reasons: { code: TriageReason; value: number }[] };
+}
+
+export type TriageReason = "bp_high" | "bp_rising" | "missed_bp" | "missed_diabetes" | "insulin_sulfonylurea"
+  | "insulin_late" | "age_75" | "kidney" | "open_findings";
+
+/** Who would get the pharmacist's note: first names and channels, never an address or a number. */
+export interface NotifyPreview {
+  sent_at: string | null;
+  quiet: boolean;
+  text: { bn: string; en: string };
+  recipients: { id: string; name: string | null; role: "owner" | "caregiver" | "viewer" | null; channels: ("app" | "push" | "email")[] }[];
 }
 
 export type RiskReason = "open_red" | "open_amber" | "age" | "medicines" | "prescribers" | "acb";
@@ -208,6 +221,8 @@ export interface AuditEntry {
 export interface Health {
   status: string;
   demo_mode: boolean;
+  /** the Congress Day switches (backend/app/features.py); missing on an older API = off */
+  features?: { banglish: boolean; ml_triage: boolean; qr_verify: boolean; savings: boolean };
   providers: Record<"vision" | "text" | "explain_bn", string[]>;
   models: { vision: string; text: string; explain_bn_local: string | null };
   ollama_reachable: boolean;
@@ -508,6 +523,7 @@ export interface SavingsRow {
   alternative: { brand: string; mrp_bdt: number; pack_source: string };
   monthly_bdt: number;
   yearly_bdt: number;
+  shown?: boolean; // reviewer list only: ticked for the family
 }
 
 export interface Savings {
@@ -517,11 +533,12 @@ export interface Savings {
   notice_bn: string;
   notice_en: string;
   price_note: string;
+  price_as_of: string;
 }
 
 export type ActivityKind =
   | "scanned" | "sent_for_review" | "finding_confirmed" | "schedule_approved" | "schedule_updated" | "bp_logged"
-  | "pharmacist_replied" | "set_aside" | "visit_done" | "ramadan_requested" | "ramadan_approved" | "ramadan_ended";
+  | "pharmacist_replied" | "set_aside" | "visit_done" | "ramadan_requested" | "ramadan_approved" | "ramadan_ended" | "pharmacist_wants_talk";
 
 export interface ActivityEntry {
   kind: ActivityKind;

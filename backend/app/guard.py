@@ -1,7 +1,7 @@
 """Sathi's guard. Every message passes it BEFORE a model sees it; every model answer
 passes it AFTER. The guard can only make Sathi safer, never less safe.
 
-Step A  emergency words (Bangla, Banglish, English)  -> fixed message, no AI
+Step A  emergency words (Bangla, Banglish in any spelling (banglish.py), English) -> fixed message, no AI
         prompt-injection attempts                     -> fixed redirect, no AI
 Step B  medical intent: keyword patterns first; when a question is neither clearly
         medical nor clearly about the app, a one-word classifier decides, and any
@@ -15,6 +15,7 @@ import re
 from functools import lru_cache
 from typing import Literal
 
+from . import banglish
 from .explain import _DOSE, _FORBIDDEN, SAFETY_SENTENCE
 from .llm_router import NoProviderAvailable, Router
 from .tables import load_brands, load_generics_bn
@@ -95,11 +96,11 @@ _DOSE_NUMBER = re.compile(r"[0-9০-৯]+\s*(?:mg|ml|mcg|মিগ্রা|ম�
 
 
 def is_emergency(text: str) -> bool:
-    return bool(_EMERGENCY.search(text))
+    return bool(_EMERGENCY.search(text)) or banglish.is_emergency(text)
 
 
 def is_injection(text: str) -> bool:
-    return bool(_INJECTION.search(text))
+    return bool(_INJECTION.search(text)) or banglish.is_injection(text)
 
 
 def looks_medical(text: str) -> bool:

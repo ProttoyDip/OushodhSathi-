@@ -21,9 +21,12 @@
     "errorTooMany": "Too many tries from here just now. Please wait a little and try again.",
     "motionPause": "Pause motion",
     "motionPlay": "Play motion",
-    "waking": "Starting the server…",
-    "wakingBody": "After a quiet spell the first visit can take up to a minute or two. Please keep this page open; it will continue by itself.",
-    "storageTemporary": "Demo storage resets when the server sleeps. Don't use real data."
+    "waking": "Waking the server, about a minute…",
+    "wakingBody": "After a quiet spell the server goes to sleep. Keep this page open; it will continue by itself.",
+    "storageTemporary": "Demo storage resets when the server sleeps. Don't use real data.",
+    "wakingTime": "{s} seconds so far",
+    "asleep": "The server is still not answering.",
+    "asleepBody": "Check the internet connection, then try again."
   },
   "severity": {
     "red": "Doctor review",
@@ -113,7 +116,9 @@
     "cleanup": "Medicines to set aside",
     "cleanupHint": "Expired strips, and ones the pharmacist stopped",
     "settings": "Settings and privacy",
-    "settingsHint": "Email, private link, download or delete"
+    "settingsHint": "Email, private link, download or delete",
+    "call": "Daily check-in call",
+    "callHint": "Asks once a day whether the medicines were taken"
   },
   "scan": {
     "title": "Photograph the medicines",
@@ -123,8 +128,6 @@
     "tip2": "Use daylight",
     "tip3": "Keep the name and expiry readable",
     "tip4": "Cut strips are fine",
-    "takePhoto": "Take a photo",
-    "choosePhotos": "Choose from gallery",
     "selected": "{count, plural, =0 {No photos chosen} one {# photo chosen} other {# photos chosen}}",
     "removePhoto": "Remove photo",
     "read": "Read the medicines",
@@ -1153,9 +1156,59 @@
       "doneActive": "Your password is set. You can sign in now.",
       "doneWaiting": "Your password is set. You can sign in once the admin has checked your registration.",
       "signIn": "Go to sign in"
+    },
+    "triage": {
+      "badge": {
+        "high": "Priority: high",
+        "medium": "Priority: medium",
+        "low": "Priority: low"
+      },
+      "title": "Who to call first",
+      "caveat": "A prototype trained on synthetic data, not clinically validated. It only orders this queue; families never see it.",
+      "notify": "Notify family",
+      "to": "Who will get the note",
+      "shared": "Everyone with the family link",
+      "role": {
+        "owner": "owner",
+        "viewer": "viewer",
+        "caregiver": "caregiver"
+      },
+      "channel": {
+        "app": "in the app",
+        "push": "phone notification",
+        "email": "email"
+      },
+      "urgent": "Urgent: send to phones during quiet hours too",
+      "quiet": "It is quiet hours (22:00 to 07:00): unless urgent, the note goes to the app only.",
+      "message": "What will be sent",
+      "confirm": "{count, plural, one {Send to # person} other {Send to # people}}",
+      "cancel": "Cancel",
+      "sent": "The family has been told",
+      "sentAt": "Told at {time}. One note every 24 hours.",
+      "error": "The note could not be sent. Please try again.",
+      "reasons": {
+        "bp_high": "Very high home blood pressure: {value} times in 14 days",
+        "bp_rising": "Blood pressure is going up",
+        "missed_bp": "Blood pressure medicine not marked as taken: {value} times",
+        "missed_diabetes": "Diabetes medicine not marked as taken: {value} times",
+        "insulin_sulfonylurea": "Insulin together with a sulfonylurea",
+        "insulin_late": "Insulin marked after its set time: {value} times",
+        "age_75": "Aged 75 or over",
+        "kidney": "A kidney finding is on the list",
+        "open_findings": "Findings waiting for review: {value}"
+      }
+    },
+    "savings": {
+      "title": "Lower-price brands of the same medicine",
+      "help": "Same generic, strength, form and release type. The family sees one only after you tick it.",
+      "row": "{brand} ({now}) · {alt} ({other}) · {strength} {form} · about {month} a month",
+      "show": "Show to family",
+      "price": "Demo reference prices ({date}), not live MRPs.",
+      "error": "Not saved. Please try again."
     }
   },
   "start": {
+    "ageRange": "Enter an age from 18 to 120.",
     "title": "Add a family member",
     "intro": "Make a private medicine list for the person whose medicines you look after. It takes a minute.",
     "nameBn": "Name in Bangla",
@@ -1260,7 +1313,8 @@
     "greet3": "I can help you.",
     "greetDismiss": "Close this message",
     "startToAsk": "To send this to a pharmacist, first start your family's medicine list. It takes a minute.",
-    "startList": "Start your family's list"
+    "startList": "Start your family's list",
+    "placeholderBanglish": "Type in Bangla, Banglish or English"
   },
   "questions": {
     "title": "Questions to the pharmacist",
@@ -1364,16 +1418,15 @@
   },
   "savings": {
     "title": "Same medicine, lower price",
-    "none": "No lower-price brand of exactly the same medicine, strength and form was found.",
-    "perYear": "a year ({month} a month), if the pharmacist agrees",
-    "perTablet": "{now} → {other} a tablet",
-    "saves": "{month} a month · {year} a year",
     "ask": "Ask the pharmacist",
-    "question": "Can we switch to the lower-MRP brand of {generic} ({alt})? We now take {brand}.",
+    "question": "We would like to know about {alt}, a lower-price brand of the same medicine as {brand}. Would it be right for us?",
     "sent": "Sent to the pharmacist.",
     "seeQuestions": "See your questions",
     "failed": "Could not send. Please try again.",
-    "priceNote": "Demo reference prices — verify the MRP at the pharmacy. Only the same generic, strength and form are compared."
+    "priceNote": "Prices: {source}, {date}. Check the MRP on the pack at the pharmacy.",
+    "line": "A lower-price brand of the same medicine: {alt} (about {month} less a month). Ask your doctor or pharmacist before any change.",
+    "for": "You take now: {brand} · {generic} {strength}",
+    "source": "this app's demo reference list"
   },
   "activity": {
     "title": "What happened",
@@ -1392,7 +1445,8 @@
       "ramadan_ended": "Back to the usual schedule",
       "missed_morning": "Morning medicine not marked as taken",
       "missed_noon": "Midday medicine not marked as taken",
-      "missed_night": "Evening medicine not marked as taken"
+      "missed_night": "Evening medicine not marked as taken",
+      "pharmacist_wants_talk": "Your pharmacist would like to talk about {name}'s medicines today. Send a question in the app when convenient, or wait for a call. In an emergency, call 999."
     }
   },
   "digest": {
@@ -1405,6 +1459,7 @@
   },
   "judge": {
     "label": "Demo & judges",
+    "seeDemo": "See the demo",
     "family": "Family view",
     "reviewer": "Reviewer queue",
     "passport": "Passport",
@@ -1569,7 +1624,18 @@
     "storageTitle": "Pack photos",
     "storageDb": "{n} of {cap} photos · {size} in the database",
     "storageSupabase": "{n} photos in Supabase Storage",
-    "checkUsage": "Public checks today: {typed} typed, {photos} / {budget} photos · {reports} reports in all"
+    "checkUsage": "Public checks today: {typed} typed, {photos} / {budget} photos · {reports} reports in all",
+    "domains": {
+      "title": "Official sites for QR codes",
+      "body": "/check opens links to these sites only. Add a site only after opening it yourself and making sure.",
+      "domain": "Domain",
+      "name": "Whose site",
+      "source": "Where you confirmed it (https link)",
+      "add": "Add",
+      "remove": "Remove {domain}",
+      "checked": "Checked: {date}",
+      "refused": "That domain can't be added. Give one site's own domain, for example dgda.gov.bd."
+    }
   },
   "legal": {
     "back": "Back to home",
@@ -1799,7 +1865,9 @@
       "sentToPhone": "Sent to your WhatsApp: answer it there with the buttons."
     },
     "titleWhatsapp": "Daily check-in message",
-    "introWhatsapp": "Once a day, at the time you choose, one WhatsApp message asks whether today's medicines were taken. Tap a button to answer; if something was missed, it asks about each time of day. Answers go to your pharmacist. No AI reads or writes these messages."
+    "introWhatsapp": "Once a day, at the time you choose, one WhatsApp message asks whether today's medicines were taken. Tap a button to answer; if something was missed, it asks about each time of day. Answers go to your pharmacist. No AI reads or writes these messages.",
+    "play": "Play the simulator",
+    "playHint": "Demo: the call plays in this browser. No phone is called."
   },
   "account": {
     "signupTitle": "Create your family account",
@@ -1948,7 +2016,6 @@
     },
     "submit": "Check",
     "checking": "Checking…",
-    "photoPick": "Choose or take a photo",
     "photoHelp": "The side with the name, maker and expiry. The photo is not kept.",
     "read": "Read from the photo: {brand}",
     "cached": "This photo was checked before; showing that result.",
@@ -2023,6 +2090,30 @@
       "noBrand": "No brand name could be read. Please type it.",
       "robot": "Please confirm you are a person, then try again.",
       "offline": "Could not check right now. Please try again later."
+    },
+    "qrScan": {
+      "tab": "Scan the QR",
+      "help": "Hold the pack's QR code in front of the camera, or choose a photo of it. The picture is read on your device and sent nowhere.",
+      "start": "Scan the QR",
+      "official": "According to the official site: {site}",
+      "unread": "The code points to this official site, but its text could not be shown here. Open the link, and show it to a pharmacist.",
+      "open": "Open {host}",
+      "copied": "A QR code can be copied. If you are unsure about the pack, show it to a pharmacist.",
+      "unknown_site": "This code leads to a site we cannot confirm. Do not rely on it; show the pack to a pharmacist.",
+      "code": "This pack has a code to check. Send it by SMS to the number printed on the pack.",
+      "none": "No QR code was found in the photo. Not every medicine has one, so a missing QR alone does not mean something is wrong. If unsure, show the pack to a pharmacist.",
+      "checkedAt": "Checked: {time}",
+      "officialSite": "Official site: {site}",
+      "demoCode": "Demo code linking to Square's official site, not from a real pack"
     }
+  },
+  "camera": {
+    "take": "Take a photo",
+    "gallery": "From gallery or files",
+    "none": "No camera found on this device. Choose a photo from your gallery or files.",
+    "denied": "The camera could not be opened. Allow it and try again, or choose a photo from your gallery or files.",
+    "live": "Camera picture",
+    "capture": "Capture",
+    "close": "Close"
   }
 }

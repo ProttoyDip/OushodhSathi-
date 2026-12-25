@@ -114,6 +114,8 @@ def limit_sathi(request: Request) -> None:
     """Questions to Sathi can call a model; generous for a family, closed to scripts."""
     if not hit(f"sathi:{client_ip(request)}", _limit("SATHI_LIMIT_PER_IP", 60), HOUR):
         raise _too_many()
+    # past the global daily ceiling no model is called: the routes answer from the app guide (main.assistant_ask)
+    request.state.sathi_busy = not hit("sathi:*", _limit("SATHI_LIMIT_GLOBAL", 500), DAY)
 
 
 def limit_auth(request: Request) -> None:

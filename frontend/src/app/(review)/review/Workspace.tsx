@@ -17,11 +17,14 @@ import { api } from "@/lib/api";
 import { cx, date, genericName, since } from "@/lib/format";
 import type { AuditEntry, Flag, ReviewQueue } from "@/lib/types";
 import type { ReviewerSession } from "@/lib/reviewer";
+import { queueRank } from "@/lib/queueRank";
 import { useApi } from "@/lib/useApi";
 import { JudgeBar } from "@/components/JudgeBar";
 import { BPTrendNote } from "@/components/review/BPTrendNote";
 import { KidneyNote } from "@/components/review/KidneyNote";
 import { AdherenceNote } from "@/components/review/AdherenceNote";
+import { PriorityNote } from "@/components/review/PriorityNote";
+import { SavingsNote } from "@/components/review/SavingsNote";
 import { StartNotes } from "@/components/review/StartNotes";
 import { CaseSummaryPanel } from "@/components/review/CaseSummaryPanel";
 import { WhyPath } from "@/components/review/WhyPath";
@@ -97,7 +100,7 @@ function Dashboard({ role, session, onSignOut }: { role: Role; session: Session;
       (queue.data?.flags ?? []).filter(
         (f) => !hidden.has(f.id) && (sev === "all" || f.severity === sev),
       ).map((f, i) => ({ f, i }))
-        .sort((a, b) => rank(a.f, role) - rank(b.f, role) || a.i - b.i)
+        .sort((a, b) => queueRank(a.f, LEADS[role]) - queueRank(b.f, LEADS[role]) || a.i - b.i)
         .map(({ f }) => f),
     [queue.data, hidden, sev, role],
   );
@@ -442,12 +445,16 @@ function Evidence({ flag, now, session, children }: { flag: Flag; now: number; s
         {flag.patient && <>{flag.patient.name}, {flag.patient.age} · </>}{t("ev.meta", { time: since(flag.created_at, now), route })}
         {flag.patient?.is_demo && <DemoTag className="ml-3 align-middle" />}
       </p>
+      {flag.patient && flag.triage && (
+        <PriorityNote triage={flag.triage} token={session.token} patientId={flag.patient.id} canNotify={session.role === "pharmacist"} />
+      )}
       {flag.patient && session.role === "doctor" && <StartNotes token={session.token} patientId={flag.patient.id} />}
       {flag.patient && <CaseSummaryPanel token={session.token} reviewer={session.name} patientId={flag.patient.id} />}
       {flag.patient && <BPTrendNote token={session.token} patientId={flag.patient.id} />}
       {flag.patient && <KidneyNote token={session.token} patientId={flag.patient.id} />}
       {flag.patient && <CallHistoryNote token={session.token} patientId={flag.patient.id} />}
       {flag.patient && <AdherenceNote token={session.token} patientId={flag.patient.id} />}
+      {flag.patient && session.role === "pharmacist" && <SavingsNote token={session.token} patientId={flag.patient.id} />}
       {flag.patient && session.role !== "doctor" && <StartNotes token={session.token} patientId={flag.patient.id} />}
 
       <div className="mt-6">
@@ -620,9 +627,4 @@ function UndoTimer({ until }: { until: number }) {
     return () => clearInterval(id);
   }, [until]);
   return <span className="tabular w-6 text-right text-sm opacity-70">{left}s</span>;
-}
-
-function rank(f: Flag, role: Role): number {
-  const lead = LEADS[role].indexOf(f.code);
-  return (f.severity === "red" ? 0 : 100) + (lead === -1 ? 50 : lead);
 }

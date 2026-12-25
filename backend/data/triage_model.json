@@ -1,0 +1,56 @@
+{
+  "synthetic": true,
+  "note": "Prototype trained on synthetic data. Not clinically validated. Used only to order the pharmacist's queue.",
+  "seed": 20261226,
+  "households": 5000,
+  "split": "80/20",
+  "intercept": -3.901173,
+  "coef": {
+    "bp_high": 0.552284,
+    "bp_rising": 0.660557,
+    "missed_bp": 0.382126,
+    "missed_diabetes": 0.491093,
+    "insulin_sulfonylurea": 0.643942,
+    "insulin_late": 0.356366,
+    "age_75": 0.82416,
+    "kidney": 0.86213,
+    "open_findings": 0.379308
+  },
+  "thresholds": {
+    "high": 0.3404,
+    "medium": 0.1342
+  },
+  "metrics": {
+    "auc": 0.8126,
+    "precision_top_10": 0.57,
+    "base_rate": 0.123,
+    "brier": 0.0826,
+    "calibration": [
+      {
+        "predicted": 0.025,
+        "observed": 0.01,
+        "n": 200
+      },
+      {
+        "predicted": 0.047,
+        "observed": 0.05,
+        "n": 200
+      },
+      {
+        "predicted": 0.08,
+        "observed": 0.09,
+        "n": 200
+      },
+      {
+        "predicted": 0.151,
+        "observed": 0.09,
+        "n": 200
+      },
+      {
+        "predicted": 0.417,
+        "observed": 0.375,
+        "n": 200
+      }
+    ]
+  }
+}

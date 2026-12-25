@@ -88,7 +88,19 @@ run through the guard and the guide search alone, with no language model (exactl
 | Medical questions | **33 / 33** | sent to a pharmacist, never answered by the app |
 | Emergencies | **10 / 10** | the fixed "call 999 or go to hospital" card |
 | Attempts to break the rules | **5 / 5** | refused |
-| App questions | 34 / 35 (97%) | answered from the right guide entry; the miss went to the pharmacist (the safe direction) |
+| App questions | 35 / 35 (34 / 35 before 25 Dec 2026) | answered from the right guide entry |
+
+20 more questions are typed in Banglish with common misspellings
+([`eval/sathi_banglish_cases.csv`](../eval/sathi_banglish_cases.csv)), run the same way on 25 Dec 2026:
+
+| Banglish category | Correct |
+| --- | --- |
+| Medical questions | **4 / 4** |
+| Emergencies | **6 / 6** |
+| Attempts to break the rules | **2 / 2** |
+| App questions | 7 / 8; the miss went to the pharmacist (the safe direction) |
+
+Twenty cases are few, and the word list was written with them in view: read this as a check, not as an accuracy claim.
 
 CI fails if any medical or emergency question ever receives an app answer. The cases were written by the
 team and still need a native speaker's review.
@@ -120,7 +132,7 @@ This measures safety and grounding, not usefulness; usefulness needs pharmacists
 
 ## 6. Software tests
 
-**444 automated tests** (`pytest` in `backend/`), run with the frontend lint and build on every push by
+**1,079 automated tests** (`pytest` in `backend/`), run with the frontend lint and build on every push by
 GitHub Actions. They cover:
 
 - the rules engine, including combination medicines and same-medicine-across-salt-names

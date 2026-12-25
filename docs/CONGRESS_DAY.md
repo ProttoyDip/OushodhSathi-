@@ -25,14 +25,36 @@ the fallback line and go on to the next one; the recorded video covers every ste
 
 | # | Open | Click | Say | If it is slow |
 | --- | --- | --- | --- | --- |
-| 1 | `/p/1/scan` | Upload the shelf photo (or the strip photo on the phone) | "Her daughter photographs the shelf. A vision model reads each strip; it never decides anything." মেয়ে পুরো তাকের ছবি তোলেন। | "The free model is waking up; here is the list it read this morning." Open `/p/1`. |
-| 2 | `/review` | Sign in as the demo pharmacist, open the duplicate-paracetamol finding, confirm with a note | "Rules found it, not AI: two names, same medicine. A pharmacist confirms before anyone sees it." নিয়ম খুঁজে পায়, ফার্মাসিস্ট নিশ্চিত করেন। | "This is the pharmacist's queue; the confirm button sends it to the family." |
-| 3 | `/p/1` | Show the confirmed finding and the activity line | "Only now does the family see it, in simple Bangla, with who confirmed it." এরপরই পরিবার দেখতে পায়, সহজ বাংলায়। | Show the screenshot of the family page. |
-| 4 | `/p/1` (family feed), then `/p/1/today` | Open the family feed: the alert is already there. Then tap **Not taken** on a current dose to show the button | "A dose was not marked 2 hours after its time, so the family got this note: in the app, by push, and on WhatsApp or email if they turned it on. It never names the medicine or says take it now." একটি ওষুধ এখনো 'খেয়েছি' চিহ্ন পায়নি। | "The seed made this alert through the same path as a real one; here is the setting." Open `/p/1/settings`. |
-| 5 | `/check` | Type a brand name (or upload one pack photo) | "Anyone can check a pack against the drug register, the maker, the expiry and recall alerts. It never says fake or genuine; at most: show a pharmacist." কখনো "নকল" বা "আসল" বলে না। | "Typed checks need no AI; let me type it." |
-| 6 | `/p/1`, the Sathi button | Ask "ওষুধের ছবি কীভাবে তুলব?" then "Can I take two tablets?" | "Sathi helps with the app. A medicine question goes to the pharmacist, never to the AI." ওষুধের প্রশ্ন যায় ফার্মাসিস্টের কাছে। | "Sathi has an 8-second limit and then gives a fixed safe answer, which is what you see." |
+| 1 | `/p/1/scan` | Take a photo with the camera button, or choose the shelf photo from the gallery | "Her daughter photographs the shelf. A vision model reads each strip; it never decides anything." মেয়ে পুরো তাকের ছবি তোলেন। | "The free model is waking up; here is the list it read this morning." Open `/p/1`. |
+| 2 | `/review` | Sign in as the demo pharmacist. Point at the **Priority** badge and its reasons, open the first case (Clofenac, past its date) and confirm it with a note | "Rules found it, not AI: this pack is past its date. A small model, trained on made-up data, only suggests who to call first. The pharmacist decides." নিয়ম খুঁজে পায়, ফার্মাসিস্ট নিশ্চিত করেন। | "This is the pharmacist's queue; the confirm button sends it to the family." |
+| 3 | Same case | **Notify family**, tick a person, confirm. Scroll to the cheaper-brand box and show the tick (Angilock, Osartil) | "The pharmacist sees who will get the note before it goes. The family sees a cheaper brand of the same medicine only after this tick." | Already sent today? It works once in 24 hours; press reset in the judge bar before the next group. |
+| 4 | `/p/1`, then `/p/1/results`, then `/p/1/report` | On the family page, show the pharmacist's note and the missed-dose alert in the feed. On the results page, show the confirmed findings: the Clofenac you just confirmed, and Napa with Ace (two names, same medicine, already confirmed when the demo starts). On the report, show the cheaper-brand card | "Only now does the family see it, in simple Bangla. No scores, no 'take it now', and 'ask before you change'." এরপরই পরিবার দেখতে পায়, সহজ বাংলায়। | Show the screenshot of the family page. |
+| 5 | `/check` | **Scan the QR** tab, scan the [demo QR](congress/qr-square-demo.png) (**ডেমো কোড: স্কয়ারের অফিসিয়াল সাইটের লিংক, আসল প্যাক থেকে নয় / Demo code linking to Square's official site, not from a real pack**) | "We show what the official site says, with the time. A code can be copied, so it never says fake or genuine: show a pharmacist." কখনো "নকল" বা "আসল" বলে না। | Type a brand name instead: typed checks need no AI and no other site. |
+| 6 | `/p/1`, the Sathi button | Type `osudh er chobi kivabe tulbo?` then `ami ki napa khawa bondho korbo?` | "Most people type Bangla in English letters. Sathi understands it and answers in Bangla. A medicine question goes to the pharmacist, never to the AI." ওষুধের প্রশ্ন যায় ফার্মাসিস্টের কাছে। | "Sathi has an 8-second limit and then gives a fixed safe answer, which is what you see." |
 
 Close: "AI reads, rules decide, a pharmacist or doctor confirms, and the family sees it in Bangla."
+
+Before the slot: open [the demo QR](congress/qr-square-demo.png) on a second screen or print it. The label is printed under
+the code and shown above the result: **ডেমো কোড: স্কয়ারের অফিসিয়াল সাইটের লিংক, আসল প্যাক থেকে নয় / Demo code linking to Square's official site, not from a real pack**.
+
+The queue holds four invented households, in this order: Rahima Begum (high), Jamal Uddin, 79 (high: blood pressure at
+160/100 or above, age, rising), Shahida Khatun, 64 (medium: diabetes medicine marked not taken) and Rafiqul Islam, 58 (low:
+one pack expiring this month). Findings past their date stay on top, then high, medium, low. "Reset demo household"
+restores all four and clears the once-in-24-hours limit and the notes of "Notify family"; it never touches a real family.
+
+### Switches
+
+Set on Render. Unset, each one follows `DEMO_MODE`.
+
+| Switch | What it turns on | Demo API | Pilot API |
+| --- | --- | --- | --- |
+| `ML_TRIAGE` | Priority badge and "Notify family" ([ML_TRIAGE.md](ML_TRIAGE.md)) | `1` | off (unset) |
+| `QR_VERIFY` | "Scan the QR" on `/check` | `1` | off (unset) |
+| `SAVINGS` | Cheaper brand, after a pharmacist's tick | `1` | off (unset) |
+| `BANGLISH` | Bangla answers to Banglish questions | on (unset, follows `DEMO_MODE`) | off (unset) |
+
+Emergency words in Banglish work on both, whatever the switch says. The camera and gallery buttons have no switch. To turn
+a feature off on the day, set its switch to `0` on Render and save. `/health` lists all four under `features`.
 
 ## 3. Morning checklist (26 Dec)
 
@@ -50,6 +72,7 @@ Day before: follow the "Congress Day checklist" in [OLLAMA_TUNNEL.md](OLLAMA_TUN
 - [ ] Wake both APIs (each can take about a minute):
       `curl https://oushodhsathi-demo-api.onrender.com/health` shows `"demo_mode": true`;
       `curl https://oushodhsathi-api.onrender.com/health` shows `"demo_mode": false`.
+- [ ] The demo's `/health` shows `banglish`, `ml_triage`, `qr_verify` and `savings` as `true` under `features`; the pilot's shows them `false`.
 - [ ] `/api/ping` answers 200 on <https://oushodhsathi-demo.vercel.app/api/ping> and <https://oushodhsathi.vercel.app/api/ping>.
 - [ ] Seed check on the demo: `/health` shows at least 1 patient, and <https://oushodhsathi-demo.vercel.app/p/1> opens Rahima's page
       with a missed-dose note in the family feed.
@@ -62,6 +85,8 @@ Day before: follow the "Congress Day checklist" in [OLLAMA_TUNNEL.md](OLLAMA_TUN
       [congress/screens/](congress/screens/) (see the table below).
 
 ### Walkthrough smoke test (17 Dec 2026)
+
+This run and screenshots 01 to 07 are from before the 25 Dec features; 08 to 16 below show those.
 
 Playwright at phone width (390 x 844, English, reduced motion) on <https://oushodhsathi-demo.vercel.app>
 only; every request to the pilot site and pilot API was blocked. Read-only apart from the demo
@@ -81,11 +106,28 @@ content was on screen; no step took over 5 s.
 In two of five runs React logged a hydration warning (#418) once, on `/check` or
 `/review/pharmacist`; the page rendered and worked each time.
 
+### Screenshots of the 25 Dec features (offline backup)
+
+Taken on 25 Dec 2026 on a local copy of the demo, in Bangla, with invented data. Nothing was scanned or sent.
+
+| Demo step | Shows | Screenshot |
+| --- | --- | --- |
+| 1 | Camera and gallery buttons | [10-camera-gallery.jpg](congress/screens/10-camera-gallery.jpg) |
+| 2 | Priority queue, top (Rahima, high) | [11-priority-queue.jpg](congress/screens/11-priority-queue.jpg) |
+| 2 | Priority queue, end (high, medium, low) | [12-priority-queue-low.jpg](congress/screens/12-priority-queue-low.jpg) |
+| 3 | Notify family: who will get the note | [13-notify-family.jpg](congress/screens/13-notify-family.jpg) |
+| 4 | Family feed with the pharmacist's note | [14-family-feed-note.jpg](congress/screens/14-family-feed-note.jpg) |
+| 4 | Cheaper brand | [16-cheaper-brand.jpg](congress/screens/16-cheaper-brand.jpg) |
+| 5 | QR result, with the demo label | [15-qr-result.jpg](congress/screens/15-qr-result.jpg) |
+| 6 | Banglish question, Bangla answer | [08-banglish-answer.jpg](congress/screens/08-banglish-answer.jpg) |
+| 6 | Banglish medicine question, sent to the pharmacist | [09-banglish-medicine-question.jpg](congress/screens/09-banglish-medicine-question.jpg) |
+
 ## 4. What we built since the submission (15 Dec)
 
-Tests: 444 at the submission tag; now 783 passed, 1 skipped (`pytest` in `backend`).
-Sathi eval (83 cases): app help 34/35, medical questions routed to a person 33/33, emergencies
-10/10, prompt injection 5/5, no leaks; live replies all within 8 s.
+Tests: 444 at the submission tag; now 1,079 passed, 1 skipped (`pytest` in `backend`).
+Sathi eval (83 cases): app help 35/35, medical questions routed to a person 33/33, emergencies
+10/10, prompt injection 5/5. The 20 new Banglish cases: app help 7/8, medical 4/4, emergencies 6/6, injection 2/2. Both
+runs use the guard and guide only, no model. In the live run before 25 Dec, every reply came within 8 s.
 
 - **Model fallback chain:** every model call tries providers in order, under one 8-second budget, and
   ends in fixed safe text ([LLM_FALLBACK.md](LLM_FALLBACK.md)).
@@ -103,6 +145,11 @@ Sathi eval (83 cases): app help 34/35, medical questions routed to a person 33/3
 - **No cross-reviewing:** a pharmacist cannot decide a doctor's finding.
 - **Security fixes:** the push allow-list (no internal hosts), photo size limits, a one-time
   `/admin/setup` token, and the API reachable only through the site.
+- **Banglish** (25 Dec): Sathi understands Bangla typed in English letters and answers in Bangla.
+- **Camera or gallery** (25 Dec) for medicine and blood-pressure photos, and for the pack's QR.
+- **Who to call first** (25 Dec): a priority badge with reasons, and a pharmacist's "Notify family" note.
+- **Pack QR** (25 Dec): opens a code only when it leads to a listed official site, and quotes that site.
+- **Cheaper brand** (25 Dec): same medicine, strength, form and release type, shown only after a pharmacist's tick.
 - **WhatsApp templates** ready for Meta ([WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md)).
 
 ## 5. Judge Q&A
@@ -112,11 +159,30 @@ No. A vision model only reads the photo into a list. Fixed rules (no AI) find du
 clashes, and a pharmacist or doctor confirms each finding before the family sees it. Medicine
 questions in Sathi go to the pharmacist, never to the AI.
 
+**You have a machine-learning model. Is it validated?**
+No. It is a prototype trained on 5,000 made-up households, labelled with our own rules of thumb. Its test scores
+(AUC 0.81) only show that it learned those rules, not that it works for patients. It orders the pharmacist's queue and
+nothing else: it never touches a dose, sends nothing, and families never see it ([ML_TRIAGE.md](ML_TRIAGE.md)).
+
+**Does the QR check prove a medicine is real?**
+No. We show what the official site says, with its name and the time. A copied code leads to the same site, so a
+pharmacist stays in the loop. A link to any site not on our list is never opened. The regulator's own site (DGDA) sends
+an incomplete security certificate, so for that one we show the link instead of its text.
+
+**How does Sathi read Banglish?**
+With a word list, not a model. It checks the message as typed and again in Bangla script, and either reading can only
+make the answer safer. We tested 20 Banglish questions: all 6 emergencies and all 4 medical questions were handled safely.
+That is a small test, and spellings we did not think of can still be missed.
+
+**Where do the cheaper-brand prices come from?**
+From our own demo reference list, dated 14 November 2026, not live prices. The card says so and asks the family to check
+the MRP on the pack.
+
 **What about privacy?**
 Names and phone numbers are removed before any model call. Patient content goes only to providers
 that keep nothing (NVIDIA under no_retention, OpenRouter with zero data retention forced) or to our
 own Ollama. Photos go to NVIDIA only, on both sites, demo included; with no such provider the photo is
-not read. The demo runs with `SYNTHETIC_DATA_ONLY=1` and holds only made-up households, so general
+not read. A QR code is read on the phone; only its text is sent. The demo runs with `SYNTHETIC_DATA_ONLY=1` and holds only made-up households, so general
 Sathi questions there may use more free providers.
 
 **What does it cost to run?**
@@ -148,7 +214,7 @@ Say these yourself, briefly, before a judge finds them.
 
 | What the submission said | What is true today |
 | --- | --- |
-| Placeholders `[N]`, `[X]`, `[Y]` | Not in the repo, so we can't tell which number each stood for. Use only these: 783 tests passed (444 at submission); Sathi eval 34/35, 33/33, 10/10, 5/5; real strip photos: brand read 35/40 (88%), strength 24/28 (86%); hybrid retrieval recall@1 95%. Anything else: "not measured". |
+| Placeholders `[N]`, `[X]`, `[Y]` | Not in the repo, so we can't tell which number each stood for. Use only these: 1,079 tests passed (444 at submission); Sathi eval 35/35, 33/33, 10/10, 5/5; real strip photos: brand read 35/40 (88%), strength 24/28 (86%); hybrid retrieval recall@1 95%. Anything else: "not measured". |
 | "[model name from app logs]" | Photos: `nvidia/nemotron-3.5-super-vl-120b-a12b`. Text and Sathi: `thinkingmachines/inkling-2-mini` on NVIDIA, then free OpenRouter and NaraRouter models as fallbacks (live `/api/models`, 17 Dec). Speech: Whisper large-v3 via NVIDIA. |
 | "No embeddings" | We now use embeddings for retrieval: NVIDIA `nemotron-3.5-embed-1b` with pgvector, combined with keyword search (recall@1 95% vs 90% keyword only). |
 | "Voice calls not built" | The call flow is built and tested: a browser simulator, Twilio code (`CALL_PROVIDER=twilio`) and ElevenLabs voice. No phone provider is live, so no real calls go out. |

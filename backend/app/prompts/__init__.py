@@ -12,6 +12,7 @@ ACTIVE: dict[str, str] = {
     "brand_lookup": "brand_lookup.v1.md",
     "explain_bn": "explain_bn.v1.md",
     "sathi_bn": "sathi_bn.v1.md",
+    "sathi_banglish": "sathi_banglish.v1.md",  # added to sathi_bn when the question is Banglish
     "sathi_nextstep": "sathi_nextstep.v1.md",
     "sathi_intent": "sathi_intent.v1.md",
     "case_summary": "case_summary.v1.md",

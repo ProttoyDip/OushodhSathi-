@@ -50,10 +50,10 @@ from .rules import run_rules, start_omissions  # noqa: E402
 from . import kidney as kidney_fn  # noqa: E402
 from . import clinical, research, sathi  # noqa: E402
 from .demo_seed import demo_patient_id, seed_demo  # noqa: E402
-from .savings import find_savings  # noqa: E402
+from .savings import basis, find_savings  # noqa: E402
 from .stats import bp_trend, pilot_stats, proportion  # noqa: E402
 from .store import Store, StorageError, check_storage, now  # noqa: E402
-from . import accounts, admin, check, edge, jobs, library  # noqa: E402
+from . import accounts, admin, check, edge, family_notice, features, jobs, library, triage_ml  # noqa: E402
 from .tables import load_rule_tables  # noqa: E402
 from .triage import household_risk  # noqa: E402
 
@@ -258,8 +258,12 @@ def _family_check(store: Store, pid: int, cookies, x_family_key: str | None, x_r
     p = store.get_patient(pid)
     if p is None:
         raise HTTPException(404, "Patient not found")
+    if p.is_demo:
+        if writing and not demo_mode():
+            raise HTTPException(403, "The demo household is read-only here")
+        return
     rev = _reviewer_from(x_reviewer_token, cookies, store)
-    if p.is_demo or (rev is not None and not rev.is_demo):  # a demo login opens demo households only
+    if rev is not None and not rev.is_demo:  # a demo login opens demo households only
         return
     family_id, claimed_at = accounts.patient_family(store, pid)
     user = accounts.session_user(store, cookies.get(accounts.COOKIE))
@@ -341,6 +345,7 @@ def health(store: Store = Depends(get_store)) -> dict:
     return {
         "status": "ok",
         "demo_mode": demo_mode(),
+        "features": features.all_states(),
         "providers": {t: provider_names(t) for t in ("vision", "text", "explain_bn")},
         "models": {
             "vision": _env("NVIDIA_VISION_MODEL") or None,  # photos never go to a may_log provider
@@ -637,13 +642,18 @@ def review_queue(
                                        adherence=(totals["taken"], totals["missed"]),
                                        followup=adherence_risk.followup_suggested(store, p),
                                        calls_missed=calls.calls_missed(store, pid))
+    # the synthetic "who to call first" prototype (ML_TRIAGE): orders this queue, nothing else
+    ml = {pid: triage_ml.features(store, patients[pid]) for pid in risk} if features.on("ML_TRIAGE") else {}
+    order = {pid: triage_ml.probability(x) for pid, x in ml.items()}
     rows = []
     for f in _with_items(store, flags):
         p = patients.get(f["patient_id"])
         rows.append({**f, "patient": {"id": p.id, "name": p.name, "name_bn": p.name_bn, "age": p.age,
                                       "is_demo": p.is_demo} if p else None,
-                     "priority": risk.get(f["patient_id"], {"score": 0, "reasons": []})})
-    rows.sort(key=lambda r: (0 if r["severity"] == "red" else 1, -r["priority"]["score"], r["created_at"]))
+                     "priority": risk.get(f["patient_id"], {"score": 0, "reasons": []}),
+                     **({"triage": triage_ml.assess(ml[f["patient_id"]])} if f["patient_id"] in ml else {})})
+    rows.sort(key=lambda r: (0 if r["severity"] == "red" else 1, -order.get(r["patient_id"], 0),
+                             -r["priority"]["score"], r["created_at"]))
     return {
         "flags": rows,
         "counts": {
@@ -656,6 +666,42 @@ def review_queue(
         "role": rev.role,
         "other_waiting": sum(f.routed_to != rev.role for f in everyone),
     }
+
+
+def _notifiable(store: Store, rev: ReviewerAccount, pid: int) -> Patient:
+    if not features.on("ML_TRIAGE"):
+        raise HTTPException(404, "Not available on this server")
+    _own(rev, "pharmacist")  # the note says "your pharmacist would like to talk"
+    found = _visible(rev, [_patient_or_404(store, pid)])
+    if not found:
+        raise HTTPException(404, "Patient not found")
+    return found[0]
+
+
+class NotifyFamilyIn(BaseModel):
+    recipients: list[str] = Field(max_length=20)
+    urgent: bool = False
+
+
+@app.get("/patients/{pid}/notify-family")
+def notify_family_preview(pid: int, rev: ReviewerAccount = Depends(current_reviewer),
+                          store: Store = Depends(get_store)) -> dict:
+    """Who would get the note, by first name and channel (never an address or number), and the fixed text."""
+    return family_notice.preview(store, _notifiable(store, rev, pid))
+
+
+@app.post("/patients/{pid}/notify-family", dependencies=[Depends(limit_writes)])
+def notify_family(pid: int, body: NotifyFamilyIn, rev: ReviewerAccount = Depends(current_reviewer),
+                  store: Store = Depends(get_store)) -> dict:
+    """The pharmacist asks the family to talk: the fixed note to the ticked people, once per household in 24 hours."""
+    p = _notifiable(store, rev, pid)
+    try:
+        out = family_notice.send(store, p, body.recipients, body.urgent, who(rev))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    if out is None:
+        raise HTTPException(409, "This family was already told in the last 24 hours")
+    return out
 
 
 @app.post("/flags/{flag_id}/review")
@@ -1111,23 +1157,37 @@ def _notify_emergency(pid: int, event: str = "sathi_emergency") -> None:
 @app.post("/assistant/ask", dependencies=[Depends(limit_sathi)])
 def assistant_ask(body: AskIn, request: Request, x_family_key: str | None = Header(default=None),
                   x_reviewer_token: str | None = Header(default=None), store: Store = Depends(get_store)) -> dict:
+    busy = getattr(request.state, "sathi_busy", False)
+    lang = sathi.reply_lang(body.question, body.lang)
+    router = None if busy else Router(store=store)  # past the daily ceiling: the guide's fixed answer, no model
     if body.patient_id is None:
         # Same guard and guide, no household state; links into a household go to /start instead.
-        reply, ms = sathi.timed(sathi.ask, body.question, body.lang, 0, Router(store=store))
+        reply, ms = sathi.timed(sathi.ask, body.question, body.lang, 0, router)
         for a in reply.actions:
             if a.route and a.route.startswith("/p/0"):
                 a.route = "/start"
-        store.log_sathi_event(None, reply.kind, body.lang, reply.guide_ids, ms)
-        return reply.model_dump()
+        store.log_sathi_event(None, reply.kind, lang, reply.guide_ids, ms)
+        return _busy_note(reply, lang) if busy else reply.model_dump()
     _family_check(store, body.patient_id, request.cookies, x_family_key, x_reviewer_token, writing=False)
     patient = _patient_or_404(store, body.patient_id)
     state = next_step(step_context(store, body.patient_id), body.patient_id).code
-    reply, ms = sathi.timed(sathi.ask, body.question, body.lang, body.patient_id, Router(store=store),
+    reply, ms = sathi.timed(sathi.ask, body.question, body.lang, body.patient_id, router,
                             state=state, redact=[patient.name, patient.name_bn or ""])
     # AGENTS.md: every refusal and redirect is logged, anonymised (no text)
-    store.log_sathi_event(body.patient_id, reply.kind, body.lang, reply.guide_ids, ms)
+    store.log_sathi_event(body.patient_id, reply.kind, lang, reply.guide_ids, ms)
     if reply.kind == "emergency":
         _notify_emergency(body.patient_id)
+    return _busy_note(reply, lang) if busy else reply.model_dump()
+
+
+SATHI_BUSY_BN = "আজ অনেক প্রশ্ন এসেছে, তাই এখন অ্যাপ গাইডের উত্তর দেখাচ্ছি। কাল আবার পুরো উত্তর পাবেন।"
+SATHI_BUSY_EN = "Many questions today, so this is the app guide's answer. Full answers again tomorrow."
+
+
+def _busy_note(reply: sathi.SathiReply, lang: str) -> dict:
+    """The fixed answer plus a polite note; never on the emergency message."""
+    if reply.kind != "emergency":
+        reply.text = f"{reply.text}\n\n{SATHI_BUSY_BN if lang == 'bn' else SATHI_BUSY_EN}"
     return reply.model_dump()
 
 
@@ -1515,12 +1575,57 @@ def cleanup(pid: int, store: Store = Depends(get_store)) -> dict:
 
 @app.get("/patients/{pid}/savings", dependencies=[Depends(family_access)])
 def savings(pid: int, store: Store = Depends(get_store)) -> dict:
-    """Same generic, same strength, same form, lower demo reference price. Never switches a brand."""
+    """Lower-price brands of the same medicine that the pharmacist ticked for this family. Empty when SAVINGS is off."""
     _patient_or_404(store, pid)
+    ticked = store.savings_approvals(pid) if features.on("SAVINGS") else set()
+    return _savings(store, pid, lambda r: (r["item_id"], basis(r)) in ticked)
+
+
+def _savings(store: Store, pid: int, keep=lambda r: True) -> dict:
     items = store.list_items(pid, confirmed_only=True)
     duplicate_ids = {i for f in store.list_flags(pid, statuses=("pending_review", "confirmed"))
                      if f.code in ("DUPLICATE_GENERIC", "THERAPEUTIC_DUPLICATION") for i in f.item_ids}
-    return find_savings(items, duplicate_ids)
+    out = find_savings(items, duplicate_ids)
+    rows = [r for r in out["items"] if keep(r)]
+    return {**out, "items": rows, "total_monthly_bdt": sum(r["monthly_bdt"] for r in rows),
+            "total_yearly_bdt": sum(r["yearly_bdt"] for r in rows)}
+
+
+def _savings_patient(store: Store, rev: ReviewerAccount, pid: int) -> None:
+    if not features.on("SAVINGS"):
+        raise HTTPException(404, "Not available on this server")
+    _own(rev, "pharmacist")
+    if not _visible(rev, [_patient_or_404(store, pid)]):
+        raise HTTPException(404, "Patient not found")
+
+
+@app.get("/patients/{pid}/savings/review")
+def savings_review(pid: int, rev: ReviewerAccount = Depends(current_reviewer), store: Store = Depends(get_store)) -> dict:
+    """Every suggestion for this household, and which ones the family can see."""
+    _savings_patient(store, rev, pid)
+    ticked = store.savings_approvals(pid)
+    out = _savings(store, pid)
+    return {**out, "items": [{**r, "shown": (r["item_id"], basis(r)) in ticked} for r in out["items"]]}
+
+
+class SavingsTickIn(BaseModel):
+    alternative: str = Field(min_length=1, max_length=120)
+    show: bool
+
+
+@app.put("/patients/{pid}/savings/{item_id}", dependencies=[Depends(limit_writes)])
+def savings_tick(pid: int, item_id: int, body: SavingsTickIn, rev: ReviewerAccount = Depends(current_reviewer),
+                 store: Store = Depends(get_store)) -> dict:
+    """The pharmacist shows one suggestion to the family, or hides it again. Only a brand the rules suggested."""
+    _savings_patient(store, rev, pid)
+    row = next((r for r in _savings(store, pid)["items"]
+                if r["item_id"] == item_id and r["alternative"]["brand"] == body.alternative), None)
+    if row is None:
+        raise HTTPException(409, "This suggestion has changed; please reload")
+    store.savings_approve(pid, item_id, basis(row), body.show, who(rev))
+    store.audit(who(rev), "savings.show" if body.show else "savings.hide", f"patient:{pid}",
+                {"item_id": item_id, "alternative": body.alternative})
+    return {"shown": body.show}
 
 
 @app.post("/patients/{pid}/ramadan-request", dependencies=[Depends(family_access), Depends(limit_writes)])
@@ -1593,10 +1698,13 @@ def ramadan_approve(pid: int, body: RamadanApproval, rev: ReviewerAccount = Depe
 
 
 @app.get("/patients/{pid}/activity", dependencies=[Depends(family_access)])
-def activity(pid: int, limit: int = Query(20, ge=1, le=100), store: Store = Depends(get_store)) -> list[dict]:
+def activity(pid: int, request: Request, limit: int = Query(20, ge=1, le=100),
+             store: Store = Depends(get_store)) -> list[dict]:
     """What happened in this household, for siblings far away: kinds and counts only."""
-    _patient_or_404(store, pid)
-    return store.list_activity(pid, limit)
+    p = _patient_or_404(store, pid)
+    user = accounts.session_user(store, request.cookies.get(accounts.COOKIE))
+    rows = family_notice.feed(store, p, user["id"] if user else None) + store.list_activity(pid, limit)
+    return sorted(rows, key=lambda r: str(r["created_at"]), reverse=True)[:limit]  # stable: a tie keeps the order
 
 
 @app.post("/demo/reset", dependencies=[Depends(limit_writes)])
@@ -1852,7 +1960,7 @@ async def transcribe(
     browser's own speech recognition"."""
     if patient_id is not None:
         _family_check(store, patient_id, request.cookies, x_family_key, x_reviewer_token, writing=False)
-    if not asr.configured():
+    if not asr.configured() or getattr(request.state, "sathi_busy", False):  # 503: the browser recognises speech
         raise HTTPException(503, "Speech recognition is not configured on this server")
     data = await audio.read(asr.MAX_BYTES + 1)
     try:
@@ -2158,12 +2266,13 @@ def push_key() -> dict:
 
 
 @app.post("/patients/{pid}/push", status_code=201, dependencies=[Depends(family_access), Depends(limit_writes)])
-def push_subscribe(pid: int, body: PushSubIn, store: Store = Depends(get_store)) -> dict:
+def push_subscribe(pid: int, body: PushSubIn, request: Request, store: Store = Depends(get_store)) -> dict:
     """This device gets the household's medicine-time reminders (no medicine named in them)."""
     _patient_or_404(store, pid)
     if not push.configured():
         raise HTTPException(503, "Push reminders are off on this server")
-    store.push_add(pid, body.endpoint, body.keys.p256dh, body.keys.auth)
+    user = accounts.session_user(store, request.cookies.get(accounts.COOKIE))
+    store.push_add(pid, body.endpoint, body.keys.p256dh, body.keys.auth, user_id=user["id"] if user else None)
     return {"subscribed": True}
 
 

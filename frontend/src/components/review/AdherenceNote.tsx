@@ -17,7 +17,7 @@ export function AdherenceNote({ token, patientId }: { token: string; patientId: 
   if (!d || d.medicines.length === 0) return null;
   const pct = (v: number) => num(Math.round(v * 100), locale);
   return (
-    <section className="mt-4 rounded-card border border-rule bg-paper-raised/60 px-4 py-3 text-sm" aria-label={t("title")}>
+    <section className="mt-4 rounded-card border border-rule bg-paper-raised/60 px-4 py-3 text-sm" aria-label={t("title", { days: num(d.days, locale) })}>
       <p className="flex items-center gap-2 font-semibold text-ink">
         <ListChecks aria-hidden size={16} className="text-neel" />
         {t("title", { days: num(d.days, locale) })}

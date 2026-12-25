@@ -1,12 +1,14 @@
 "use client";
 
-import { Camera, CircleAlert, CircleCheck, Flag, ShieldAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Flag, ShieldAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { buttonStyles } from "@/components/Chrome";
+import { PhotoButtons } from "@/components/camera/PhotoButtons";
 import { api, ApiError, type PackCheck as Result, type PackTyped } from "@/lib/api";
 import { cx, date } from "@/lib/format";
+import { QrScan } from "./QrScan";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 const CHECKLIST = ["seal_intact", "print_clear", "spelling_ok", "expiry_printed", "price_printed"] as const;
@@ -58,7 +60,7 @@ function errorKey(e: unknown, photo: boolean): string {
 export function PackCheck() {
   const t = useTranslations("check");
   const params = useSearchParams();
-  const [tab, setTab] = useState<"typed" | "photo">("typed");
+  const [tab, setTab] = useState<"typed" | "photo" | "qr">("typed");
   const [form, setForm] = useState({ brand: params.get("brand") ?? "", maker: "", expiry: "", batch: "", price: "",
     qr: params.get("qr") ?? "" });
   const [list, setList] = useState<Record<string, boolean>>({});
@@ -67,6 +69,8 @@ export function PackCheck() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ts = useTurnstile();
+  const [qrOn, setQrOn] = useState(false);
+  useEffect(() => { api.health().then((h) => setQrOn(!!h.features?.qr_verify)).catch(() => {}); }, []);
 
   async function run(go: () => Promise<Result>, photo: boolean) {
     setBusy(true); setError(null); setResult(null);
@@ -91,8 +95,7 @@ export function PackCheck() {
     run(() => api.packCheck.typed(body), false);
   }
 
-  function submitPhoto(file: File | undefined) {
-    if (!file) return;
+  function submitPhoto(file: File) {
     setSent(null);
     run(async () => {
       const r = await api.packCheck.photo(file, ts.token);
@@ -111,6 +114,8 @@ export function PackCheck() {
       <div role="tablist" className="flex gap-1 rounded-card border border-rule bg-paper p-1">
         <button type="button" role="tab" aria-selected={tab === "typed"} className={tabCls(tab === "typed")} onClick={() => setTab("typed")}>{t("tabTyped")}</button>
         <button type="button" role="tab" aria-selected={tab === "photo"} className={tabCls(tab === "photo")} onClick={() => setTab("photo")}>{t("tabPhoto")}</button>
+        {qrOn && <button type="button" role="tab" aria-selected={tab === "qr"} className={tabCls(tab === "qr")}
+          onClick={() => { setTab("qr"); setResult(null); setError(null); }}>{t("qrScan.tab")}</button>}
       </div>
 
       {tab === "typed" ? (
@@ -157,14 +162,11 @@ export function PackCheck() {
             {busy ? t("checking") : t("submit")}
           </button>
         </form>
-      ) : (
+      ) : tab === "qr" ? <QrScan turnstile={ts} /> : (
         <div className="grid gap-4 rounded-card border border-rule bg-paper p-5">
           <p className="text-ink-soft">{t("photoHelp")}</p>
-          <label className={cx(buttonStyles.primary, "cursor-pointer", busy && "pointer-events-none opacity-60")}>
-            <Camera aria-hidden size={20} /> {busy ? t("checking") : t("photoPick")}
-            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
-              onChange={(e) => { submitPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          <PhotoButtons disabled={busy} onPhotos={([photo]) => submitPhoto(photo)} />
+          {busy && <p role="status" className="text-ink-soft">{t("checking")}</p>}
         </div>
       )}
 

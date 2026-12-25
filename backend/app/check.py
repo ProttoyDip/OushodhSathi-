@@ -37,7 +37,7 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from . import accounts
+from . import accounts, features, qr_verify
 from .models import MedicineItemIn
 from .ratelimit import client_ip
 from .store import Store
@@ -213,6 +213,18 @@ class TypedIn(BaseModel):
     turnstile: str | None = Field(default=None, max_length=2048)
 
 
+class QrIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2048)
+    turnstile: str | None = Field(default=None, max_length=2048)
+
+
+class DomainIn(BaseModel):
+    domain: str = Field(max_length=253)
+    name: str = Field(min_length=2, max_length=80)
+    source_url: str = Field(max_length=500, pattern=r"^https://")
+    checked_on: date
+
+
 class ReportIn(BaseModel):
     brand: str = Field(min_length=1, max_length=80)
     maker: str | None = Field(default=None, max_length=120)
@@ -243,6 +255,18 @@ def make_router(get_store: Callable, require_admin: Callable) -> APIRouter:
         store.rate_hit("check_typed_all", 10**9, DAY)
         return evaluate(store, body.brand, body.maker, body.expiry, body.batch, body.price_per_unit, body.qr_text,
                         body.checklist)
+
+    @r.post("/check/qr")
+    def check_qr(body: QrIn, request: Request, store: Store = Depends(get_store)) -> dict:
+        """What the pack's QR code points to (app/qr_verify.py). Counts as one typed check."""
+        if not features.on("QR_VERIFY"):
+            raise HTTPException(404, "Not found")
+        ip = client_ip(request)
+        _turnstile(body.turnstile, ip)
+        if not store.rate_hit(f"check_typed:{ip}", TYPED_PER_HOUR, HOUR):
+            raise HTTPException(429, "Too many checks from here this hour; please try again later")
+        store.rate_hit("check_typed_all", 10**9, DAY)
+        return qr_verify.look(body.text, store.official_domains())
 
     @r.post("/check/photo")
     async def check_photo(request: Request, photo: UploadFile = File(...), turnstile: str | None = Form(None),
@@ -302,6 +326,27 @@ def make_router(get_store: Callable, require_admin: Callable) -> APIRouter:
                                body.issued_on.isoformat(), admin["email"])
         store.audit(admin["email"], "recall.add", f"recall:{rid}", {"brand": body.brand, "batch": body.batch})
         return {"id": rid}
+
+    @r.get("/admin/domains")
+    def list_domains(admin: dict = Depends(require_admin), store: Store = Depends(get_store)) -> list[dict]:
+        return store.official_domains()
+
+    @r.post("/admin/domains", status_code=201)
+    def add_domain(body: DomainIn, admin: dict = Depends(require_admin), store: Store = Depends(get_store)) -> dict:
+        try:
+            domain = qr_verify.clean_domain(body.domain)
+        except ValueError as e:
+            raise HTTPException(422, "Give one site's own domain, for example dgda.gov.bd") from e
+        store.official_domain_put(domain, body.name.strip(), body.source_url, body.checked_on.isoformat(), admin["email"])
+        store.audit(admin["email"], "domain.add", f"domain:{domain}", {"source_url": body.source_url})
+        return {"domain": domain}
+
+    @r.delete("/admin/domains/{domain}")
+    def remove_domain(domain: str, admin: dict = Depends(require_admin), store: Store = Depends(get_store)) -> dict:
+        if not store.official_domain_remove(domain.lower()):
+            raise HTTPException(404, "That domain is not on the list")
+        store.audit(admin["email"], "domain.remove", f"domain:{domain.lower()}", {})
+        return {"removed": domain.lower()}
 
     @r.get("/admin/check-usage")
     def check_usage(admin: dict = Depends(require_admin), store: Store = Depends(get_store)) -> dict:

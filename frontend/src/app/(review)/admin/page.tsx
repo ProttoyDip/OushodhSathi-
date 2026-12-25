@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowLeft, BookOpen, Check, Copy, ExternalLink, LogOut, RotateCcw, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Copy, ExternalLink, LogOut, RotateCcw, ShieldCheck, ShieldOff, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Wordmark } from "@/components/BrandMark";
 import { LangToggle, ThemeToggle } from "@/components/Chrome";
 import { useMe } from "@/components/account/AccountUi";
-import { api, ApiError, type AuditLogRow } from "@/lib/api";
+import { api, ApiError, type AuditLogRow, type OfficialDomain } from "@/lib/api";
 import { cx, date, num } from "@/lib/format";
 import type { ReviewerAccount } from "@/lib/types";
 
@@ -150,6 +150,7 @@ function Panel() {
 
       <Reassign onDone={() => setAuditKey((k) => k + 1)} />
       <FamilyLink onDone={() => setAuditKey((k) => k + 1)} />
+      <OfficialSites onDone={() => setAuditKey((k) => k + 1)} />
       <AuditLog reloadKey={auditKey} />
       <Link href="/library" className={cx(button, "w-fit border border-rule text-ink")}>
         <BookOpen aria-hidden size={18} /> {tl("open")}
@@ -318,6 +319,67 @@ function Reassign({ onDone }: { onDone: () => void }) {
       </form>
       {state === "done" && <p role="status" className="mt-2 text-green">{t("moved")}</p>}
       {state === "error" && <p role="alert" className="mt-2 text-red">{t("error")}</p>}
+    </section>
+  );
+}
+
+/** The sites /check may open for a pack's QR code. Each one is looked up by hand; the server refuses wide or odd domains. */
+function OfficialSites({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("admin.domains");
+  const ta = useTranslations("admin");
+  const locale = useLocale();
+  const [rows, setRows] = useState<OfficialDomain[]>([]);
+  const [domain, setDomain] = useState("");
+  const [name, setName] = useState("");
+  const [source, setSource] = useState("https://");
+  const [error, setError] = useState<string>();
+  const load = useCallback(() => api.admin.domains().then(setRows).catch(() => setError("error")), []);
+  useEffect(() => { load(); }, [load]);
+
+  async function act(fn: () => Promise<unknown>) {
+    setError(undefined);
+    try { await fn(); await load(); onDone(); return true; }
+    catch (e) { setError(e instanceof ApiError && e.status === 422 ? "refused" : "error"); return false; }
+  }
+
+  return (
+    <section>
+      <h2 className="text-xl font-semibold text-ink">{t("title")}</h2>
+      <p className="mt-1 text-ink-soft">{t("body")}</p>
+      <ul className="mt-3 divide-y divide-rule rounded-card border border-rule">
+        {rows.map((r) => (
+          <li key={r.domain} className="flex items-center justify-between gap-3 px-4 py-2">
+            <span className="min-w-0">
+              <span className="block break-all font-semibold text-ink">{r.domain}</span>
+              <span className="block text-sm text-ink-soft">
+                {r.name} · {t("checked", { date: date(r.checked_on, locale, { day: "numeric", month: "short", year: "numeric" }) })}
+              </span>
+            </span>
+            <button type="button" aria-label={t("remove", { domain: r.domain })} onClick={() => act(() => api.admin.removeDomain(r.domain))}
+              className={cx(button, "w-11 shrink-0 border border-red-line px-0 text-red hover:bg-red-tint")}>
+              <Trash2 aria-hidden size={16} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1.4fr_auto] sm:items-end" onSubmit={async (e) => {
+        e.preventDefault();
+        if (await act(() => api.admin.addDomain({ domain, name: name.trim(), source_url: source.trim(), checked_on: today() }))) {
+          setDomain(""); setName(""); setSource("https://");
+        }
+      }}>
+        <label className="text-sm font-medium text-ink-soft">{t("domain")}
+          <input required maxLength={253} value={domain} onChange={(e) => setDomain(e.target.value)} className={field} />
+        </label>
+        <label className="text-sm font-medium text-ink-soft">{t("name")}
+          <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={field} />
+        </label>
+        <label className="text-sm font-medium text-ink-soft">{t("source")}
+          <input required type="url" pattern="https://.*" maxLength={500} value={source} onChange={(e) => setSource(e.target.value)} className={field} />
+        </label>
+        <button type="submit" className={cx(button, "border border-rule-strong text-ink hover:border-ink-faint")}>{t("add")}</button>
+      </form>
+      {error && <p role="alert" className="mt-2 text-red">{error === "refused" ? t("refused") : ta("error")}</p>}
     </section>
   );
 }

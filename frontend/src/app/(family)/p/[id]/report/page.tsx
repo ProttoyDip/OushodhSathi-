@@ -1,10 +1,11 @@
 "use client";
 
-import { Camera, Check, FlaskConical, Loader2, PackageOpen, Plus } from "lucide-react";
+import { Check, FlaskConical, Loader2, PackageOpen, Plus } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { BPTrend } from "@/components/BPTrend";
+import { PhotoButtons } from "@/components/camera/PhotoButtons";
 import { SavingsCard } from "@/components/SavingsCard";
 import { buttonStyles, FamilyHeader, familyWidth } from "@/components/Chrome";
 import { ErrorState, Skeleton } from "@/components/States";
@@ -122,7 +123,6 @@ function BPForm({ pid, onSaved }: { pid: number; onSaved: (readings: Report["bp"
   const [day, setDay] = useState(today);
   // a photo of the machine fills the numbers in; the family always checks them before saving
   const [photo, setPhoto] = useState<"idle" | "reading" | "read" | "check" | "unreadable">("idle");
-  const fileRef = useRef<HTMLInputElement>(null);
 
   async function readPhoto(file: File) {
     setPhoto("reading");
@@ -190,12 +190,11 @@ function BPForm({ pid, onSaved }: { pid: number; onSaved: (readings: Report["bp"
       }}
     >
       <div className="rounded-md border border-dashed border-rule-strong p-3">
-        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) readPhoto(f); }} />
-        <button type="button" disabled={photo === "reading"} onClick={() => fileRef.current?.click()} className={cx(buttonStyles.quiet, "px-2")}>
-          {photo === "reading" ? <Loader2 aria-hidden size={20} className="animate-spin motion-reduce:animate-none" /> : <Camera aria-hidden size={20} />}
+        <p className="mb-3 flex items-center gap-2 px-2 text-base font-medium text-ink-soft">
+          {photo === "reading" && <Loader2 aria-hidden size={20} className="animate-spin motion-reduce:animate-none" />}
           {photo === "reading" ? t("bpPhotoReading") : t("bpPhoto")}
-        </button>
+        </p>
+        <PhotoButtons disabled={photo === "reading"} onPhotos={([f]) => readPhoto(f)} />
         <p className="px-2 text-[15px] text-ink-soft" aria-live="polite">
           {photo === "read" ? t("bpPhotoRead") : photo === "check" ? t("bpPhotoCheck") : photo === "unreadable" ? t("bpPhotoUnreadable") : t("bpPhotoHint")}
         </p>

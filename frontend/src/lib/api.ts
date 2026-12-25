@@ -1,10 +1,12 @@
 import type {
   AuditEntry, BPPhotoReading, BPTrend, CallAttempt, CallHistory, CallSettings, CallTurn, WaCheckin, CaseSummary, CleanupItem, FlagWhy, EmergencyPage, EvalResult, SyntheticEval, FamilyStatus, Flag, Health, MedicineItem,
-  ActivityEntry, ModelsInfo, NextStep, Passport, Patient, PilotStats, Question, RamadanRequest, Report, ReviewQueue,
+  ActivityEntry, ModelsInfo, NextStep, NotifyPreview, Passport, Patient, PilotStats, Question, RamadanRequest, Report, ReviewQueue,
   AdherenceSummary, DoseTick, Proportion, KidneyView, ReviewerAccount, Slot, ReviewerInvite, SathiReply, Savings, Today, VisitPrep,
 } from "./types";
 import { familyKey } from "./familyKey";
+import { isAwake } from "./healthBody";
 import { shrinkPhoto } from "./shrinkPhoto";
+import { getOrWake, isWakingPage, waitAwake } from "./wake";
 
 // The browser talks to the API through the site's own address, so the session cookie is first-party and Safari
 // keeps it. On Vercel, frontend/vercel.ts routes /api/* to the Render API (API_ORIGIN) and adds the origin
@@ -18,43 +20,37 @@ export class ApiError extends Error {
 }
 
 /*
- * The hosted API sleeps after ~15 idle minutes (free Render plan) and takes up to ~2 minutes to wake. While
- * it wakes, requests fail with a network error (the gateway's reply has no CORS headers) or a 502/503/504.
- * Instead of showing an error, every request waits for /health to answer, then retries once.
- * "api:waking" / "api:awake" events drive the visible notice (components/ServerWaking.tsx).
+ * The hosted API sleeps after ~15 idle minutes (free Render plan) and takes about a minute to wake. While it
+ * wakes, a request fails (network error, 502/503/504), hangs, or gets the host's HTML page with a 200.
+ * Instead of showing an error, every request waits for /health to answer, then retries once (lib/wake.ts).
+ * "api:waking" / "api:awake" / "api:asleep" (gave up) drive the visible screen (components/ServerWaking.tsx);
+ * on "api:awake" every page that failed meanwhile loads its data again (lib/useApi.ts).
  */
-const WAKE_LIMIT_MS = 150_000;
 let waking: Promise<boolean> | null = null;
 
-function emit(name: "api:waking" | "api:awake") {
+function emit(name: "api:waking" | "api:awake" | "api:asleep") {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(name));
 }
 
 async function healthOk(timeoutMs: number): Promise<boolean> {
   try {
     const res = await fetch(`${API_URL}/health`, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-    return res.ok;
+    return await isAwake(res); // Render's HTML waking page is a 200 too: only our JSON counts
   } catch {
     return false;
   }
 }
 
-/** Resolves true once the API answers /health (false after ~2.5 minutes). Shared by every caller. */
-export function wakeServer({ silent = false }: { silent?: boolean } = {}): Promise<boolean> {
+/** Resolves true once the API answers /health (false after 2 minutes). Shared by every caller.
+ * known: the caller just saw it asleep, so say so at once instead of asking first. */
+export function wakeServer({ silent = false, known = false }: { silent?: boolean; known?: boolean } = {}): Promise<boolean> {
   if (!waking) {
     waking = (async () => {
-      const started = Date.now();
-      if (await healthOk(4000)) return true;
+      if (!known && (await healthOk(4000))) return true;
       if (!silent) emit("api:waking");
-      while (Date.now() - started < WAKE_LIMIT_MS) {
-        if (await healthOk(20_000)) {
-          emit("api:awake");
-          return true;
-        }
-        await new Promise((r) => setTimeout(r, 3000));
-      }
-      emit("api:awake");
-      return false;
+      const up = await waitAwake(() => healthOk(10_000));
+      emit(up ? "api:awake" : "api:asleep");
+      return up;
     })().finally(() => {
       waking = null;
     });
@@ -64,7 +60,8 @@ export function wakeServer({ silent = false }: { silent?: boolean } = {}): Promi
   return waking;
 }
 
-const SLEEPING = new Set([0, 502, 503, 504]);
+/** Statuses that mean "no API behind the address yet". */
+export const SLEEPING = new Set([0, 502, 503, 504]);
 
 async function send(path: string, init: RequestInit & { token?: string; pid?: number; admin?: string }): Promise<Response> {
   const { token, pid, admin, headers, ...rest } = init;
@@ -89,14 +86,20 @@ async function send(path: string, init: RequestInit & { token?: string; pid?: nu
 async function request<T>(path: string, init: RequestInit & { token?: string; pid?: number; admin?: string } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await send(path, init);
-    if (SLEEPING.has(res.status)) throw new ApiError(res.status, res.statusText);
+    const read = !init.method || init.method === "GET";
+    const got = read
+      ? await getOrWake(() => send(path, init), { healthOk: () => healthOk(4000), wake: () => wakeServer({ known: true }) })
+      : await send(path, init);
+    if (!got) throw new ApiError(0, "asleep");
+    res = got;
+    if (SLEEPING.has(res.status) || isWakingPage(res)) throw new ApiError(res.ok ? 503 : res.status, res.statusText);
   } catch (err) {
     // Retry only if the server really was asleep: a sleeping server never ran the request. If it is up, the
     // failure was real (or a dropped upload that may have run), so it is reported, never sent twice.
     if (!(err instanceof ApiError) || !SLEEPING.has(err.status)) throw err;
+    if (err.message === "asleep") throw err; // already waited the full two minutes
     if (await healthOk(4000)) throw err;
-    if (!(await wakeServer())) throw err;
+    if (!(await wakeServer({ known: true }))) throw err;
     res = await send(path, init);
   }
   if (!res.ok) {
@@ -128,6 +131,12 @@ export type PackCheck = {
   level: "matches_records" | "ask_pharmacist" | "do_not_use"; checks: PackCheckRow[]; checked_at: string;
   read?: { brand: string; strength: string | null; expiry: string | null }; cached?: boolean;
 };
+/** What a pack's QR code points to (backend/app/qr_verify.py). `says` is the official site's own text. */
+export type QrCheck = {
+  result: "official" | "official_unread" | "unknown_site" | "code"; checked_at: string;
+  host?: string; site?: string; url?: string; says?: string;
+};
+export type OfficialDomain = { domain: string; name: string; source_url: string; checked_on: string; added_by: string };
 export type PackTyped = {
   brand: string; maker?: string | null; expiry?: string | null; batch?: string | null; price_per_unit?: number | null;
   qr_text?: string | null; checklist?: Record<string, boolean>; turnstile?: string | null;
@@ -215,6 +224,9 @@ export const api = {
   },
   today: (id: number) => request<Today>(`/patients/${id}/today`, { pid: id }),
   savings: (id: number) => request<Savings>(`/patients/${id}/savings`, { pid: id }),
+  savingsReview: (token: string, id: number) => request<Savings>(`/patients/${id}/savings/review`, { token }),
+  savingsTick: (token: string, id: number, item: number, body: { alternative: string; show: boolean }) =>
+    request<{ shown: boolean }>(`/patients/${id}/savings/${item}`, { method: "PUT", body: json(body), token }),
   activity: (id: number) => request<ActivityEntry[]>(`/patients/${id}/activity`, { pid: id }),
   ramadanRequest: (id: number) => request<{ ramadan_status: string | null }>(`/patients/${id}/ramadan-request`, { method: "POST", pid: id }),
   ramadanEnd: (id: number) => request<void>(`/patients/${id}/ramadan`, { method: "DELETE", pid: id }),
@@ -236,6 +248,9 @@ export const api = {
   me: (token: string) => request<ReviewerAccount>("/reviewer/me", { token }),
   patients: (token: string) => request<Patient[]>("/patients", { token }),
   queue: (token: string, status = "pending_review") => request<ReviewQueue>(`/flags?status=${status}`, { token }),
+  notifyPreview: (token: string, id: number) => request<NotifyPreview>(`/patients/${id}/notify-family`, { token }),
+  notifyFamily: (token: string, id: number, body: { recipients: string[]; urgent: boolean }) =>
+    request<{ notified: number; quiet: boolean }>(`/patients/${id}/notify-family`, { method: "POST", body: json(body), token }),
   reviewerFlags: (token: string, id: number) => request<Flag[]>(`/patients/${id}/flags?view=reviewer`, { token }),
   review: (token: string, flagId: number, body: { status: "confirmed" | "dismissed"; reviewer: string; note?: string;
     checklist?: ("pack_unusual" | "unlicensed_seller")[] }) =>
@@ -300,6 +315,8 @@ export const api = {
   },
   packCheck: {
     typed: (body: PackTyped) => request<PackCheck>("/check/typed", { method: "POST", body: json(body) }),
+    qr: (text: string, turnstile: string | null) =>
+      request<QrCheck>("/check/qr", { method: "POST", body: json({ text: text.slice(0, 2048), turnstile }) }),
     photo: async (photo: File, turnstile: string | null) => {
       const fd = new FormData();
       fd.append("photo", await shrinkPhoto(photo));
@@ -331,6 +348,9 @@ export const api = {
   admin: {
     setup: (adminToken: string, body: { email: string; password: string; name: string }) =>
       request<{ user: AccountUser }>("/admin/setup", { method: "POST", body: json(body), admin: adminToken }),
+    domains: () => request<OfficialDomain[]>("/admin/domains"),
+    addDomain: (body: Omit<OfficialDomain, "added_by">) => request<{ domain: string }>("/admin/domains", { method: "POST", body: json(body) }),
+    removeDomain: (domain: string) => request<{ removed: string }>(`/admin/domains/${encodeURIComponent(domain)}`, { method: "DELETE" }),
     reviewers: () => request<ReviewerAccount[]>("/admin/reviewers"),
     invite: (body: { name: string; email: string; role: "pharmacist" | "doctor"; reg_no: string }) =>
       request<ReviewerInvite>("/admin/reviewers", { method: "POST", body: json(body) }),

@@ -92,6 +92,10 @@ export default function ScanPage() {
     }
   }
 
+  // the message sits below the photos: without this a failed scan looks as if nothing happened
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: "center" }); }, [error]);
+
   const steps = [t("reading1"), t("reading2"), t("reading3")];
 
   return (
@@ -171,7 +175,7 @@ export default function ScanPage() {
                 <span>{t("quality.note", { count: flagged })}</span>
               </p>
             )}
-            {error && <p role="alert" className="mt-4 rounded-card border border-red-line bg-red-tint p-4 text-red">{error}</p>}
+            {error && <p ref={errorRef} role="alert" className="mt-4 rounded-card border border-red-line bg-red-tint p-4 text-red">{error}</p>}
 
             <p className="mt-6 flex items-start gap-2 text-base text-ink-soft">
               <Lock aria-hidden size={18} className="mt-1 shrink-0" />

@@ -35,6 +35,14 @@ def test_nothing_is_guessed():
     assert got(["Napa 500 mg", "Napa 650 mg", "Paracetamol"]) == [("Napa", "")]  # two strengths: left empty
 
 
+def test_other_words_on_the_photo_never_start_a_fuzzy_search(monkeypatch):
+    from app import brands
+    def slow(*a, **k):
+        raise AssertionError("a fuzzy search of the whole table for every word is too slow on the free server")
+    monkeypatch.setattr(brands.process, "extractOne", slow)
+    assert got(["take one tablet after every meal", "Napa 500 mg", "Paracetamol"]) == [("Napa", "500 mg")]
+
+
 def test_expiry_only_from_a_line_that_says_exp():
     assert find_medicines(NAPA + ["EXP 03/2027"])[0].expiry == "2027-03"
     assert find_medicines(NAPA + ["MFG 03/2025"])[0].expiry is None

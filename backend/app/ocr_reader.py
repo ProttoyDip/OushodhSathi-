@@ -68,13 +68,13 @@ def _exact_brands(line: str) -> list[str]:
             chunk = " ".join(words[i:i + n])
             if len(words) - i < n or len(chunk) < 3 or chunk.lower() in _NOT_A_NAME:
                 continue
-            m = match_brand(chunk)
-            if m.match_method == "exact" and m.row is not None:
-                own_generic = {w for p in _parts(m.generic) for w in (p,)}
-                if normalise(chunk) not in own_generic:   # the generic's own name is not a brand on the pack
-                    out.append(m.row.brand)
-                    i += n - 1
-                    break
+            # Latin names are looked up directly: match_brand would fuzzy-search the whole table for every other word
+            m = match_brand(chunk) if has_bangla(chunk) else None
+            row = _index().get(normalise(chunk)) if m is None else m.row if m.match_method == "exact" else None
+            if row is not None and normalise(chunk) not in _parts(row.generic):  # a generic's own name is not a brand
+                out.append(row.brand)
+                i += n - 1
+                break
         i += 1
     return out
 

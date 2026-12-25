@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { genericName } from "@/lib/format";
 
-type Suggestion = { brand: string; generic: string; strength: string | null };
+type Suggestion = { brand: string; generic: string | null; strength: string | null; source_url?: string };
 
 /** "Is it ...?" for a brand the app did not recognise. Tapping one only fills in the name, as if the
  * family had typed it; the app then matches it as usual and the pharmacist still reviews the list. */
@@ -27,13 +27,13 @@ export function BrandSuggestions({ brand, onPick }: { brand: string; onPick: (br
       <div className="mt-2 flex flex-wrap gap-2">
         {list.map((s) => (
           <button key={s.brand} type="button" onClick={() => onPick(s.brand)}
-            className="press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-chip border border-rule-strong px-4 text-[15px] font-semibold text-ink hover:border-turmeric">
+            className="press inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 rounded-chip border border-rule-strong px-4 py-1.5 text-left text-[15px] font-semibold text-ink hover:border-turmeric">
             {s.brand}
-            <span className="font-normal text-ink-faint">· {genericName(s.generic, locale)}</span>
+            {s.generic && <span className="font-normal text-ink-faint">· {genericName(s.generic, locale)}</span>}
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[13px] text-ink-faint">{t("note")}</p>
+      <p className="mt-2 text-[13px] text-ink-faint">{t(list.some((s) => s.source_url) ? "webNote" : "note")}</p>
     </div>
   );
 }

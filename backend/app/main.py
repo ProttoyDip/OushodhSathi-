@@ -920,7 +920,7 @@ async def scan(pid: int, photos: list[UploadFile] = File(...), store: Store = De
         saved.append({**item.model_dump(), "thumbnail": s.thumbnail})
     store.log_activity(pid, "scanned", len(saved))
     return {"items": saved, "mode": "live", "model_id": outcome.model_id,
-            "needs_review": outcome.needs_review, "warnings": outcome.warnings}
+            "needs_review": outcome.needs_review, "warnings": outcome.warnings, "unread": outcome.unread}
 
 
 # ---- evaluation results (read by the /docs page) -------------------------------------

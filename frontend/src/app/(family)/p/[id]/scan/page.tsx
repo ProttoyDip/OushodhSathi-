@@ -9,7 +9,7 @@ import { PhotoButtons } from "@/components/camera/PhotoButtons";
 import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/format";
 import { assessPhoto, type PhotoIssue } from "@/lib/photoQuality";
-import { saveThumbs } from "@/lib/thumbs";
+import { loadThumbs, saveThumbs } from "@/lib/thumbs";
 import { useApi } from "@/lib/useApi";
 import { reveal } from "@/lib/reveal";
 
@@ -75,10 +75,16 @@ export default function ScanPage() {
     setError(undefined);
     try {
       const res = await api.scan(pid, photos);
+      if (res.items.length === 0) {
+        // nothing was read: say so here, never open the old list as if the scan had worked
+        setBusy(false);
+        setError(t("failed"));
+        return;
+      }
       const thumbs: Record<number, string> = {};
       for (const it of res.items) if (it.thumbnail) thumbs[it.id] = it.thumbnail;
-      saveThumbs(pid, thumbs);
-      router.push(`/p/${pid}/confirm${res.mode === "demo" ? "?demo=1" : ""}`);
+      saveThumbs(pid, { ...loadThumbs(pid), ...thumbs }); // an earlier scan keeps its photos
+      router.push(`/p/${pid}/confirm${res.mode === "demo" ? "?demo=1" : res.unread ? `?unread=${res.unread}` : ""}`);
     } catch (e) {
       setBusy(false);
       setError(e instanceof ApiError && e.status === 0 ? tc("errorOffline")

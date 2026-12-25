@@ -40,7 +40,9 @@ function Confirm() {
   const { id } = useParams<{ id: string }>();
   const pid = Number(id);
   const router = useRouter();
-  const demo = useSearchParams().get("demo") === "1";
+  const query = useSearchParams();
+  const demo = query.get("demo") === "1";
+  const unread = Math.min(12, Math.max(0, Math.trunc(Number(query.get("unread")) || 0)));
   const t = useTranslations("confirm");
   const ts = useTranslations("scan");
   const tc = useTranslations("common");
@@ -70,7 +72,7 @@ function Confirm() {
   useEffect(() => setThumbs(loadThumbs(pid)), [pid]);
 
   const list = items.data ?? [];
-  const open = list.filter((i) => !i.confirmed);
+  const open = list.filter((i) => !i.confirmed).sort((a, b) => b.id - a.id); // the newest scan first
   // which AI model actually read these photos (demo items carry no model)
   const readBy = Array.from(new Set(open.map((i) => i.model_id).filter((m): m is string => !!m && !m.startsWith("demo"))));
   const done = list.filter((i) => i.confirmed);
@@ -125,6 +127,12 @@ function Confirm() {
           <p className="mt-4 flex items-start gap-2 rounded-card border border-dashed border-rule-strong p-4 text-base text-ink-soft lg:max-w-[720px]">
             <FlaskConical aria-hidden size={18} className="mt-1 shrink-0" />
             {ts("demoNote")}
+          </p>
+        )}
+        {unread > 0 && (
+          <p role="status" className="mt-4 flex items-start gap-2 rounded-card border border-rule border-l-4 border-l-turmeric bg-paper-raised p-4 text-base text-ink lg:max-w-[720px]">
+            <CircleHelp aria-hidden size={18} className="mt-1 shrink-0" />
+            {t("unread", { count: unread })}
           </p>
         )}
         {readBy.length > 0 && (

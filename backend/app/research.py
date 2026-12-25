@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 import httpx
+from rapidfuzz import fuzz
 
 from . import prompts
 from .llm_router import NoProviderAvailable, Router, _env, parse_json
@@ -136,3 +138,36 @@ def lookup_unknown_brand(brand: str, strength: str | None, store=None, router: R
         store.cache_set(cache_key, json.dumps(found))  # cache successes only
     return found
 
+
+NAME_CUTOFF = 70  # a suggestion for a person to tap, never applied by itself
+_TITLE_NAME = re.compile(r"^\s*([A-Za-z][A-Za-z\-]*(?:\s+[A-Z][A-Za-z\-]*){0,2})")
+_TITLE_FORM = re.compile(r"\s+(tablet|capsule|syrup|injection|cream|suspension|drops?|gel|ointment|inhaler)s?\b.*$", re.I)
+_web_names: dict[str, list[dict]] = {}
+
+
+def web_names(brand: str, client: httpx.Client | None = None) -> list[dict]:
+    """The correct spelling of an unclear name, from the page titles of Bangladeshi medicine sites:
+    [{"brand", "source_url"}], at most three, close in spelling and with the same first letter. No model."""
+    q = (brand or "").strip().lower()
+    if len(q) < 4 or "tavily" not in lookup_providers():
+        return []
+    if q in _web_names:
+        return _web_names[q]
+    try:
+        results = _tavily(f"{brand} medicine brand Bangladesh", client or httpx.Client(timeout=10))
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("web name search failed: %s", type(e).__name__)
+        return []  # a failure is never cached
+    scored: dict[str, tuple[float, str]] = {}
+    for r in results:
+        if not (m := _TITLE_NAME.match(r.get("title") or "")):
+            continue
+        name = _TITLE_FORM.sub("", m.group(1)).strip()
+        score = fuzz.ratio(q, name.lower())
+        if name and name[0].lower() == q[0] and score >= NAME_CUTOFF and score > scored.get(name, (0, ""))[0]:
+            scored[name] = (score, r["url"])
+    out = [{"brand": n, "source_url": u} for n, (_, u) in sorted(scored.items(), key=lambda x: -x[1][0])[:3]]
+    if len(_web_names) > 500:
+        _web_names.clear()
+    _web_names[q] = out
+    return out

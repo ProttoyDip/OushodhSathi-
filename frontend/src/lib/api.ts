@@ -170,14 +170,14 @@ export const api = {
   patchItem: (id: number, itemId: number, body: Partial<MedicineItem>) =>
     request<MedicineItem>(`/items/${itemId}`, { method: "PATCH", body: json(body), pid: id }),
   suggestBrands: (q: string) =>
-    request<{ brand: string; generic: string; strength: string | null }[]>(`/brands/suggest?q=${encodeURIComponent(q)}`),
+    request<{ brand: string; generic: string | null; strength: string | null; source_url?: string }[]>(`/brands/suggest?q=${encodeURIComponent(q)}`),
   deleteItem: (id: number, itemId: number) => request<void>(`/items/${itemId}`, { method: "DELETE", pid: id }),
 
   scan: async (id: number, photos: File[]) => {
     const fd = new FormData();
     // made smaller in the browser first: under 4 MB through the /api proxy, camera metadata dropped
     (await Promise.all(photos.map(shrinkPhoto))).forEach((p) => fd.append("photos", p));
-    return request<{ items: MedicineItem[]; mode: "demo" | "live"; model_id: string | null; warnings: string[] }>(
+    return request<{ items: MedicineItem[]; mode: "demo" | "live"; model_id: string | null; warnings: string[]; unread?: number }>(
       `/patients/${id}/scan`,
       { method: "POST", body: fd, pid: id },
     );

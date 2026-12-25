@@ -9,7 +9,7 @@ import { PhotoButtons } from "@/components/camera/PhotoButtons";
 import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/format";
 import { assessPhoto, type PhotoIssue } from "@/lib/photoQuality";
-import { saveThumbs } from "@/lib/thumbs";
+import { loadThumbs, saveThumbs } from "@/lib/thumbs";
 import { useApi } from "@/lib/useApi";
 import { reveal } from "@/lib/reveal";
 
@@ -75,16 +75,26 @@ export default function ScanPage() {
     setError(undefined);
     try {
       const res = await api.scan(pid, photos);
+      if (res.items.length === 0) {
+        // nothing was read: say so here, never open the old list as if the scan had worked
+        setBusy(false);
+        setError(t("failed"));
+        return;
+      }
       const thumbs: Record<number, string> = {};
       for (const it of res.items) if (it.thumbnail) thumbs[it.id] = it.thumbnail;
-      saveThumbs(pid, thumbs);
-      router.push(`/p/${pid}/confirm${res.mode === "demo" ? "?demo=1" : ""}`);
+      saveThumbs(pid, { ...loadThumbs(pid), ...thumbs }); // an earlier scan keeps its photos
+      router.push(`/p/${pid}/confirm${res.mode === "demo" ? "?demo=1" : res.unread ? `?unread=${res.unread}` : ""}`);
     } catch (e) {
       setBusy(false);
       setError(e instanceof ApiError && e.status === 0 ? tc("errorOffline")
         : e instanceof ApiError && e.status === 429 ? tc("errorTooMany") : t("failed"));
     }
   }
+
+  // the message sits below the photos: without this a failed scan looks as if nothing happened
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: "center" }); }, [error]);
 
   const steps = [t("reading1"), t("reading2"), t("reading3")];
 
@@ -165,7 +175,7 @@ export default function ScanPage() {
                 <span>{t("quality.note", { count: flagged })}</span>
               </p>
             )}
-            {error && <p role="alert" className="mt-4 rounded-card border border-red-line bg-red-tint p-4 text-red">{error}</p>}
+            {error && <p ref={errorRef} role="alert" className="mt-4 rounded-card border border-red-line bg-red-tint p-4 text-red">{error}</p>}
 
             <p className="mt-6 flex items-start gap-2 text-base text-ink-soft">
               <Lock aria-hidden size={18} className="mt-1 shrink-0" />

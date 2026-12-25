@@ -74,3 +74,15 @@ def test_dataset_antibiotics_are_checked_like_seed_antibiotics(full_list):
     assert [f.code for f in flags] == ["ANTIBIOTIC_NO_PRESCRIPTION"]
     assert brands.match_brand("Azithrocin").row.drug_class == "antibiotic-macrolide"  # taken from the seed
     assert not brands.match_brand("Azithrocin").row.verified
+
+
+@pytest.mark.parametrize("lines,want", [
+    (["Bilastin 20", "Bilastine 20 mg", "POPULAR", "Bilastin 20", "Bilastine 20 mg", "Mfg. Lic. No. : 473 & 250"], [("Bilastin", "20 mg")]),
+    (["Montair 10", "Montelukast 10 mg", "30 Tablets", "Incepta Pharmaceuticals Ltd"], [("Montair", "10 mg")]),
+    (["Furoclav 250", "Cefuroxime USP 250mg + Clavulanic Acid BP 62.5mg", "RENATA LIMITED",
+      "Do not use without prescription of registered physician"], [("Furoclav", "250 mg + 62.5 mg")]),
+    (["Keep in a cool dry place", "Store below 30 C", "Price Tk 10", "Healthcare Pharmaceuticals Limited"], []),
+])
+def test_the_backup_photo_reader_finds_brands_outside_the_seed(full_list, lines, want):
+    from app.ocr_reader import find_medicines
+    assert [(f.brand, f.strength) for f in find_medicines(lines)] == want

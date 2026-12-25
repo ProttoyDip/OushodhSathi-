@@ -18,6 +18,7 @@ from rapidfuzz import fuzz, process
 
 from . import embeddings
 from .brands import _bn_index, _index, has_bangla, normalise, normalise_bn
+from .research import web_names
 
 log = logging.getLogger("oushodh.brand_suggest")
 
@@ -103,4 +104,8 @@ def suggest(query: str, k: int = 3) -> list[dict]:
     for brand in sorted(score, key=lambda b: -score[b])[:k]:
         row = rows[normalise(brand)]
         out.append({"brand": row.brand, "generic": row.generic, "strength": row.strength or None})
-    return out
+    if out:
+        return out
+    # nothing close in the table: spellings found on medicine sites, marked as such for the family
+    return [{"brand": w["brand"], "generic": None, "strength": None, "source_url": w["source_url"]}
+            for w in web_names(query)[:k]]

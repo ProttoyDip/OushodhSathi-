@@ -183,7 +183,9 @@
       "self": "Bought ourselves",
       "unknown": "Don't know"
     },
+    "unread": "{count, plural, one {# photo} other {# photos}} could not be read. Take a clearer photo, or add the medicine by name below.",
     "suggest": {
+      "webNote": "Found on the web, not verified. Tap one only if it matches what is printed. The pharmacist still checks the list.",
       "title": "Is it one of these?",
       "note": "Tap one only if it matches what is printed. The pharmacist still checks the list."
     }

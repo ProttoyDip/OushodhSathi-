@@ -93,6 +93,7 @@ class ScanOutcome:
     provider: str | None = None
     needs_review: bool = False
     warnings: list[str] = field(default_factory=list)
+    unread: int = 0  # photos no reader could find a medicine in: the family is told, never left guessing
 
 
 # ---- brand resolution (shared with manual add) ---------------------------------------
@@ -251,6 +252,27 @@ async def _extract_one(photo: bytes, providers: list[Provider], router: Router, 
     return items, provider, model_id, needs_review
 
 
+# one photo may take this long before the backup reader takes over: the web app gives up at about a minute
+READ_BUDGET_S = 40
+
+
+async def _backup_read(photo: bytes) -> tuple[list[ExtractedItem], str, str, bool] | None:
+    """The OCR model as first reader (ocr_reader.py) when the vision model failed or saw no medicine."""
+    from . import ocr_check, ocr_reader
+
+    if not ocr_check.configured():
+        return None
+    try:
+        lines, model = await asyncio.to_thread(ocr_check.read_lines, _prepare(photo, 1600)[0])
+    except ocr_check.OcrUnavailable as e:
+        log.info("backup reader unavailable (%s)", e)
+        return None
+    items = [ExtractedItem(brand=f.brand, strength=f.strength, expiry=f.expiry, source=f.source,
+                           confidence=f.confidence) for f in await asyncio.to_thread(ocr_reader.find_medicines, lines)]
+    log.info("backup reader: %d lines, %d medicines", len(lines), len(items))
+    return (items, "nvidia", model, True) if items else None
+
+
 async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
                      router: Router | None = None) -> ScanOutcome:
     """Photos are held in memory only for this call (AGENTS.md rule 6)."""
@@ -261,20 +283,29 @@ async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
     router = router or Router(store=store)
     deps = ShelfDeps(store=store, age=age)
     outcome = ScanOutcome()
-    results = await asyncio.gather(*(_extract_one(p, providers, router, deps) for p in photos),
-                                   return_exceptions=True)
+    results = await asyncio.gather(*(asyncio.wait_for(_extract_one(p, providers, router, deps), READ_BUDGET_S)
+                                     for p in photos), return_exceptions=True)
+    missed = [i for i, r in enumerate(results) if isinstance(r, BaseException) or not r[0]]
+    backups = await asyncio.gather(*(_backup_read(photos[i]) for i in missed))
+    by_backup = {i for i, b in zip(missed, backups) if b}
+    for i, b in zip(missed, backups):
+        results[i] = b or results[i]
+    outcome.unread = len(missed) - len(by_backup)
+    if photos and all(isinstance(r, BaseException) for r in results):
+        raise NoProviderAvailable("no reader answered")  # never a silent empty list
     # the second reader: an OCR model re-reads each photo that produced medicines (in parallel)
     from . import ocr_check
 
-    async def second(photo: bytes, res) -> tuple[list[str], str] | None:
-        if isinstance(res, BaseException) or not res[0] or not ocr_check.configured():
+    async def second(i: int, photo: bytes, res) -> tuple[list[str], str] | None:
+        # the backup reader is this same OCR model: it cannot check itself
+        if i in by_backup or isinstance(res, BaseException) or not res[0] or not ocr_check.configured():
             return None
         try:
             return await asyncio.to_thread(ocr_check.read_lines, _prepare(photo, 1600)[0])
         except ocr_check.OcrUnavailable as e:
             log.info("second reader unavailable (%s)", e)
             return None
-    reads = await asyncio.gather(*(second(p, r) for p, r in zip(photos, results)))
+    reads = await asyncio.gather(*(second(i, p, r) for i, (p, r) in enumerate(zip(photos, results))))
     seen: dict[tuple, ScannedItem] = {}
     for photo, res, ocr in zip(photos, results, reads):
         if isinstance(res, BaseException):

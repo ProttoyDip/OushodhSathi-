@@ -23,7 +23,7 @@ function speak(text: string): Promise<void> {
 
 /** The daily check-in call in the browser: the same prompts and keys (1 / 2 / 9) as the phone call.
  * Audio files are played when they exist in /audio/call/; the words are always on screen too. */
-export function CallSimulator({ pid }: { pid: number }) {
+export function CallSimulator({ pid, autoRing = false }: { pid: number; autoRing?: boolean }) {
   const t = useTranslations("calls.sim");
   const locale = useLocale() as "bn" | "en";
   const [ringing, setRinging] = useState<CallAttempt | null>(null);
@@ -42,7 +42,15 @@ export function CallSimulator({ pid }: { pid: number }) {
     }
   }, [pid]);
 
-  useEffect(() => { load(); }, [load]);
+  // autoRing: "Play the simulator" was pressed, so ring without a second button
+  const rang = useRef(false);
+  useEffect(() => {
+    if (!autoRing) { load(); return; }
+    if (rang.current) return;
+    rang.current = true;
+    void ring();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, [load, autoRing]);
 
   // play the prompts in order; a missing file is skipped and the words stay on screen
   useEffect(() => {

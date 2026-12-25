@@ -6,6 +6,7 @@ survives restarts on hosts without a disk. Both run the same SQL: `?` placeholde
 """
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
@@ -21,9 +22,10 @@ from .models import (
 )
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / "oushodh.db"
+OFFICIAL_DOMAINS = Path(__file__).resolve().parent.parent / "data" / "official_domains.csv"
 
 REVIEWER_INVITE_DAYS = 7  # a reviewer invite link works once, for a week
-TABLES = ("recall_alert", "pack_report", "push_subscription", "password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
+TABLES = ("savings_approval", "official_domain", "family_notice", "recall_alert", "pack_report", "push_subscription", "password_resets", "family_invites", "family_members", "sessions", "audit_log", "job_lock", "rate_counter", "email_queue", "generic_info", "medicine_image", "wa_inbound", "wa_messages", "wa_checkins", "call_attempts", "call_schedules", "dose_events", "kidney_tests", "notifications", "reviewers", "activity", "sathi_events", "questions", "bp_readings", "reviews", "flags", "items", "cache", "patients", "families", "users")
 
 # {id}: auto-increment key, {ref}: foreign key column, {real}: floating point
 SCHEMA = """
@@ -90,6 +92,10 @@ CREATE TABLE IF NOT EXISTS kidney_tests (
 CREATE TABLE IF NOT EXISTS recall_alert (
   id {id}, brand TEXT NOT NULL, batch TEXT, maker TEXT, reason TEXT NOT NULL, source_url TEXT NOT NULL,
   issued_on TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS official_domain (
+  domain TEXT PRIMARY KEY, name TEXT NOT NULL, source_url TEXT NOT NULL, checked_on TEXT NOT NULL,
+  added_by TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS pack_report (
   id {id}, brand TEXT NOT NULL, maker TEXT, batch TEXT, expiry TEXT, note TEXT NOT NULL DEFAULT '',
@@ -172,6 +178,14 @@ CREATE TABLE IF NOT EXISTS push_subscription (
   id {id}, patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
   endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS savings_approval (
+  item_id {ref} NOT NULL, basis TEXT NOT NULL, patient_id {ref} NOT NULL, approved_by TEXT NOT NULL,
+  created_at TEXT NOT NULL, PRIMARY KEY (item_id, basis)
+);
+CREATE TABLE IF NOT EXISTS family_notice (
+  id {id}, patient_id {ref} NOT NULL, user_id {ref}, sent_by TEXT NOT NULL, urgent INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
 """
 
 # Columns added after the first release. Applied to fresh and existing databases alike.
@@ -236,6 +250,7 @@ ADDED_COLUMNS = {
     "reviews": {"seconds": "{real}", "reviewer_id": "{ref}", "checklist": "TEXT NOT NULL DEFAULT '[]'"},  # seconds: opened -> decided
     "bp_readings": {"pulse": "INTEGER", "source": "TEXT"},
     "dose_events": {"source": "TEXT NOT NULL DEFAULT 'app'"},  # app | call | whatsapp (the daily check-in)
+    "push_subscription": {"user_id": "{ref}"},  # who turned push on, when signed in; NULL = a family-link device
     "call_schedules": {"channel": "TEXT NOT NULL DEFAULT 'call'"},  # call | whatsapp
 }
 
@@ -409,6 +424,27 @@ class Store:
             return self._all("SELECT * FROM recall_alert ORDER BY issued_on DESC, id DESC")
         return self._all("SELECT * FROM recall_alert WHERE LOWER(brand) = LOWER(?) ORDER BY issued_on DESC", (brand,))
 
+    def official_domains(self) -> list[dict]:
+        """The sites a pack's QR may be checked against. A new database starts from data/official_domains.csv; a
+        removed one stays as active = 0, so the file never brings it back."""
+        if not self._all("SELECT domain FROM official_domain LIMIT 1"):
+            with OFFICIAL_DOMAINS.open(encoding="utf-8", newline="") as f:
+                self._many([("INSERT INTO official_domain (domain, name, source_url, checked_on, added_by) VALUES (?,?,?,?,?) "
+                             "ON CONFLICT (domain) DO NOTHING",
+                             (r["domain"], r["name"], r["source_url"], r["checked_on"], "seed")) for r in csv.DictReader(f)])
+        return self._all("SELECT domain, name, source_url, checked_on, added_by FROM official_domain WHERE active = 1 ORDER BY name")
+
+    def official_domain_put(self, domain: str, name: str, source_url: str, checked_on: str, added_by: str) -> None:
+        self.official_domains()  # the seed goes in before the first change
+        self._exec("INSERT INTO official_domain (domain, name, source_url, checked_on, added_by) VALUES (?,?,?,?,?) "
+                   "ON CONFLICT (domain) DO UPDATE SET name = excluded.name, source_url = excluded.source_url, "
+                   "checked_on = excluded.checked_on, added_by = excluded.added_by, active = 1",
+                   (domain, name, source_url, checked_on, added_by))
+
+    def official_domain_remove(self, domain: str) -> bool:
+        self.official_domains()
+        return self._exec("UPDATE official_domain SET active = 0 WHERE domain = ? AND active = 1", (domain,)) > 0
+
     def pack_report_add(self, brand: str, maker: str | None, batch: str | None, expiry: str | None, note: str) -> None:
         self._insert("INSERT INTO pack_report (brand, maker, batch, expiry, note, created_at) VALUES (?,?,?,?,?,?)",
                      (brand, maker, batch, expiry, note, now()))
@@ -423,10 +459,10 @@ class Store:
         return rows[0]["count"] if rows else 0
 
     # ---- Web Push devices (one row per browser endpoint) ----------------
-    def push_add(self, pid: int, endpoint: str, p256dh: str, auth: str) -> None:
-        self._exec("INSERT INTO push_subscription (patient_id, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?) "
+    def push_add(self, pid: int, endpoint: str, p256dh: str, auth: str, user_id: int | None = None) -> None:
+        self._exec("INSERT INTO push_subscription (patient_id, endpoint, p256dh, auth, created_at, user_id) VALUES (?,?,?,?,?,?) "
                    "ON CONFLICT (endpoint) DO UPDATE SET patient_id = excluded.patient_id, p256dh = excluded.p256dh, "
-                   "auth = excluded.auth", (pid, endpoint, p256dh, auth, now()))
+                   "auth = excluded.auth, user_id = excluded.user_id", (pid, endpoint, p256dh, auth, now(), user_id))
 
     def push_remove(self, endpoint: str, pid: int | None = None) -> None:
         if pid is None:
@@ -929,6 +965,16 @@ class Store:
         return self._all("SELECT kind, n, created_at FROM activity WHERE patient_id = ? "
                          "ORDER BY created_at DESC, id DESC LIMIT ?", (pid, limit))
 
+    def savings_approvals(self, pid: int) -> set[tuple[int, str]]:
+        return {(r["item_id"], r["basis"]) for r in self._all("SELECT item_id, basis FROM savings_approval WHERE patient_id = ?", (pid,))}
+
+    def savings_approve(self, pid: int, item_id: int, basis: str, show: bool, by: str) -> None:
+        if show:
+            self._exec("INSERT INTO savings_approval (item_id, basis, patient_id, approved_by, created_at) VALUES (?,?,?,?,?) "
+                       "ON CONFLICT (item_id, basis) DO NOTHING", (item_id, basis, pid, by, now()))
+        else:
+            self._exec("DELETE FROM savings_approval WHERE item_id = ? AND patient_id = ?", (item_id, pid))
+
     def reset_household(self, pid: int) -> None:
         """Back to an empty household (the demo reset). The patient row and its keys stay."""
         self._many([
@@ -940,6 +986,9 @@ class Store:
             ("DELETE FROM wa_checkins WHERE patient_id = ?", (pid,)),
             ("DELETE FROM call_schedules WHERE patient_id = ?", (pid,)),
             ("DELETE FROM push_subscription WHERE patient_id = ?", (pid,)),
+            ("DELETE FROM family_notice WHERE patient_id = ?", (pid,)),
+            ("DELETE FROM savings_approval WHERE patient_id = ?", (pid,)),
+            ("DELETE FROM job_lock WHERE name = ?", (f"family_notice:{pid}",)),
             ("DELETE FROM items WHERE patient_id = ?", (pid,)),
             ("DELETE FROM bp_readings WHERE patient_id = ?", (pid,)),
             ("DELETE FROM questions WHERE patient_id = ?", (pid,)),

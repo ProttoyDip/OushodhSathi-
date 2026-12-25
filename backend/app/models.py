@@ -34,7 +34,13 @@ CONSENT_VERSION = "2026-11"  # bump when the privacy notice changes; stored with
 EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$"
 
 
-class PatientCreate(PatientIn):
+class NewPatientIn(PatientIn):
+    """A new household, from /start or a new family: an adult, as the forms say. Stored households keep 0-120."""
+
+    age: int = Field(ge=18, le=120)
+
+
+class PatientCreate(NewPatientIn):
     """A new household from /start. Consent to the privacy notice is required; email is optional."""
 
     consent: Literal[True]
@@ -86,32 +92,37 @@ class PatientPatch(BaseModel):
     missed_telegram_chat: str | None = Field(default=None, max_length=24, pattern=r"^-?\d{5,20}$")
 
 
+# the sources the scan and the family app already use (agent.ExtractedItem, the confirm page)
+ItemSource = Literal["strip", "box", "prescription", "manual"]
+EXPIRY = r"^(\d{4}-(0[1-9]|1[0-2]))?$"  # YYYY-MM, or empty
+
+
 class MedicineItemIn(BaseModel):
     """What a family member (or the extraction agent) submits for one medicine."""
 
-    brand: str
-    strength: str | None = None
-    form: str | None = None
-    expiry: str | None = Field(default=None, description="YYYY-MM")
-    prescriber: str | None = None
-    source: str | None = "manual"  # strip | box | prescription | manual
+    brand: str = Field(min_length=1, max_length=120)
+    strength: str | None = Field(default=None, max_length=80)
+    form: str | None = Field(default=None, max_length=80)
+    expiry: str | None = Field(default=None, pattern=EXPIRY, description="YYYY-MM")
+    prescriber: str | None = Field(default=None, max_length=80)
+    source: ItemSource | None = "manual"
     confidence: float = Field(default=1.0, ge=0, le=1)
     schedule: list[Literal["morning", "noon", "night"]] = []
-    pills_left: int | None = None
-    doses_per_day: float | None = None
+    pills_left: int | None = Field(default=None, ge=0, le=2000)
+    doses_per_day: float | None = Field(default=None, ge=0, le=12)
     per_dose: int = Field(default=1, ge=1, le=10)  # tablets each time
     prescriber_kind: PrescriberKind = "unknown"
     frequency: str | None = Field(default=None, max_length=40)  # as written on the prescription, e.g. "1+0+1"
 
 
 class MedicineItemPatch(BaseModel):
-    brand: str | None = None
-    strength: str | None = None
-    expiry: str | None = None
-    prescriber: str | None = None
+    brand: str | None = Field(default=None, min_length=1, max_length=120)
+    strength: str | None = Field(default=None, max_length=80)
+    expiry: str | None = Field(default=None, pattern=EXPIRY)
+    prescriber: str | None = Field(default=None, max_length=80)
     schedule: list[Literal["morning", "noon", "night"]] | None = None
-    pills_left: int | None = None
-    doses_per_day: float | None = None
+    pills_left: int | None = Field(default=None, ge=0, le=2000)
+    doses_per_day: float | None = Field(default=None, ge=0, le=12)
     per_dose: int | None = Field(default=None, ge=1, le=10)
     confirmed: bool | None = None
     set_aside: bool | None = None
@@ -128,6 +139,15 @@ class ClinicalPatch(BaseModel):
 
 
 class MedicineItem(MedicineItemIn):
+    # stored rows load as they are: the limits above apply to what comes in, not to rows saved before them
+    brand: str
+    strength: str | None = None
+    form: str | None = None
+    expiry: str | None = None
+    prescriber: str | None = None
+    source: str | None = "manual"
+    pills_left: int | None = None
+    doses_per_day: float | None = None
     id: int
     patient_id: int
     generic: str | None = None

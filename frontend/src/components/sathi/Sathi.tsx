@@ -21,7 +21,7 @@ const VOICE_NOTICE = "oushodh:voice-notice-seen";
 const FAB_POS = "oushodh:sathi-pos";
 const GREET_FIRST_MS = 1800;
 const GREET_EVERY_MS = 120_000; // again every 2 minutes while Sathi is not being used
-const GREET_SHOW_MS = 10_000;
+const GREET_SHOW_MS = 6_000; // short: on a wide screen it can sit over a card's button
 // the launcher: 56px on phones, 72px on a computer screen (lg), where 56 read as small
 const fabPx = () => (window.innerWidth >= 1024 ? 72 : 56);
 
@@ -127,7 +127,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const { paused: motionPaused } = usePauseMotion();
   const [keyboard, setKeyboard] = useState(false);
   // a short hello next to the button: soon after arriving, then every 2 minutes while the chat stays
-  // closed; each shows for 10 s. Opening the chat stops it; closing it starts the 2-minute wait again.
+  // closed; each shows for 6 s. Opening the chat stops it; closing it starts the 2-minute wait again.
   const [fabSize, setFabSize] = useState(56);
   useEffect(() => {
     const sync = () => setFabSize(fabPx());
@@ -171,7 +171,8 @@ function SathiHelper({ pid }: { pid: number | null }) {
   const [voiceNote, setVoiceNote] = useState<"voiceFallback" | "micBlocked" | null>(null);
   const [showNotice, setShowNotice] = useState(false);
   const rec = useRef<Recording | null>(null);
-  useEffect(() => { api.health().then((h) => setServerVoice(!!h.voice)).catch(() => {}); }, []);
+  const [banglish, setBanglish] = useState(false);
+  useEffect(() => { api.health().then((h) => { setServerVoice(!!h.voice); setBanglish(!!h.features?.banglish); }).catch(() => {}); }, []);
   useEffect(() => () => rec.current?.cancel(), []);
 
   const startTalk = useCallback(async () => {
@@ -427,7 +428,7 @@ function SathiHelper({ pid }: { pid: number | null }) {
                   onFocus={() => setTyping(true)}
                   onBlur={() => setTyping(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                  placeholder={t("placeholder")}
+                  placeholder={t(banglish ? "placeholderBanglish" : "placeholder")}
                   className="block max-h-32 min-h-12 flex-1 resize-none rounded-card border border-rule-strong bg-paper px-3 py-2.5 text-[18px] text-ink"
                 />
                 {serverVoice ? (

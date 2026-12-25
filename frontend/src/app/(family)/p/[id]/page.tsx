@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, BookUser, Camera, ChevronRight, CircleCheck, Clock, Cpu, LineChart, MessagesSquare, ScanLine, Settings, Share2, Stethoscope, Sunrise } from "lucide-react";
+import { Archive, BookUser, Camera, ChevronRight, CircleCheck, Clock, Cpu, LineChart, MessagesSquare, PhoneCall, ScanLine, Settings, Share2, Stethoscope, Sunrise } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -128,6 +128,7 @@ export default function FamilyHome() {
             {/* secondary destinations */}
             <nav {...reveal(180)} aria-label={t("passport")} className="divide-y lg:col-start-1 lg:row-start-2 divide-rule overflow-hidden rounded-card border border-rule bg-paper-raised">
               <RowLink href={`/p/${pid}/today`} Icon={Sunrise} title={t("today")} hint={t("todayHint")} />
+              <RowLink href={`/p/${pid}/call`} Icon={PhoneCall} title={t("call")} hint={t("callHint")} />
               <RowLink href={`/passport/${pid}`} Icon={BookUser} title={t("passport")} hint={t("passportHint")} />
               <RowLink href={`/p/${pid}/visit`} Icon={Stethoscope} title={t("visit")} hint={t("visitHint")} />
               <RowLink href={`/p/${pid}/report`} Icon={LineChart} title={t("report")} hint={t("reportHint")} />
@@ -135,14 +136,12 @@ export default function FamilyHome() {
               <RowLink href={`/p/${pid}/cleanup`} Icon={Archive} title={t("cleanup")} hint={t("cleanupHint")} />
               <ShareRow pid={pid} />
               <RowLink href={`/models?from=/p/${pid}`} Icon={Cpu} title={t("models")} hint={t("modelsHint")} />
-              {patient.data && !patient.data.is_demo && (
-                <RowLink href={`/p/${pid}/settings`} Icon={Settings} title={t("settings")} hint={t("settingsHint")} />
-              )}
+              <RowLink href={`/p/${pid}/settings`} Icon={Settings} title={t("settings")} hint={t("settingsHint")} />
             </nav>
 
             {/* for siblings far away: what happened, and a digest for the family group */}
             <div {...reveal(220)} className="grid gap-6 lg:col-span-2 lg:grid-cols-2 lg:items-start">
-              <FamilyActivity pid={pid} />
+              <FamilyActivity pid={pid} name={(locale === "bn" ? patient.data?.name_bn : null) ?? patient.data?.name ?? ""} />
               <ShareDigest pid={pid} />
             </div>
           </div>

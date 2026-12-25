@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.
-103 endpoints.
+107 endpoints.
 
 The interactive version with request and response schemas runs at `/docs` on the API (for example http://localhost:8000/docs).
 
@@ -38,6 +38,8 @@ Webhook routes check the provider's signature themselves.
 | `POST` | `/patients/{pid}/check` | family link | Runs the deterministic rules on CONFIRMED items. |
 | `GET` | `/patients/{pid}/status` | family link | Family-safe status: says whether a review is in progress, never what is pending. |
 | `GET` | `/patients/{pid}/flags` | family link | view=family returns ONLY confirmed flags (AGENTS.md rule 2). |
+| `GET` | `/patients/{pid}/notify-family` | reviewer | Who would get the note, by first name and channel (never an address or number), and the fixed text. |
+| `POST` | `/patients/{pid}/notify-family` | reviewer | The pharmacist asks the family to talk: the fixed note to the ticked people, once per household in 24 hours. |
 | `GET` | `/patients/{pid}/reviews` | reviewer |  |
 | `GET` | `/patients/{pid}/passport` | family link |  |
 | `POST` | `/patients/{pid}/bp` | family link | JSON body {systolic, diastolic, taken_on?}; query parameters still work for automations. |
@@ -63,7 +65,9 @@ Webhook routes check the provider's signature themselves.
 | `GET` | `/patients/{pid}/visit` | family link | Before the doctor visit: medicines, what changed since the last visit and who changed it, confirmed findings and notes, recent blood pressure, and the family's questions. |
 | `POST` | `/patients/{pid}/visit/done` | family link | After the visit: start counting changes from now; the family scans the new prescription next. |
 | `GET` | `/patients/{pid}/cleanup` | family link | Strips to set aside so nobody takes them by mistake: expired, or stopped by the reviewer. |
-| `GET` | `/patients/{pid}/savings` | family link | Same generic, same strength, same form, lower demo reference price. |
+| `GET` | `/patients/{pid}/savings` | family link | Lower-price brands of the same medicine that the pharmacist ticked for this family. |
+| `GET` | `/patients/{pid}/savings/review` | reviewer | Every suggestion for this household, and which ones the family can see. |
+| `PUT` | `/patients/{pid}/savings/{item_id}` | reviewer | The pharmacist shows one suggestion to the family, or hides it again. |
 | `POST` | `/patients/{pid}/ramadan-request` | family link | The family asks for a fasting review. |
 | `DELETE` | `/patients/{pid}/ramadan` | family link | End of Ramadan (or a withdrawn request): back to the usual approved times. |
 | `POST` | `/patients/{pid}/ramadan-approve` | reviewer | The doctor maps each medicine to sehri and/or iftar, with a note (changing timing while fasting is a prescribing decision). |

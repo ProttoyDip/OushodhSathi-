@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { forwardRef } from "react";
 import { cx, since } from "@/lib/format";
 import type { Flag } from "@/lib/types";
+import { PriorityBadge } from "./review/PriorityNote";
 import { SeverityBadge } from "./SeverityBadge";
 
 /** The rule's short name in the current language. */
@@ -47,6 +48,7 @@ export const ReviewRow = forwardRef<
         <Clock3 aria-hidden size={13} />
         {since(flag.created_at, now)}
       </span>
+      {flag.triage && <div className="col-span-2"><PriorityBadge level={flag.triage.level} /></div>}
       <div className="col-span-2 flex min-w-0 items-center gap-3 text-[13px] text-ink-soft">
         <span className="flex min-w-0 items-center gap-1">
           <Pill aria-hidden size={13} className="shrink-0" />
@@ -62,7 +64,7 @@ export const ReviewRow = forwardRef<
           <Stethoscope aria-hidden size={13} />
           {t(`routes.${flag.routed_to}`)}
         </span>
-        {flag.priority && flag.priority.score > 0 && (
+        {!flag.triage && flag.priority && flag.priority.score > 0 && (
           <span
             className="tabular flex shrink-0 items-center gap-1"
             title={flag.priority.reasons

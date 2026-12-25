@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from . import notify
-from .models import EMAIL_PATTERN, PatientIn
+from .models import EMAIL_PATTERN, NewPatientIn
 from .store import Store, token_hash
 
 log = logging.getLogger("oushodh")
@@ -124,7 +124,7 @@ class ResetIn(BaseModel):
 class FamilyIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     consent: Literal[True]  # the privacy notice, as on /start
-    patient: PatientIn
+    patient: NewPatientIn
 
 
 class InviteIn(BaseModel):

@@ -15,3 +15,13 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://oushodhsat
 export function demoHref(path: string): string {
   return `${DEMO_SITE}${path}`;
 }
+
+/** The pilot's one judge link: the demo site's address and its host to show, or null when none is set. */
+export function demoSiteLink(url: string = DEMO_SITE): { href: string; host: string } | null {
+  try {
+    const u = new URL(url);
+    return { href: u.href, host: u.host };
+  } catch {
+    return null;
+  }
+}

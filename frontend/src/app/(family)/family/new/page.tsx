@@ -35,7 +35,8 @@ export default function NewFamilyPage() {
 
   const name = nameEn.trim() || nameBn.trim();
   const ageNum = Number(age);
-  const ready = !!family.trim() && !!name && Number.isInteger(ageNum) && ageNum >= 18 && ageNum <= 120 && consent;
+  const ageOk = Number.isInteger(ageNum) && ageNum >= 18 && ageNum <= 120;
+  const ready = !!family.trim() && !!name && ageOk && consent;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,7 +71,9 @@ export default function NewFamilyPage() {
           <label className="text-base text-ink-soft">
             {ts("age")}
             <input required type="number" inputMode="numeric" min={18} max={120} value={age}
-              onChange={(e) => setAge(e.target.value)} className={cx(field, "tabular")} />
+              onChange={(e) => setAge(e.target.value)} className={cx(field, "tabular")}
+              aria-invalid={age !== "" && !ageOk} aria-describedby={age !== "" && !ageOk ? "age-range" : undefined} />
+            {age !== "" && !ageOk && <span id="age-range" role="alert" className="mt-1 block text-[15px] text-red">{ts("ageRange")}</span>}
           </label>
           <Field label={ts("district")} maxLength={60} placeholder={ts("districtPlaceholder")} autoComplete="address-level2"
             value={district} onChange={(e) => setDistrict(e.target.value)} />

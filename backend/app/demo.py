@@ -37,6 +37,33 @@ DEMO_ITEMS: list[MedicineItemIn] = [
                    source="box", confidence=0.94, schedule=["morning", "night"], pills_left=8, doses_per_day=2),
 ]
 
+# shown only with the "who to call first" prototype (ML_TRIAGE), so the household has something to rank
+DEMO_INSULIN = MedicineItemIn(brand="NovoMix", strength="100 IU/ml", form="injection", expiry="2027-04", prescriber=DR_A,
+                              source="box", confidence=0.93, schedule=["morning", "night"])
+DEMO_INSULIN_MATCH = {"generic": "biphasic insulin aspart", "drug_class": "insulin", "match_method": "exact",
+                      "match_score": None, "match_source": "Medicinal Products in Bangladesh (Mendeley Data)"}
+# invented relatives: accounts nobody can sign in to, at an address that cannot exist (RFC 2606)
+DEMO_MEMBERS = [("karim@demo.invalid", "Karim (son)", "owner"), ("nasrin@demo.invalid", "Nasrin (daughter)", "caregiver")]
+
+# three more invented households for the same prototype, so the queue shows a high, a medium and a low one after Rahima:
+# (patient, medicines, a week of blood pressure, times "not taken")
+DEMO_OTHERS = [
+    (PatientIn(name="Jamal Uddin", name_bn="জামাল উদ্দিন", age=79, district="Bogura", conditions=["hypertension"], is_demo=True),
+     [MedicineItemIn(brand="Camlodin", strength="5 mg", form="tablet", expiry="2027-06", prescriber=DR_A, source="box",
+                     schedule=["morning"], pills_left=20, doses_per_day=1),
+      MedicineItemIn(brand="Rivotril", strength="0.5 mg", form="tablet", expiry="2027-05", prescriber=VILLAGE,
+                     source="strip", schedule=["night"], pills_left=12, doses_per_day=1)],
+     [(150, 88), (153, 90), (157, 91), (160, 93), (164, 95), (167, 96), (171, 98)], 0),
+    (PatientIn(name="Shahida Khatun", name_bn="শাহিদা খাতুন", age=64, district="Khulna", conditions=["type 2 diabetes"], is_demo=True),
+     [MedicineItemIn(brand="Comet", strength="500 mg", form="tablet", expiry="2027-07", prescriber=DR_A, source="box",
+                     schedule=["morning", "night"], pills_left=24, doses_per_day=2)],
+     [(138, 84), (142, 86), (161, 92), (140, 85), (137, 84), (141, 86), (139, 85)], 3),
+    (PatientIn(name="Rafiqul Islam", name_bn="রফিকুল ইসলাম", age=58, district="Sylhet", conditions=[], is_demo=True),
+     [MedicineItemIn(brand="Seclo", strength="20 mg", form="capsule", prescriber=SHOP, source="strip",  # expires this month
+                     schedule=["morning"], pills_left=10, doses_per_day=1)],
+     [(126, 80), (124, 78), (128, 82), (125, 79), (127, 81), (124, 80), (126, 79)], 0),
+]
+
 DEMO_BP = [(168, 98), (164, 96), (159, 94), (162, 97), (150, 92), (146, 90), (142, 88)]
 
 # Sample clinician notes used only by `seed_demo.py --reviewed` (labelled demo).

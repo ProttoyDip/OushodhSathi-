@@ -1,10 +1,11 @@
 "use client";
 
-import { Camera, Check, Images, Lock, ScanEye, ShieldCheck, X } from "lucide-react";
+import { Check, Lock, ScanEye, ShieldCheck, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buttonStyles, FamilyHeader, familyWidth } from "@/components/Chrome";
+import { PhotoButtons } from "@/components/camera/PhotoButtons";
 import { api, ApiError } from "@/lib/api";
 import { cx } from "@/lib/format";
 import { assessPhoto, type PhotoIssue } from "@/lib/photoQuality";
@@ -26,8 +27,6 @@ export default function ScanPage() {
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string>();
-  const cameraRef = useRef<HTMLInputElement>(null);
-  const galleryRef = useRef<HTMLInputElement>(null);
 
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   // a quick look at each photo in the browser: blurry, glare, dark or too small? (warning only)
@@ -43,6 +42,18 @@ export default function ScanPage() {
   }, [files, quality]);
   const flagged = files.filter((f) => (quality.get(f) ?? []).length > 0).length;
   useEffect(() => () => previews.forEach(URL.revokeObjectURL), [previews]);
+  // lift Sathi's button above the fixed read bar so it never covers the primary action (as on confirm)
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const sync = () => root.style.setProperty("--sathi-offset", `${bar.offsetHeight + 12}px`);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(bar);
+    return () => { ro.disconnect(); root.style.removeProperty("--sathi-offset"); };
+  }, [busy]);
 
   useEffect(() => {
     if (!busy) return;
@@ -52,9 +63,8 @@ export default function ScanPage() {
 
   const demoShelf = health.data?.demo_mode && health.data.providers.vision.length === 0;
 
-  function add(list: FileList | null) {
-    if (!list) return;
-    const next = [...files, ...Array.from(list)];
+  function add(photos: File[]) {
+    const next = [...files, ...photos];
     if (next.length > MAX) setError(t("tooMany"));
     setFiles(next.slice(0, MAX));
   }
@@ -122,18 +132,7 @@ export default function ScanPage() {
             </section>
 
             <div {...reveal(90)}>
-            <div className="mt-6 grid grid-cols-2 gap-3 lg:mt-0">
-              <button type="button" onClick={() => cameraRef.current?.click()} className={cx(buttonStyles.secondary, "min-h-[88px] flex-col gap-1.5")}>
-                <Camera aria-hidden size={26} />
-                {t("takePhoto")}
-              </button>
-              <button type="button" onClick={() => galleryRef.current?.click()} className={cx(buttonStyles.secondary, "min-h-[88px] flex-col gap-1.5")}>
-                <Images aria-hidden size={26} />
-                {t("choosePhotos")}
-              </button>
-            </div>
-            <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-            <input ref={galleryRef} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+            <div className="mt-6 lg:mt-0"><PhotoButtons multiple onPhotos={add} /></div>
 
             <p className="mt-4 text-base text-ink-soft" aria-live="polite">{t("selected", { count: files.length })}</p>
             {files.length > 0 && (
@@ -178,7 +177,7 @@ export default function ScanPage() {
       </main>
 
       {!busy && (
-        <div className="no-print fixed inset-x-0 bottom-0 border-t border-rule bg-paper/95 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
+        <div ref={barRef} className="no-print fixed inset-x-0 bottom-0 border-t border-rule bg-paper/95 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
           <div className={`mx-auto grid gap-2 lg:flex lg:flex-row-reverse lg:items-center lg:justify-start ${familyWidth}`}>
             <button type="button" disabled={files.length === 0} onClick={() => read(files)} className={`${buttonStyles.primary} lg:w-auto lg:min-w-[320px]`}>
               <ShieldCheck aria-hidden size={22} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError } from "./api";
+import { ApiError, SLEEPING } from "./api";
 
 export type LoadState<T> = {
   data: T | undefined;
@@ -38,6 +38,15 @@ export function useApi<T>(fn: () => Promise<T>, deps: unknown[], pollMs?: number
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+
+  // the server woke after this request had given up: load now, without a manual reload
+  const asleep = !!error && SLEEPING.has(error.status);
+  useEffect(() => {
+    if (!asleep) return;
+    const again = () => load();
+    window.addEventListener("api:awake", again);
+    return () => window.removeEventListener("api:awake", again);
+  }, [asleep, load]);
 
   return { data, error, loading, reload: () => load(), setData };
 }

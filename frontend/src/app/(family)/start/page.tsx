@@ -39,7 +39,8 @@ function CreateForm({ onCreated }: { onCreated: (c: { id: number; link: string }
   const name = nameEn.trim() || nameBn.trim();
   const ageNum = Number(age);
   const emailOk = !email.trim() || EMAIL.test(email.trim());
-  const ready = !!name && Number.isInteger(ageNum) && ageNum >= 18 && ageNum <= 120 && consent && emailOk;
+  const ageOk = Number.isInteger(ageNum) && ageNum >= 18 && ageNum <= 120;
+  const ready = !!name && ageOk && consent && emailOk;
   const field = "mt-1 block h-12 w-full rounded-md border border-rule-strong bg-paper-raised px-3 text-lg text-ink";
 
   async function submit(e: React.FormEvent) {
@@ -92,7 +93,9 @@ function CreateForm({ onCreated }: { onCreated: (c: { id: number; link: string }
               <div className="grid gap-4 sm:grid-cols-[minmax(0,140px)_minmax(0,1fr)]">
                 <label className="text-base text-ink-soft">
                   {t("age")}
-                  <input required type="number" inputMode="numeric" min={18} max={120} value={age} onChange={(e) => setAge(e.target.value)} className={cx(field, "tabular")} />
+                  <input required type="number" inputMode="numeric" min={18} max={120} value={age} onChange={(e) => setAge(e.target.value)} className={cx(field, "tabular")}
+                    aria-invalid={age !== "" && !ageOk} aria-describedby={age !== "" && !ageOk ? "age-range" : undefined} />
+                  {age !== "" && !ageOk && <span id="age-range" role="alert" className="mt-1 block text-[15px] text-red">{t("ageRange")}</span>}
                 </label>
                 <label className="text-base text-ink-soft">
                   {t("district")}

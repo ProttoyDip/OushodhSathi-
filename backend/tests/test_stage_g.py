@@ -18,6 +18,7 @@ from PIL import Image
 from app import check
 from app.models import MedicineItemIn
 from tests.conftest import admin_login
+from tests.test_qr_verify import DEMO_LABEL
 
 ROOT = Path(__file__).resolve().parents[2]
 TYPED = "/check/typed"
@@ -90,8 +91,9 @@ def test_no_text_anywhere_calls_a_pack_fake_or_genuine(client):
     blobs = [json.dumps(typed(client, **case).json(), ensure_ascii=False).lower() for case in (
         {}, {"brand": "Zzqxv"}, {"expiry": "2020-01"}, {"maker": "Other Labs"})]
     for lang in ("bn", "en"):
-        blobs.append(json.dumps(json.loads((ROOT / "frontend" / "messages" / f"{lang}.json")
-                                           .read_text(encoding="utf-8"))["check"], ensure_ascii=False).lower())
+        words = json.loads((ROOT / "frontend" / "messages" / f"{lang}.json").read_text(encoding="utf-8"))["check"]
+        assert words["qrScan"].pop("demoCode") == DEMO_LABEL[lang]  # one fixed sentence about our own demo code, no pack
+        blobs.append(json.dumps(words, ensure_ascii=False).lower())
     for blob in blobs:
         for word in banned:
             assert word not in blob, word

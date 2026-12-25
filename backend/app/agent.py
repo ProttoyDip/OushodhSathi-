@@ -60,7 +60,13 @@ class ExtractedItem(BaseModel):
     @field_validator("prescriber", mode="before")
     @classmethod
     def _prescriber(cls, v: Any) -> str | None:
-        return None if v in (None, "", "null", "None") else str(v)
+        return None if v in (None, "", "null", "None") else str(v)[:80]
+
+    @field_validator("brand", "strength", "form", mode="before")
+    @classmethod
+    def _clip(cls, v: Any, info) -> Any:
+        # a long reading is shortened to the item limits (models.MedicineItemIn), never a failed scan
+        return v[:120 if info.field_name == "brand" else 80] if isinstance(v, str) else v
 
 
 class Extraction(BaseModel):

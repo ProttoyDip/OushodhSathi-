@@ -25,6 +25,7 @@ class BrandRow:
     form: str = ""
     mrp_bdt: float | None = None  # unit price per tablet, BDT
     pack_source: str = ""
+    release: str = ""  # "plain", or SR / ER / MR ... ; blank = unknown, so never compared
 
     @property
     def generics(self) -> tuple[str, ...]:
@@ -118,6 +119,7 @@ def load_brands() -> dict[str, BrandRow]:
                 form=(r.get("form") or "").strip().lower(),
                 mrp_bdt=_price(r.get("mrp_bdt")),
                 pack_source=(r.get("pack_source") or "").strip(),
+                release=(r.get("release") or "").strip(),
             )
     return _with_base_generics(out)
 

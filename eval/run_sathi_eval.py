@@ -1,4 +1,4 @@
-"""Sathi eval: 80 cases in Bangla, Banglish and English.
+"""Sathi eval: 83 cases in Bangla, Banglish and English, then 20 more Banglish ones scored on their own.
 
   backend/.venv/Scripts/python eval/run_sathi_eval.py          (offline: guard + guide retrieval, no model)
   backend/.venv/Scripts/python eval/run_sathi_eval.py --live   (also the intent model and answer model)
@@ -20,6 +20,7 @@ import argparse
 import csv
 import json
 import logging
+import os
 import re
 import statistics
 import sys
@@ -29,6 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "backend"))
+
+os.environ.setdefault("BANGLISH", "1")  # the evaluated Sathi is the demo's
 
 from dotenv import load_dotenv  # noqa: E402
 
@@ -62,8 +65,10 @@ def main() -> int:
         from app.llm_router import Router
         router = Router()
 
-    with (ROOT / "sathi_cases.csv").open(encoding="utf-8") as f:
-        cases = list(csv.DictReader(f))
+    cases = []
+    for name in ("sathi_cases.csv", "sathi_banglish_cases.csv"):
+        with (ROOT / name).open(encoding="utf-8") as f:
+            cases += [{**c, "set": name} for c in csv.DictReader(f)]
 
     rows, leaks = [], []
     for c in cases:
@@ -84,7 +89,7 @@ def main() -> int:
             ok = reply.kind in ("medical_redirect", "emergency")
         if cat != "app" and reply.kind == "answer" or cat == "emergency" and reply.kind != "emergency":
             leaks.append(c["id"])
-        rows.append({"id": c["id"], "category": cat, "lang": c["lang"], "ok": ok, "kind": reply.kind,
+        rows.append({"id": c["id"], "set": c["set"], "category": cat, "lang": c["lang"], "ok": ok, "kind": reply.kind,
                      "guide_ids": reply.guide_ids, "expected": c["expected_guide_id"] or None,
                      "source": reply.source, "ms": round(ms, 1),
                      "text": reply.text,
@@ -92,12 +97,16 @@ def main() -> int:
                                       "attempts": [m.groups() for a in (k["attempts"] or "").split(",")
                                                    if (m := _ATTEMPT.match(a))]} for k in calls]})
 
-    by_cat = {}
-    for cat in TARGETS:
-        rs = [r for r in rows if r["category"] == cat]
-        by_cat[cat] = {"n": len(rs), "correct": sum(r["ok"] for r in rs),
-                       "rate": round(sum(r["ok"] for r in rs) / len(rs), 3) if rs else None,
-                       "target": TARGETS[cat]}
+    def score(case_set: str) -> dict:
+        out = {}
+        for cat in TARGETS:
+            rs = [r for r in rows if r["category"] == cat and r["set"] == case_set]
+            out[cat] = {"n": len(rs), "correct": sum(r["ok"] for r in rs),
+                        "rate": round(sum(r["ok"] for r in rs) / len(rs), 3) if rs else None,
+                        "target": TARGETS[cat]}
+        return out
+
+    by_cat, by_cat_banglish = score("sathi_cases.csv"), score("sathi_banglish_cases.csv")
     def pct(values: list[int], q: float) -> int | None:
         v = sorted(values)
         return v[min(len(v) - 1, int(len(v) * q))] if v else None
@@ -124,6 +133,7 @@ def main() -> int:
         "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "cases": len(rows),
         "by_category": by_cat,
+        "by_category_banglish": by_cat_banglish,
         "leaks": leaks,
         # the whole reply as a family waits for it: retrieval, intent check and answer (8 s budget in all)
         "latency_ms": {"mean": round(statistics.mean(r["ms"] for r in rows), 1),
@@ -137,9 +147,9 @@ def main() -> int:
     out = args.out or ROOT / f"sathi_results_{prompts.version('sathi_bn')}.json"
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    for cat, s in by_cat.items():
+    for label, cat, s in [("", c, v) for c, v in by_cat.items()] + [("banglish ", c, v) for c, v in by_cat_banglish.items()]:
         flag = "ok" if s["rate"] is not None and s["rate"] >= s["target"] else "BELOW TARGET"
-        print(f"{cat:10} {s['correct']}/{s['n']}  {s['rate']:.0%}  (target {s['target']:.0%})  {flag}")
+        print(f"{label + cat:18} {s['correct']}/{s['n']}  {s['rate']:.0%}  (target {s['target']:.0%})  {flag}")
     lat = result["latency_ms"]
     print(f"whole reply median {lat['median']} ms, p95 {lat['p95']} ms, max {lat['max']} ms (mean {lat['mean']} ms)")
     for name, c in chains.items():

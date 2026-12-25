@@ -80,8 +80,8 @@ def api_md() -> str:
         "# API reference",
         "",
         "Generated from the FastAPI app by [`backend/scripts/gen_docs.py`](../backend/scripts/gen_docs.py); do not edit by hand.",
-        "The interactive version with request and response schemas runs at `/docs` on the API "
-        "(for example http://localhost:8000/docs).",
+        "The interactive version (Swagger) runs at `/docs` on the demo API only: "
+        "<https://oushodhsathi-demo.vercel.app/api/docs>, or http://localhost:8000/docs with `DEMO_MODE=true`.",
         "",
         "**Who may call it**",
         "",

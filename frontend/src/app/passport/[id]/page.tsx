@@ -10,6 +10,7 @@ import { stickyBar } from "@/lib/layout";
 import { FamilyKeyFromUrl } from "@/components/FamilyKeyFromUrl";
 import { MedicinePassport } from "@/components/MedicinePassport";
 import { PassportSettings } from "@/components/PassportSettings";
+import { SavingsCard } from "@/components/SavingsCard";
 import { ShareDigest } from "@/components/ShareDigest";
 import { ErrorState, Skeleton } from "@/components/States";
 import { api } from "@/lib/api";
@@ -58,7 +59,11 @@ export default function PassportPage() {
           <Skeleton lines={5} />
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start lg:gap-10 print:block">
-            <MedicinePassport passport={passport.data} url={url} wide />
+            <div>
+              <MedicinePassport passport={passport.data} url={url} wide />
+              {/* on screen only: the printed card lists what is taken now, not a brand to ask about */}
+              <div className="no-print mt-6 empty:hidden"><SavingsCard pid={pid} /></div>
+            </div>
             <aside className="no-print mt-6 lg:sticky lg:top-24 lg:mt-0 lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2">
               <button type="button" onClick={() => window.print()} className={buttonStyles.primary}>
                 <Printer aria-hidden size={22} />

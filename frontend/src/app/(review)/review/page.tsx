@@ -46,16 +46,8 @@ export default function ReviewSignIn() {
   if (checking) return null;
   return (
     <AccountPage title={t("title")} intro={t("body")}>
-      <Card as="form" onSubmit={(e) => { e.preventDefault(); enter(() => api.account.login({ email: email.trim(), password })); }}>
-        <Field label={t("email")} type="email" required maxLength={254} autoComplete="email" inputMode="email"
-          value={email} onChange={(e) => setEmail(e.target.value)} />
-        <PasswordField label={t("password")} value={password} onChange={setPassword} autoComplete="current-password" />
-        {error && <Note tone="error">{error}</Note>}
-        <button type="submit" disabled={busy} className={buttonStyles.primary}>{t("open")}</button>
-        <p className="text-[15px] text-ink-soft">{t("inviteHint")}</p>
-      </Card>
       {demoServer && (
-        <div className="mt-6 grid gap-3 rounded-card border border-dashed border-rule-strong p-5">
+        <div className="mb-6 grid gap-3 rounded-card border border-dashed border-rule-strong p-5">
           <p className="text-base text-ink-soft">{t("demoIntro")}</p>
           <button type="button" disabled={busy} onClick={() => enter(() => api.account.demoReviewer("pharmacist"))}
             className={buttonStyles.secondary}>
@@ -67,6 +59,14 @@ export default function ReviewSignIn() {
           </button>
         </div>
       )}
+      <Card as="form" onSubmit={(e) => { e.preventDefault(); enter(() => api.account.login({ email: email.trim(), password })); }}>
+        <Field label={t("email")} type="email" required maxLength={254} autoComplete="email" inputMode="email"
+          value={email} onChange={(e) => setEmail(e.target.value)} />
+        <PasswordField label={t("password")} value={password} onChange={setPassword} autoComplete="current-password" />
+        {error && <Note tone="error">{error}</Note>}
+        <button type="submit" disabled={busy} className={buttonStyles.primary}>{t("open")}</button>
+        <p className="text-[15px] text-ink-soft">{t("inviteHint")}</p>
+      </Card>
     </AccountPage>
   );
 }

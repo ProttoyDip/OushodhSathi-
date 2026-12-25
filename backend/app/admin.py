@@ -63,7 +63,7 @@ def make_router(get_store: Callable[[], Store], require_admin: Callable, limit_a
             out |= {"token": token, "invite_url": invite_url(token)}
         return out
 
-    @r.post("/admin/setup", status_code=201, dependencies=[Depends(limit_auth), Depends(ratelimit.limit_setup)])
+    @r.post("/admin/setup", status_code=201, include_in_schema=False, dependencies=[Depends(limit_auth), Depends(ratelimit.limit_setup)])
     def setup(body: SetupIn, response: Response, x_admin_token: str | None = Header(default=None),
               store: Store = Depends(get_store)) -> dict:
         expected = os.getenv("ADMIN_SETUP_TOKEN", "").strip()

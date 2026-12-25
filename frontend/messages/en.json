@@ -1464,6 +1464,7 @@
     "reviewer": "Reviewer queue",
     "passport": "Passport",
     "docs": "Docs",
+    "api": "API (Swagger)",
     "reset": "Reset demo household",
     "failed": "Reset failed"
   },
@@ -2063,8 +2064,8 @@
       },
       "qr": {
         "label": "QR code",
-        "match": "The QR code points to dgda.gov.bd",
-        "elsewhere": "The QR code points elsewhere: {host}",
+        "match": "The QR code points to this official site: {host}",
+        "elsewhere": "This code opens a site we can't confirm. Don't trust it; show a pharmacist.",
         "not_a_link": "The QR code holds no link"
       },
       "checklist": {
@@ -2099,7 +2100,7 @@
       "unread": "The code points to this official site, but its text could not be shown here. Open the link, and show it to a pharmacist.",
       "open": "Open {host}",
       "copied": "A QR code can be copied. If you are unsure about the pack, show it to a pharmacist.",
-      "unknown_site": "This code leads to a site we cannot confirm. Do not rely on it; show the pack to a pharmacist.",
+      "unknown_site": "This code opens a site we can't confirm. Don't trust it; show a pharmacist.",
       "code": "This pack has a code to check. Send it by SMS to the number printed on the pack.",
       "none": "No QR code was found in the photo. Not every medicine has one, so a missing QR alone does not mean something is wrong. If unsure, show the pack to a pharmacist.",
       "checkedAt": "Checked: {time}",

@@ -146,6 +146,7 @@ Code: [`backend/app/rules.py`](../backend/app/rules.py); tables: [`backend/data/
 | Keyboard-paced walkthrough of the whole product | `/demo` | live |
 | Invented demo household (Rahima Begum, 68, Cumilla), reset in about a second | `/p/1`, demo bar | live |
 | Technical docs with live numbers (tests, evals, retrieval, review time, pilot) | `/docs` | live |
+| API reference with "Try it out" (Swagger), demo site only | `/api/docs`, demo bar | live |
 | AI models in use, with a picker to put a preferred model first | `/models` | live |
 | Design system | `/styleguide` | live |
 | Check-in call simulator | `/call-demo` | simulator |

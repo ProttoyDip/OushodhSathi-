@@ -211,3 +211,18 @@ def test_a_photo_with_huge_dimensions_is_refused_before_it_is_decoded(client, re
     Image.new("1", (7000, 7000)).save(buf, "PNG")  # 49 megapixels, a few kB on disk
     r = client.post("/check/photo", files={"photo": ("p.png", buf.getvalue(), "image/png")})
     assert r.status_code == 422 and reads == []
+
+
+def test_a_listed_official_site_is_not_called_unknown(client):
+    res = by_key(typed(client, qr_text="https://www.squarepharma.com.bd/x").json())["qr"]
+    assert res["status"] == "match" and res["host"] == "www.squarepharma.com.bd"
+    assert by_key(typed(client, qr_text="https://squarepharma.com.bd.evil.com/").json())["qr"]["status"] == "elsewhere"
+
+
+def test_an_unlisted_site_gets_the_planned_words_in_both_places():
+    words = {"bn": "এই কোডটি এমন একটি সাইটে নিয়ে যায় যা আমরা নিশ্চিত করতে পারি না। এতে ভরসা করবেন না, একজন ফার্মাসিস্টকে দেখান।",
+             "en": "This code opens a site we can't confirm. Don't trust it; show a pharmacist."}
+    root = Path(__file__).resolve().parents[2]
+    for lang, said in words.items():
+        m = json.loads((root / f"frontend/messages/{lang}.json").read_text(encoding="utf-8"))["check"]
+        assert m["row"]["qr"]["elsewhere"] == said and m["qrScan"]["unknown_site"] == said

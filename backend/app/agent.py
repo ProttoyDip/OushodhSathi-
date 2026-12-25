@@ -13,7 +13,7 @@ import io
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Literal
 
@@ -219,6 +219,20 @@ def _extract_plain(router: Router, image: bytes, media_type: str) -> tuple[list[
             return _salvage(result.text), result.provider, result.model, True
 
 
+# NVIDIA's second vision model, for when the main one is down: same host, key and privacy promise, so a photo
+# reaches nobody new. Not measured on our own photos: what it reads always says "please check".
+BACKUP_VISION_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+
+
+def _with_backup_model(providers: list[Provider]) -> list[Provider]:
+    out = []
+    for p in providers:
+        out.append(p)
+        if p.name == "nvidia" and p.model != BACKUP_VISION_MODEL:
+            out.append(replace(p, model=BACKUP_VISION_MODEL))
+    return out
+
+
 async def _extract_one(photo: bytes, providers: list[Provider], router: Router, deps: ShelfDeps
                        ) -> tuple[list[ExtractedItem], str | None, str | None, bool]:
     image, media_type = _prepare(photo, 1600)
@@ -242,6 +256,9 @@ async def _extract_one(photo: bytes, providers: list[Provider], router: Router, 
         items = result.output.items
         model_id = getattr(result.response, "model_name", None) or providers[0].model
         provider = "pydantic-ai"
+        if model_id == BACKUP_VISION_MODEL and providers[0].model != BACKUP_VISION_MODEL:
+            needs_review = True  # also keeps it out of the cache: the main model reads this photo next time
+            items = [i.model_copy(update={"confidence": min(i.confidence, 0.6)}) for i in items]
     except Exception as e:  # tool calling unsupported, output invalid after its retry, provider errors
         log.info("agent path failed (%s); using plain router extraction", type(e).__name__)
         items, provider, model_id, needs_review = await asyncio.to_thread(_extract_plain, router, image, media_type)
@@ -277,7 +294,7 @@ async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
                      router: Router | None = None) -> ScanOutcome:
     """Photos are held in memory only for this call (AGENTS.md rule 6)."""
     # the pydantic-ai reader calls these itself: VISION_CHAIN order, never a provider that may keep a photo
-    providers = photo_providers(configured_providers("vision"))
+    providers = _with_backup_model(photo_providers(configured_providers("vision")))
     if not providers:
         raise NoProviderAvailable("no vision provider configured")
     router = router or Router(store=store)

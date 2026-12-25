@@ -86,6 +86,30 @@ def test_the_backup_reader_takes_over(monkeypatch, vision_down):
     assert "second_read" not in it.match and len(calls) == 1  # the backup never checks itself
 
 
+def test_the_second_nvidia_model_reads_when_the_main_one_is_down(monkeypatch):
+    from pydantic_ai.exceptions import ModelHTTPError
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    from pydantic_ai.models.fallback import FallbackModel
+    from pydantic_ai.models.function import FunctionModel
+    ps = agent._with_backup_model([Provider("nvidia", "u", "k", "main"), Provider("ollama", "o", "k", "local")])
+    assert [(p.base_url, p.model) for p in ps] == [("u", "main"), ("u", agent.BACKUP_VISION_MODEL), ("o", "local")]
+
+    def down(messages, info):
+        raise ModelHTTPError(503, "main")
+
+    def reads(messages, info):
+        return ModelResponse([ToolCallPart(info.output_tools[0].name, {"items": [
+            {"brand": "Napa", "strength": "500 mg", "confidence": 0.99}]})])
+    monkeypatch.setattr(agent, "_pydantic_ai_model", lambda p: FallbackModel(
+        FunctionModel(down, model_name="main"), FunctionModel(reads, model_name=agent.BACKUP_VISION_MODEL)))
+
+    class Cache:
+        def cache_get(self, k): return None
+        def cache_set(self, k, v): raise AssertionError("a backup reading must not be cached")
+    items, _, model, review = asyncio.run(agent._extract_one(photo(), ps, None, agent.ShelfDeps(store=Cache(), age=None)))
+    assert (items[0].brand, items[0].confidence, model, review) == ("Napa", 0.6, agent.BACKUP_VISION_MODEL, True)
+
+
 def test_every_reader_down_is_an_error_not_an_empty_list(monkeypatch, vision_down):
     def off(img):
         raise ocr_check.OcrUnavailable("503")

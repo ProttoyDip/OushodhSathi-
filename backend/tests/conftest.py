@@ -12,7 +12,7 @@ os.environ.setdefault("OUSHODH_BRANDS", "seed")
 
 # Tests never call real providers: blank every key before the app reads the environment
 _BLANK = [*("BANGLISH", "ML_TRIAGE", "QR_VERIFY", "SAVINGS"),  # the switches follow DEMO_MODE in tests
-          "NVIDIA_API_KEY", "OPENROUTER_API_KEY", "NARAROUTER_BASE_URL", "EXPLAB_BASE_URL", "AGENTROUTER_BASE_URL",
+          "NVIDIA_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "NARAROUTER_BASE_URL", "EXPLAB_BASE_URL", "AGENTROUTER_BASE_URL",
           "TAVILY_API_KEY", "PERPLEXITY_API_KEY", "N8N_ALERT_WEBHOOK", "RESEND_API_KEY", "PRIVATE_VISION",
           "VISION_PROVIDERS",
           # main.py loads backend/.env: never let a real mailbox send during tests

@@ -17,7 +17,8 @@ entered in the provider's dashboard.
    | `DATABASE_URL` | for data that survives restarts | Supabase session-pooler URL, see **Database** below |
    | `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `NVIDIA_VISION_MODEL` | no | First provider in the AI chain when set |
    | `OPENROUTER_API_KEY` | for live scans | Your OpenRouter key |
-   | `OPENROUTER_VISION_MODEL`, `OPENROUTER_TEXT_MODEL` | no | Blank = auto-pick a free model. Photos never go to a provider that may log (OpenRouter, NaraRouter, ExpLab), in any mode, demo included |
+   | `OPENROUTER_VISION_MODEL`, `OPENROUTER_TEXT_MODEL` | no | Blank = auto-pick a free model. Photos never go to a provider that may log (OpenRouter, NaraRouter, ExpLab), in any mode, demo included; the one exception is `OPENAI_API_KEY` below |
+   | `OPENAI_API_KEY`, `OPENAI_VISION_MODEL` | no | **Demo API only.** Reads medicine photos when NVIDIA fails. OpenAI may keep data for 30 days, so the pilot ignores it |
    | `TAVILY_API_KEY`, `PERPLEXITY_API_KEY` | no | Unknown-brand web lookup |
    | `N8N_ALERT_WEBHOOK` | no | n8n webhook for red-flag doctor alerts |
 

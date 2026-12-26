@@ -135,7 +135,7 @@
     "reading2": "Matching the names…",
     "reading3": "Putting the list together…",
     "readingNote": "This can take a few seconds. Keep this page open.",
-    "privacy": "Photos are only used to read medicine names and are not stored. On a prescription, fold or cover the patient's name before taking the photo.",
+    "privacy": "We only use photos to read medicine names, and we do not store them. If our main reader is down, OpenAI reads them and can keep them for up to 30 days. If you do not want that, type the medicines in instead. On a prescription, fold or cover the patient's name before taking the photo.",
     "demoNote": "Demo mode: no AI model is connected, so the demo household's list is shown.",
     "tooMany": "You can add up to 12 photos at a time.",
     "failed": "The photos could not be read. Try again, or type the medicine names yourself.",
@@ -326,7 +326,7 @@
       "eyebrow": "Medicine safety for elderly homes in Bangladesh",
       "trust1": "A pharmacist or doctor confirms every finding",
       "trust2": "Bangla first",
-      "trust3": "Photos are not stored",
+      "trust3": "We do not store photos",
       "frameReview": "The pharmacist's review queue",
       "framePhone": "The family's phone",
       "video": "Watch the demo video",
@@ -475,7 +475,7 @@
       },
       "q2": {
         "q": "Who can see our family's information?",
-        "a": "Only people who have your private family link, and the pharmacists and doctors who review it, each with their own login. The patient's name is never sent to an AI model, and photos are read and then discarded."
+        "a": "Only people who have your private family link, and the pharmacists and doctors who review it, each with their own login. The patient's name is never sent to an AI model, and we do not store photos. If our main reader is down, OpenAI reads them and can keep them for up to 30 days."
       },
       "q3": {
         "q": "Who checks the findings?",
@@ -1642,7 +1642,7 @@
   },
   "legal": {
     "back": "Back to home",
-    "updated": "Last updated: December 2026 · version 2026-12",
+    "updated": "Last updated: December 2026 · version 2026-12-26",
     "other": "Also read",
     "privacy": {
       "title": "Privacy notice",
@@ -1658,7 +1658,7 @@
           ]
         },
         {
-          "h": "Photos are not kept",
+          "h": "We do not keep photos",
           "p": [
             "Photos of strips, boxes and prescriptions are read in memory and then discarded. Nothing is stored on our server. A strip photo can come back once as a small picture that stays only in your browser.",
             "Before photographing a prescription, please fold or cover the patient's name."
@@ -1668,8 +1668,8 @@
           "h": "What AI models see",
           "p": [
             "To read the photos and look up unknown brands, we send medicine photos and medicine names to an AI provider. We never send the patient's name or any phone number to an AI model.",
-            "On the pilot, photos only go to providers that do not keep them. NVIDIA reads them; if it is not working, medicine photos go through OpenRouter, only to services with a no-storage policy.",
-            "On the demo site, medicine photos may go to OpenAI, which can keep them for up to 30 days. Do not use real patients' photos there."
+            "NVIDIA reads the photos. If it is not working, medicine photos go to OpenAI, which can keep them for up to 30 days, or through OpenRouter, only to services with a no-storage policy. If you do not want this, type the medicines in instead of taking a photo.",
+            "On the demo site, do not use real patients' photos."
           ]
         },
         {

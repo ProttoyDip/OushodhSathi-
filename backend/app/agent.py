@@ -169,7 +169,8 @@ def build_agent(model) -> Agent[ShelfDeps, Extraction]:
     return agent
 
 
-_ROUTING = {"openrouter": NO_DATA_COLLECTION, "openrouter-zdr": ZDR_ROUTING}
+# no reasoning for the photo backup: gpt-6-luna refuses tools with it on, and a family is waiting
+_ROUTING = {"openrouter": NO_DATA_COLLECTION, "openrouter-zdr": {**ZDR_ROUTING, "reasoning": {"effort": "none"}}}
 
 
 def _pydantic_ai_model(providers: list[Provider]):

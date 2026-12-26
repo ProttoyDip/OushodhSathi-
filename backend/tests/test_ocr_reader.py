@@ -159,6 +159,7 @@ def test_nvidia_down_reads_through_openrouter_with_zero_retention_forced(zdr_mod
     out = asyncio.run(agent.read_shelf([photo()]))
     (url, body), = zdr_model
     assert url.startswith("https://openrouter.ai/") and body["provider"] == {"zdr": True, "data_collection": "deny"}
+    assert (body["model"], body["reasoning"]) == ("openai/gpt-6-luna", {"effort": "none"})
     assert (out.items[0].item.brand, out.items[0].item.confidence, out.provider) == ("Napa", 0.6, "openrouter-zdr")
     assert out.needs_review and out.unread == 0
 

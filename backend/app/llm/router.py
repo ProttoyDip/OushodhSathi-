@@ -189,7 +189,7 @@ ZDR_ROUTING = {"provider": {"zdr": True, "data_collection": "deny"}}
 OPENROUTER_ZDR_MODEL = "z-ai/glm-5.3:free"
 
 # reads medicine photos when NVIDIA fails (the scan only, agent.py); OPENROUTER_ZDR_VISION_MODEL picks another, "off" = none
-OPENROUTER_ZDR_VISION_MODEL = "anthropic/claude-haiku-5.5"
+OPENROUTER_ZDR_VISION_MODEL = "openai/gpt-6-luna"
 
 
 def zdr_forced(body: dict) -> bool:

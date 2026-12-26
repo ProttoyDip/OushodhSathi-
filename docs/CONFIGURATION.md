@@ -19,7 +19,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `OPENROUTER_VISION_MODEL` | unset | photos only if OPENROUTER_PRIVACY=no_retention; plain OpenRouter may log, so never |
 | `OPENROUTER_TEXT_MODEL` | unset | blank = auto-pick a free text model |
 | `OPENROUTER_ZDR_MODEL` | unset | openrouter-zdr (zero data retention forced): blank = z-ai/glm-5.3:free |
-| `OPENROUTER_ZDR_VISION_MODEL` | unset | medicine photos when NVIDIA fails, zero data retention forced: blank = anthropic/claude-haiku-5.5; off = never |
+| `OPENROUTER_ZDR_VISION_MODEL` | unset | medicine photos when NVIDIA fails, zero data retention forced: blank = openai/gpt-6-luna; off = never |
 | `NARAROUTER_BASE_URL` | unset | e.g. https://router.bynara.id/v1 |
 | `NARAROUTER_API_KEY` (secret) | unset |  |
 | `NARAROUTER_MODEL` | unset |  |

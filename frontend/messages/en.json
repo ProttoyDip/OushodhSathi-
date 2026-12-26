@@ -1668,7 +1668,8 @@
           "h": "What AI models see",
           "p": [
             "To read the photos and look up unknown brands, we send medicine photos and medicine names to an AI provider. We never send the patient's name or any phone number to an AI model.",
-            "On the pilot, photos only go to providers that do not keep them. NVIDIA reads them; if it is not working, medicine photos go through OpenRouter, only to services with a no-storage policy."
+            "On the pilot, photos only go to providers that do not keep them. NVIDIA reads them; if it is not working, medicine photos go through OpenRouter, only to services with a no-storage policy.",
+            "On the demo site, medicine photos may go to OpenAI, which can keep them for up to 30 days. Do not use real patients' photos there."
           ]
         },
         {

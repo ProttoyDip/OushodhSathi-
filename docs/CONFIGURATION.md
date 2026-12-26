@@ -141,6 +141,8 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| `OPENAI_API_KEY` (secret) | unset | DEMO API only: reads medicine photos when NVIDIA fails, before OpenRouter; ignored when PRIVATE_VISION is on (OpenAI may keep data 30 days) |
+| `OPENAI_VISION_MODEL` | unset | blank = gpt-6-luna |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
 | `SYNTHETIC_DATA_ONLY` | unset | 1 on the DEMO API only: patient-page questions may reach nararouter/explab (redacted); refuses to start if any household is real |
 | `EXPLAIN_CHAIN` | `nvidia,ollama` | explanations and clinical summaries; final = the fixed template |

@@ -59,6 +59,7 @@ Override any of these with `<NAME>_PRIVACY` (`no_retention`, `may_log` or `local
 - **Medicine photos have one backup outside this chain** (`agent.py`, the scan only, never BP photos): when NVIDIA
   fails, `OPENROUTER_ZDR_VISION_MODEL` reads the photo through `openrouter-zdr`, always "please check". On the pilot
   `VISION_PROVIDERS` must list `openrouter-zdr`; `OPENROUTER_ZDR_VISION_MODEL=off` turns it off.
+  On the demo, `OPENAI_API_KEY` makes OpenAI that backup instead; it may keep data for 30 days, so private vision never uses it.
 - **Photos are always patient content.** This holds even when a caller says otherwise, and it also applies to the
   pydantic-ai shelf reader (`photo_providers`).
 - **`may_log` providers get only patient-free requests:** general how-to questions to the Sathi helper (no

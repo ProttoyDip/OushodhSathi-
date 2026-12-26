@@ -190,6 +190,8 @@ OPENROUTER_ZDR_MODEL = "z-ai/glm-5.3:free"
 
 # reads medicine photos when NVIDIA fails (the scan only, agent.py); OPENROUTER_ZDR_VISION_MODEL picks another, "off" = none
 OPENROUTER_ZDR_VISION_MODEL = "openai/gpt-6-luna"
+OPENAI_BASE = "https://api.openai.com/v1"
+OPENAI_VISION_MODEL = "gpt-6-luna"
 
 
 def zdr_forced(body: dict) -> bool:
@@ -354,7 +356,7 @@ TASK_CHAIN = {"sathi": "sathi", "explain_bn": "explain", "clinical": "explain", 
 # pilot already sends it photos. Its trial terms are unclear, so NVIDIA_PRIVACY=may_log turns that off.
 # OpenRouter and the free routers may keep prompts; openrouter-zdr forces ZDR in every request (and a request
 # with patient content is refused unless it does). Ollama runs locally. <NAME>_PRIVACY overrides each.
-PRIVACY = {"nvidia": "no_retention", "openrouter": "may_log", "openrouter-zdr": "no_retention",
+PRIVACY = {"nvidia": "no_retention", "openai": "may_log", "openrouter": "may_log", "openrouter-zdr": "no_retention",
            "nararouter": "may_log", "explab": "may_log", "agentrouter": "may_log", "ollama": "local"}
 
 
@@ -389,8 +391,11 @@ def zdr_providers(spec: ChainSpec) -> list[Provider]:
     return [Provider("openrouter-zdr", OPENROUTER_BASE, key, _env("OPENROUTER_ZDR_MODEL") or OPENROUTER_ZDR_MODEL)]
 
 
-def zdr_photo_provider() -> Provider | None:
-    """The backup for medicine photos: OpenRouter with ZDR forced, where photos are allowed to go at all."""
+def photo_backup() -> Provider | None:
+    """Who reads a medicine photo when NVIDIA fails: OpenAI on the demo, else OpenRouter with ZDR forced."""
+    # OpenAI may keep API data for 30 days: never where photos are private (the pilot), whatever VISION_PROVIDERS says
+    if (key := _env("OPENAI_API_KEY")) and not private_vision():
+        return Provider("openai", OPENAI_BASE, key, _env("OPENAI_VISION_MODEL") or OPENAI_VISION_MODEL)
     key, model = _env("OPENROUTER_API_KEY"), _env("OPENROUTER_ZDR_VISION_MODEL") or OPENROUTER_ZDR_VISION_MODEL
     allowed = vision_allowed()
     if not key or model.lower() == "off" or privacy("openrouter-zdr") == "may_log" \

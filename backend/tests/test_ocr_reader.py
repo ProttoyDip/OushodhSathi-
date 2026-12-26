@@ -130,3 +130,53 @@ def test_web_names_are_offered_only_when_the_table_has_none(monkeypatch):
     monkeypatch.setattr(brand_suggest, "_spelling", lambda q, n, k: [])
     assert brand_suggest.suggest("Webbrend") == [{"brand": "Webbrand", "generic": None, "strength": None,
                                                   "source_url": "https://medex.com.bd/1"}]
+
+
+@pytest.fixture
+def zdr_model(monkeypatch, vision_down):
+    """The real OpenAI client against a fake OpenRouter: what is sent, and what the family gets."""
+    import json
+    from openai import AsyncOpenAI
+    from pydantic_ai.providers.openai import OpenAIProvider
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or")
+    sent = []
+
+    def answer(request):
+        body = json.loads(request.content)
+        sent.append((str(request.url), body))
+        call = {"id": "1", "type": "function", "function": {"name": body["tools"][-1]["function"]["name"], "arguments": json.dumps(
+            {"items": [{"brand": "Napa", "strength": "500 mg", "confidence": 0.99}]})}}
+        return httpx.Response(200, json={"id": "x", "object": "chat.completion", "created": 1, "model": body["model"], "choices": [
+            {"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": None, "tool_calls": [call]}}]})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    monkeypatch.setattr(agent, "OpenAIProvider", lambda base_url, api_key: OpenAIProvider(
+        openai_client=AsyncOpenAI(base_url=base_url, api_key=api_key, http_client=client)))
+    monkeypatch.setattr(ocr_check, "read_lines", lambda img: (NAPA_EXTRA, "ocr"))
+    return sent
+
+
+def test_nvidia_down_reads_through_openrouter_with_zero_retention_forced(zdr_model):
+    out = asyncio.run(agent.read_shelf([photo()]))
+    (url, body), = zdr_model
+    assert url.startswith("https://openrouter.ai/") and body["provider"] == {"zdr": True, "data_collection": "deny"}
+    assert (out.items[0].item.brand, out.items[0].item.confidence, out.provider) == ("Napa", 0.6, "openrouter-zdr")
+    assert out.needs_review and out.unread == 0
+
+
+@pytest.mark.parametrize("env", [
+    {"OPENROUTER_ZDR_VISION_MODEL": "off"}, {"OPENROUTER_ZDR_PRIVACY": "may_log"},
+    {"DEMO_MODE": "0", "VISION_PROVIDERS": "nvidia"},   # a pilot that has not allowed it
+])
+def test_openrouter_sees_no_photo_where_it_is_not_allowed(zdr_model, monkeypatch, env):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert asyncio.run(agent.read_shelf([photo()])).items[0].item.brand == "Napa Extra"  # the OCR backup
+    assert zdr_model == []
+
+
+def test_openrouter_sees_no_photo_when_nvidia_answered(zdr_model, monkeypatch):
+    async def nothing(*a):
+        return [], "nvidia", "m", False
+    monkeypatch.setattr(agent, "_extract_one", nothing)
+    asyncio.run(agent.read_shelf([photo()]))
+    assert zdr_model == []

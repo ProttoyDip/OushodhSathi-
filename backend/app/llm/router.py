@@ -188,6 +188,9 @@ ZDR_ROUTING = {"provider": {"zdr": True, "data_collection": "deny"}}
 # the one free ZDR chat endpoint on OpenRouter's list (Dec 2026); OPENROUTER_ZDR_MODEL picks another
 OPENROUTER_ZDR_MODEL = "z-ai/glm-5.3:free"
 
+# reads medicine photos when NVIDIA fails (the scan only, agent.py); OPENROUTER_ZDR_VISION_MODEL picks another, "off" = none
+OPENROUTER_ZDR_VISION_MODEL = "anthropic/claude-haiku-5.5"
+
 
 def zdr_forced(body: dict) -> bool:
     provider = body.get("provider") or {}
@@ -209,7 +212,7 @@ def vision_allowed() -> set[str] | None:
     """Provider names allowed to see photos, or None for no restriction."""
     if not private_vision():
         return None
-    return {x.strip().lower() for x in (_env("VISION_PROVIDERS") or "nvidia,ollama").split(",") if x.strip()}
+    return {x.strip().lower() for x in (_env("VISION_PROVIDERS") or "nvidia,ollama,openrouter-zdr").split(",") if x.strip()}
 
 
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal")
@@ -379,11 +382,21 @@ def _order(providers: list[Provider], spec: ChainSpec) -> list[Provider]:
 
 
 def zdr_providers(spec: ChainSpec) -> list[Provider]:
-    """OpenRouter with ZDR forced: only in a chain that names "openrouter-zdr", and never for photos."""
+    """OpenRouter with ZDR forced: only in a chain that names "openrouter-zdr", and never in the photo chain."""
     key = _env("OPENROUTER_API_KEY")
     if not key or spec.name == "vision" or "openrouter-zdr" not in chain_names(spec):
         return []
     return [Provider("openrouter-zdr", OPENROUTER_BASE, key, _env("OPENROUTER_ZDR_MODEL") or OPENROUTER_ZDR_MODEL)]
+
+
+def zdr_photo_provider() -> Provider | None:
+    """The backup for medicine photos: OpenRouter with ZDR forced, where photos are allowed to go at all."""
+    key, model = _env("OPENROUTER_API_KEY"), _env("OPENROUTER_ZDR_VISION_MODEL") or OPENROUTER_ZDR_VISION_MODEL
+    allowed = vision_allowed()
+    if not key or model.lower() == "off" or privacy("openrouter-zdr") == "may_log" \
+            or (allowed is not None and "openrouter-zdr" not in allowed):
+        return None
+    return Provider("openrouter-zdr", OPENROUTER_BASE, key, model)
 
 
 def chain_providers(task: Task, client: httpx.Client | None = None) -> list[Provider]:

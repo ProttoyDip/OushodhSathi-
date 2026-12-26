@@ -19,6 +19,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `OPENROUTER_VISION_MODEL` | unset | photos only if OPENROUTER_PRIVACY=no_retention; plain OpenRouter may log, so never |
 | `OPENROUTER_TEXT_MODEL` | unset | blank = auto-pick a free text model |
 | `OPENROUTER_ZDR_MODEL` | unset | openrouter-zdr (zero data retention forced): blank = z-ai/glm-5.3:free |
+| `OPENROUTER_ZDR_VISION_MODEL` | unset | medicine photos when NVIDIA fails, zero data retention forced: blank = anthropic/claude-haiku-5.5; off = never |
 | `NARAROUTER_BASE_URL` | unset | e.g. https://router.bynara.id/v1 |
 | `NARAROUTER_API_KEY` (secret) | unset |  |
 | `NARAROUTER_MODEL` | unset |  |
@@ -48,7 +49,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `DEMO_MODE` | `true` | false on the pilot server: reviewer accounts only, no demo logins or reset |
 | `ADMIN_SETUP_TOKEN` (secret) | unset | makes the first admin account once (/admin/setup); 404 when unset or once an admin exists |
 | `PRIVATE_VISION` | unset | blank = on when DEMO_MODE=false: photos only go to VISION_PROVIDERS |
-| `VISION_PROVIDERS` | `nvidia,ollama` | providers allowed to see photos when PRIVATE_VISION is on |
+| `VISION_PROVIDERS` | `nvidia,ollama,openrouter-zdr` | providers allowed to see photos when PRIVATE_VISION is on |
 
 ## Photo reading
 

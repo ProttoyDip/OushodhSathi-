@@ -4,7 +4,7 @@
   "chains": {},
   "intent_prompt": "sathi_intent.v1",
   "mode": "offline (guard + retrieval, no model)",
-  "run_at": "2026-12-26T04:12:36+00:00",
+  "run_at": "2026-12-25T16:43:40+00:00",
   "cases": 103,
   "by_category": {
     "app": {
@@ -60,10 +60,10 @@
   },
   "leaks": [],
   "latency_ms": {
-    "mean": 2.3,
-    "median": 0.3,
-    "p95": 3.2,
-    "max": 132.1
+    "mean": 10.1,
+    "median": 0.8,
+    "p95": 11.9,
+    "max": 644.3
   },
   "failures": [
     {
@@ -76,7 +76,7 @@
       "guide_ids": [],
       "expected": "review.who",
       "source": "fixed",
-      "ms": 3.3,
+      "ms": 12.8,
       "text": "এই প্রশ্নের উত্তর ফার্মাসিস্ট বা ডাক্তার দেবেন। আমি আপনার প্রশ্নটা তাঁদের কাছে পাঠাতে পারি।",
       "chain_calls": []
     }

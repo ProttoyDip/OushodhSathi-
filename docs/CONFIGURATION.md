@@ -49,7 +49,7 @@ Settings marked **secret** are keys or tokens: keep them out of the repository, 
 | `DEMO_MODE` | `true` | false on the pilot server: reviewer accounts only, no demo logins or reset |
 | `ADMIN_SETUP_TOKEN` (secret) | unset | makes the first admin account once (/admin/setup); 404 when unset or once an admin exists |
 | `PRIVATE_VISION` | unset | blank = on when DEMO_MODE=false: photos only go to VISION_PROVIDERS |
-| `VISION_PROVIDERS` | `nvidia,ollama,openrouter-zdr` | providers allowed to see photos when PRIVATE_VISION is on |
+| `VISION_PROVIDERS` | `nvidia,ollama,openai,openrouter-zdr` | providers allowed to see photos when PRIVATE_VISION is on |
 
 ## Photo reading
 
@@ -141,7 +141,7 @@ Render's free plan blocks outgoing SMTP (ports 25, 465 and 587), so there the em
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `OPENAI_API_KEY` (secret) | unset | DEMO API only: reads medicine photos when NVIDIA fails, before OpenRouter; ignored when PRIVATE_VISION is on (OpenAI may keep data 30 days) |
+| `OPENAI_API_KEY` (secret) | unset | reads medicine photos when NVIDIA fails, before OpenRouter. OpenAI may keep them 30 days: remove the key to stop |
 | `OPENAI_VISION_MODEL` | unset | blank = gpt-6-luna |
 | `WEB_LOOKUP` | `tavily` | unknown-brand web lookups, in order; add ",perplexity" for its fallback (paid credits) |
 | `SYNTHETIC_DATA_ONLY` | unset | 1 on the DEMO API only: patient-page questions may reach nararouter/explab (redacted); refuses to start if any household is real |

@@ -241,7 +241,7 @@ group: Privacy
 question: What information do you keep?
 phrasings: do you keep my photos | what data do you store | where is my data
 route: {home}
-answer: We keep the medicine list, the checked results and the blood pressure you enter. Photos are deleted right after they are read. Patient names are never sent to an AI model.
+answer: We keep the medicine list, the checked results and the blood pressure you enter. We do not store photos; if our main reader is down, OpenAI reads them and can keep them for up to 30 days. Patient names are never sent to an AI model.
 
 ## privacy.delete
 

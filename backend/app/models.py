@@ -30,7 +30,7 @@ class PatientIn(BaseModel):
     is_demo: bool = False
 
 
-CONSENT_VERSION = "2026-12"  # bump when the privacy notice changes; stored with each household
+CONSENT_VERSION = "2026-12-26"  # bump when the privacy notice changes; stored with each household
 EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$"
 
 

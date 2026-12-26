@@ -183,7 +183,7 @@ def test_openrouter_sees_no_photo_when_nvidia_answered(zdr_model, monkeypatch):
     assert zdr_model == []
 
 
-def test_the_demo_reads_through_openai_when_it_has_a_key(zdr_model, monkeypatch):
+def test_nvidia_down_reads_through_openai_when_it_has_a_key(zdr_model, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "oa")
     out = asyncio.run(agent.read_shelf([photo()]))
     (url, body), = zdr_model
@@ -191,8 +191,10 @@ def test_the_demo_reads_through_openai_when_it_has_a_key(zdr_model, monkeypatch)
     assert (out.provider, out.items[0].item.confidence, out.needs_review) == ("openai", 0.6, True)
 
 
-def test_the_pilot_never_sends_a_photo_to_openai(zdr_model, monkeypatch):
-    for k, v in {"OPENAI_API_KEY": "oa", "DEMO_MODE": "0", "VISION_PROVIDERS": "nvidia,openai,openrouter-zdr"}.items():
+@pytest.mark.parametrize("providers,host", [("", "api.openai.com"), ("nvidia,openrouter-zdr", "openrouter.ai")])
+def test_the_pilot_uses_openai_unless_vision_providers_leaves_it_out(zdr_model, monkeypatch, providers, host):
+    for k, v in {"OPENAI_API_KEY": "oa", "DEMO_MODE": "0", "VISION_PROVIDERS": providers}.items():
         monkeypatch.setenv(k, v)
     asyncio.run(agent.read_shelf([photo()]))
-    assert [u for u, _ in zdr_model if "openai.com" in u] == [] and len(zdr_model) == 1
+    (url, _), = zdr_model
+    assert host in url

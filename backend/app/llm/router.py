@@ -214,7 +214,7 @@ def vision_allowed() -> set[str] | None:
     """Provider names allowed to see photos, or None for no restriction."""
     if not private_vision():
         return None
-    return {x.strip().lower() for x in (_env("VISION_PROVIDERS") or "nvidia,ollama,openrouter-zdr").split(",") if x.strip()}
+    return {x.strip().lower() for x in (_env("VISION_PROVIDERS") or "nvidia,ollama,openai,openrouter-zdr").split(",") if x.strip()}
 
 
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal")
@@ -392,12 +392,12 @@ def zdr_providers(spec: ChainSpec) -> list[Provider]:
 
 
 def photo_backup() -> Provider | None:
-    """Who reads a medicine photo when NVIDIA fails: OpenAI on the demo, else OpenRouter with ZDR forced."""
-    # OpenAI may keep API data for 30 days: never where photos are private (the pilot), whatever VISION_PROVIDERS says
-    if (key := _env("OPENAI_API_KEY")) and not private_vision():
+    """Who reads a medicine photo when NVIDIA fails: OpenAI where it has a key, else OpenRouter with ZDR forced."""
+    allowed = vision_allowed()
+    # OpenAI may keep API data for 30 days (the scan and privacy pages say so): remove its key to stop sending photos
+    if (key := _env("OPENAI_API_KEY")) and (allowed is None or "openai" in allowed):
         return Provider("openai", OPENAI_BASE, key, _env("OPENAI_VISION_MODEL") or OPENAI_VISION_MODEL)
     key, model = _env("OPENROUTER_API_KEY"), _env("OPENROUTER_ZDR_VISION_MODEL") or OPENROUTER_ZDR_VISION_MODEL
-    allowed = vision_allowed()
     if not key or model.lower() == "off" or privacy("openrouter-zdr") == "may_log" \
             or (allowed is not None and "openrouter-zdr" not in allowed):
         return None

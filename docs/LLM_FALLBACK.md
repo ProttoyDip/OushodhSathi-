@@ -56,6 +56,9 @@ Override any of these with `<NAME>_PRIVACY` (`no_retention`, `may_log` or `local
 - **Demo (`DEMO_MODE=1`, made-up patients only):** patient-page text may also go to `nararouter` and `explab`,
   after redaction. Nothing else changes: plain `openrouter` and photos stay closed. The API logs which mode is
   active at start-up (`mode: demo ...` or `mode: pilot ...`).
+- **Medicine photos have one backup outside this chain** (`agent.py`, the scan only, never BP photos): when NVIDIA
+  fails, `OPENROUTER_ZDR_VISION_MODEL` reads the photo through `openrouter-zdr`, always "please check". On the pilot
+  `VISION_PROVIDERS` must list `openrouter-zdr`; `OPENROUTER_ZDR_VISION_MODEL=off` turns it off.
 - **Photos are always patient content.** This holds even when a caller says otherwise, and it also applies to the
   pydantic-ai shelf reader (`photo_providers`).
 - **`may_log` providers get only patient-free requests:** general how-to questions to the Sathi helper (no

@@ -82,7 +82,7 @@ services:
       - key: ADMIN_SETUP_TOKEN # makes the first admin once (/admin/setup), then 404; set from secrets.local.txt
         sync: false
       - key: VISION_PROVIDERS  # photos (prescription headers carry names) only go here
-        value: nvidia
+        value: nvidia,openrouter-zdr   # openrouter-zdr: medicine photos only, when NVIDIA fails
       - key: DATABASE_URL
         sync: false              # postgresql://oushodh_app.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
       - key: CORS_ORIGINS

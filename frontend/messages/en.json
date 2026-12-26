@@ -1642,7 +1642,7 @@
   },
   "legal": {
     "back": "Back to home",
-    "updated": "Last updated: November 2026 · version 2026-11",
+    "updated": "Last updated: December 2026 · version 2026-12",
     "other": "Also read",
     "privacy": {
       "title": "Privacy notice",
@@ -1668,7 +1668,7 @@
           "h": "What AI models see",
           "p": [
             "To read the photos and look up unknown brands, we send medicine photos and medicine names to an AI provider. We never send the patient's name or any phone number to an AI model.",
-            "On the pilot, photos only go to providers that do not keep them."
+            "On the pilot, photos only go to providers that do not keep them. NVIDIA reads them; if it is not working, medicine photos go through OpenRouter, only to services with a no-storage policy."
           ]
         },
         {

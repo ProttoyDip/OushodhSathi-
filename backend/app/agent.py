@@ -25,8 +25,8 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 from . import prompts
 from .brands import match_brand as _match_brand
-from .llm_router import (NO_DATA_COLLECTION, NoProviderAvailable, Provider, Router, configured_providers, parse_json,
-                         photo_providers)
+from .llm_router import (NO_DATA_COLLECTION, ZDR_ROUTING, NoProviderAvailable, Provider, Router, configured_providers,
+                         parse_json, photo_providers, zdr_photo_provider)
 from .models import MedicineItemIn, RuleItem
 from .research import lookup_unknown_brand as _lookup
 from .rules import run_rules
@@ -169,9 +169,13 @@ def build_agent(model) -> Agent[ShelfDeps, Extraction]:
     return agent
 
 
+# no reasoning for the photo backup: gpt-6-luna refuses tools with it on, and a family is waiting
+_ROUTING = {"openrouter": NO_DATA_COLLECTION, "openrouter-zdr": {**ZDR_ROUTING, "reasoning": {"effort": "none"}}}
+
+
 def _pydantic_ai_model(providers: list[Provider]):
     models = [OpenAIChatModel(p.model, provider=OpenAIProvider(base_url=p.base_url, api_key=p.api_key),
-                              settings={"extra_body": NO_DATA_COLLECTION} if p.name == "openrouter" else None)
+                              settings={"extra_body": _ROUTING[p.name]} if p.name in _ROUTING else None)
               for p in providers]
     return models[0] if len(models) == 1 else FallbackModel(*models)
 
@@ -254,6 +258,25 @@ async def _extract_one(photo: bytes, providers: list[Provider], router: Router, 
 
 # one photo may take this long before the backup reader takes over: the web app gives up at about a minute
 READ_BUDGET_S = 40
+ZDR_BUDGET_S = 20
+
+
+async def _zdr_read(photo: bytes, deps: ShelfDeps) -> tuple[list[ExtractedItem], str, str, bool] | None:
+    """NVIDIA failed: another company's vision model, with zero data retention forced. Always "please check"."""
+    p = zdr_photo_provider()
+    if p is None:
+        return None
+    image, media_type = _prepare(photo, 1600)
+    try:
+        result = await asyncio.wait_for(build_agent(_pydantic_ai_model([p])).run(
+            ["Read every medicine in this photo.", BinaryContent(data=image, media_type=media_type)], deps=deps),
+            ZDR_BUDGET_S)
+    except Exception as e:  # no credit, no ZDR endpoint, timeout, invalid output: the OCR reader is next
+        log.info("photo backup openrouter-zdr failed (%s)", type(e).__name__)
+        return None
+    items = [i.model_copy(update={"confidence": min(i.confidence, 0.6)}) for i in result.output.items]
+    log.info("photo backup openrouter-zdr: %d medicines", len(items))
+    return (items, p.name, p.model, True) if items else None
 
 
 async def _backup_read(photo: bytes) -> tuple[list[ExtractedItem], str, str, bool] | None:
@@ -286,7 +309,12 @@ async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
     results = await asyncio.gather(*(asyncio.wait_for(_extract_one(p, providers, router, deps), READ_BUDGET_S)
                                      for p in photos), return_exceptions=True)
     missed = [i for i, r in enumerate(results) if isinstance(r, BaseException) or not r[0]]
-    backups = await asyncio.gather(*(_backup_read(photos[i]) for i in missed))
+
+    async def backup(i: int):
+        # OpenRouter sees a photo only when NVIDIA failed on it, not when NVIDIA answered "no medicine here"
+        failed = isinstance(results[i], BaseException)
+        return (await _zdr_read(photos[i], deps) if failed else None) or await _backup_read(photos[i])
+    backups = await asyncio.gather(*(backup(i) for i in missed))
     by_backup = {i for i, b in zip(missed, backups) if b}
     for i, b in zip(missed, backups):
         results[i] = b or results[i]
@@ -297,7 +325,7 @@ async def read_shelf(photos: list[bytes], store=None, age: int | None = None,
     from . import ocr_check
 
     async def second(i: int, photo: bytes, res) -> tuple[list[str], str] | None:
-        # the backup reader is this same OCR model: it cannot check itself
+        # the OCR backup is this same model and cannot check itself; after a ZDR read NVIDIA is down anyway
         if i in by_backup or isinstance(res, BaseException) or not res[0] or not ocr_check.configured():
             return None
         try:
